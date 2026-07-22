@@ -1019,11 +1019,25 @@
 
 
 
-  /** 启动 Studio 自带的 FolderBackup 工具 */
+  /** 启动 FolderBackup 工具；缺失时询问是否从 GitHub Release 下载 */
   async function launchFolderBackupTool() {
     if (!els.folderBackup || els.folderBackup.disabled) return;
     els.folderBackup.disabled = true;
     try {
+      const statusRes = await fetch("/api/tools/folder-backup/status");
+      const status = await statusRes.json();
+      if (!statusRes.ok || !status.ok) {
+        throw new Error(status.error || statusRes.statusText);
+      }
+      if (!status.installed) {
+        const url = status.downloadUrl || "https://github.com/Asignofdeath/FolderBackup/releases/download/1.0.0/FolderBackup.exe";
+        if (!confirm(t("aiChat.folderBackupDownloadConfirm", { url }))) return;
+        const dlRes = await fetch("/api/tools/folder-backup/download", { method: "POST" });
+        const dlData = await dlRes.json();
+        if (!dlRes.ok || !dlData.ok) {
+          throw new Error(dlData.error || dlRes.statusText);
+        }
+      }
       const res = await fetch("/api/tools/folder-backup/launch", { method: "POST" });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || res.statusText);

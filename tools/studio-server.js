@@ -111,43 +111,45 @@ function openStudioInBrowser(url) {
   exec(`xdg-open "${url}"`);
 }
 
-/** FolderBackup 便携版路径（随 Studio 仓库分发） */
-const FOLDER_BACKUP_EXE = path.join(
-  STUDIO_ROOT,
-  "tools",
-  "FolderBackup",
-  "publish",
-  "FolderBackup.exe",
-);
-const FOLDER_BACKUP_ZIP = path.join(STUDIO_ROOT, "tools", "FolderBackup.zip");
+/** FolderBackup 工具路径（按需从 GitHub Release 下载） */
 const FOLDER_BACKUP_DIR = path.join(STUDIO_ROOT, "tools", "FolderBackup");
+const FOLDER_BACKUP_EXE = path.join(FOLDER_BACKUP_DIR, "FolderBackup.exe");
+const FOLDER_BACKUP_DOWNLOAD_URL =
+  "https://github.com/Asignofdeath/FolderBackup/releases/download/1.0.0/FolderBackup.exe";
 
-/** 自动解压 FolderBackup.zip（如果 exe 不存在但 zip 存在） */
-function ensureFolderBackupExtracted() {
-  if (fs.existsSync(FOLDER_BACKUP_EXE)) return; // 已存在，跳过
-  if (!fs.existsSync(FOLDER_BACKUP_ZIP)) {
-    throw new Error(
-      `未找到 FolderBackup。请确保 tools/FolderBackup/ 或 tools/FolderBackup.zip 存在`
-    );
-  }
-  return new Promise((resolve, reject) => {
-    const ps = `Expand-Archive -Path "${FOLDER_BACKUP_ZIP}" -DestinationPath "${FOLDER_BACKUP_DIR}" -Force`;
-    exec(ps, { shell: "powershell.exe", windowsHide: true }, (err) => {
-      if (err) return reject(new Error(`解压 FolderBackup.zip 失败：${err.message}`));
-      if (!fs.existsSync(FOLDER_BACKUP_EXE)) {
-        return reject(new Error(`已解压 FolderBackup.zip 但未找到 ${FOLDER_BACKUP_EXE}`));
-      }
-      resolve();
-    });
-  });
+function isFolderBackupInstalled() {
+  return fs.existsSync(FOLDER_BACKUP_EXE);
 }
 
-/** 启动文件夹备份工具（仅 Windows；由 AI 助手页按钮触发） */
-async function launchFolderBackup() {
+/** 从 GitHub Release 下载 FolderBackup.exe */
+async function downloadFolderBackup() {
   if (process.platform !== "win32") {
     throw new Error("FolderBackup 仅支持 Windows");
   }
-  await ensureFolderBackupExtracted();
+  fs.mkdirSync(FOLDER_BACKUP_DIR, { recursive: true });
+  const res = await fetch(FOLDER_BACKUP_DOWNLOAD_URL, { redirect: "follow" });
+  if (!res.ok) {
+    throw new Error(`下载失败：HTTP ${res.status}`);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (!buf.length) {
+    throw new Error("下载失败：文件为空");
+  }
+  const tmp = `${FOLDER_BACKUP_EXE}.download`;
+  fs.writeFileSync(tmp, buf);
+  fs.renameSync(tmp, FOLDER_BACKUP_EXE);
+}
+
+/** 启动文件夹备份工具（仅 Windows；缺失时由前端询问是否下载） */
+function launchFolderBackup() {
+  if (process.platform !== "win32") {
+    throw new Error("FolderBackup 仅支持 Windows");
+  }
+  if (!isFolderBackupInstalled()) {
+    const err = new Error("FolderBackup 未安装");
+    err.code = "NEED_DOWNLOAD";
+    throw err;
+  }
   const cwd = path.dirname(FOLDER_BACKUP_EXE);
   exec(`start "" "${FOLDER_BACKUP_EXE}"`, { windowsHide: true, cwd });
 }
@@ -275,11 +277,36 @@ async function handleApi(req, res) {
     return sendJson(res, 200, { ok: true, studio: "Wheel of Fate", studioSubtitle: "VN Studio" });
   }
 
+  if (req.url === "/api/tools/folder-backup/status" && req.method === "GET") {
+    return sendJson(res, 200, {
+      ok: true,
+      installed: isFolderBackupInstalled(),
+      downloadUrl: FOLDER_BACKUP_DOWNLOAD_URL,
+    });
+  }
+
+  if (req.url === "/api/tools/folder-backup/download" && req.method === "POST") {
+    try {
+      await downloadFolderBackup();
+      return sendJson(res, 200, { ok: true, installed: true });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, error: e.message || String(e) });
+    }
+  }
+
   if (req.url === "/api/tools/folder-backup/launch" && req.method === "POST") {
     try {
-      await launchFolderBackup();
+      launchFolderBackup();
       return sendJson(res, 200, { ok: true });
     } catch (e) {
+      if (e && e.code === "NEED_DOWNLOAD") {
+        return sendJson(res, 404, {
+          ok: false,
+          needDownload: true,
+          downloadUrl: FOLDER_BACKUP_DOWNLOAD_URL,
+          error: e.message || String(e),
+        });
+      }
       return sendJson(res, 500, { ok: false, error: e.message || String(e) });
     }
   }

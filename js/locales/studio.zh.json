@@ -412,6 +412,8 @@
     "messages": {
       "gameNotFound": "未找到游戏项目，请从 <a href=\"studio.html\" style=\"color:#c4a882\">游戏列表</a> 进入。",
       "startBatRequired": "请先双击 start.bat 启动 Wheel of Fate，以使用在线编译。",
+      "folderBackupDownloadConfirm": "未找到 FolderBackup 工具。是否从以下地址下载？\n{url}",
+      "folderBackupLaunchFailed": "无法启动文件夹备份：{message}",
       "compileSuccess": "已编译剧本列表中的 {count} 个剧本到 {dataPath} 与 {jsPath}{scriptHint}",
       "compileScriptList": "\n剧本列表：{scripts}",
       "compileFailed": "编译失败：{message}",
@@ -1679,6 +1681,7 @@
     "thinkingDuration": "思考了 {seconds}s",
     "toolsCalled": "已调用 {count} 个工具",
     "viewWorkProcess": "查看工作过程",
+    "folderBackupDownloadConfirm": "未找到 FolderBackup 工具。是否从以下地址下载？\n{url}",
     "folderBackupLaunchFailed": "无法启动文件夹备份：{message}",
     "noActiveSession": "无活动会话",
     "noResponseStream": "无响应流",

@@ -412,6 +412,8 @@
     "messages": {
       "gameNotFound": "ゲームプロジェクトが見つかりません。<a href=\"studio.html\" style=\"color:#c4a882\">ゲーム一覧</a> から入ってください。",
       "startBatRequired": "オンラインコンパイルには start.bat をダブルクリックして Wheel of Fate を起動してください。",
+      "folderBackupDownloadConfirm": "FolderBackup が見つかりません。次の URL からダウンロードしますか？\n{url}",
+      "folderBackupLaunchFailed": "フォルダバックアップを起動できません：{message}",
       "compileSuccess": "プロジェクト一覧の {count} 件のスクリプトを {dataPath} と {jsPath} にコンパイルしました{scriptHint}",
       "compileScriptList": "\nスクリプト一覧：{scripts}",
       "compileFailed": "コンパイルに失敗しました：{message}",
@@ -1653,6 +1655,7 @@
     "thinkingDuration": "{seconds} 秒思考",
     "toolsCalled": "{count} 件のツールを呼び出し",
     "viewWorkProcess": "作業過程を表示",
+    "folderBackupDownloadConfirm": "FolderBackup が見つかりません。次の URL からダウンロードしますか？\n{url}",
     "folderBackupLaunchFailed": "フォルダバックアップを起動できません：{message}",
     "noActiveSession": "アクティブなセッションがありません",
     "noResponseStream": "レスポンスストリームがありません",

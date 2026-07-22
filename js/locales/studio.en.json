@@ -412,6 +412,8 @@
     "messages": {
       "gameNotFound": "Game project not found. Return to the <a href=\"studio.html\" style=\"color:#c4a882\">game list</a>.",
       "startBatRequired": "Please double-click start.bat to launch Wheel of Fate for online compilation.",
+      "folderBackupDownloadConfirm": "FolderBackup was not found. Download it from the following URL?\n{url}",
+      "folderBackupLaunchFailed": "Could not launch folder backup: {message}",
       "compileSuccess": "Compiled {count} scripts from the project list to {dataPath} and {jsPath}{scriptHint}",
       "compileScriptList": "\nScripts: {scripts}",
       "compileFailed": "Compilation failed: {message}",
@@ -1658,6 +1660,7 @@
     "thinkingDuration": "Thought for {seconds}s",
     "toolsCalled": "Called {count} tools",
     "viewWorkProcess": "View work process",
+    "folderBackupDownloadConfirm": "FolderBackup was not found. Download it from the following URL?\n{url}",
     "folderBackupLaunchFailed": "Could not launch folder backup: {message}",
     "noActiveSession": "No active session",
     "noResponseStream": "No response stream",

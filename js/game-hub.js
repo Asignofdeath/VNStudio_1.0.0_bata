@@ -181,11 +181,25 @@
         return;
       }
       try {
+        const statusRes = await fetch("/api/tools/folder-backup/status");
+        const status = await statusRes.json();
+        if (!statusRes.ok || !status.ok) {
+          throw new Error(status.error || statusRes.statusText);
+        }
+        if (!status.installed) {
+          const url = status.downloadUrl || "https://github.com/Asignofdeath/FolderBackup/releases/download/1.0.0/FolderBackup.exe";
+          if (!confirm(t("hub.messages.folderBackupDownloadConfirm", { url }))) return;
+          const dlRes = await fetch("/api/tools/folder-backup/download", { method: "POST" });
+          const dlData = await dlRes.json();
+          if (!dlRes.ok || !dlData.ok) {
+            throw new Error(dlData.error || dlRes.statusText);
+          }
+        }
         const res = await fetch("/api/tools/folder-backup/launch", { method: "POST" });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || res.statusText);
       } catch (err) {
-        alert(`无法启动文件夹备份：${err.message}`);
+        alert(t("hub.messages.folderBackupLaunchFailed", { message: err.message }));
       }
     });
 

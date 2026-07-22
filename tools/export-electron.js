@@ -1,11 +1,13 @@
 /**
  * 导出 Electron 打包 — Windows 便携版 EXE（第二期 2.5）
  *
- * 仅检测本地 Electron 运行时（vendor/electron 或 node_modules/electron），不执行联网下载。
+ * 检测本地 Electron 运行时（vendor/electron 或 node_modules/electron）；
+ * 缺失时可从 GitHub Releases 下载到 vendor/electron。
  */
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+const { exec } = require("child_process");
 const { build } = require("electron-builder");
 const { STUDIO_ROOT } = require("./project-core.js");
 
@@ -13,12 +15,25 @@ const SHELL_DIR = path.join(__dirname, "electron-shell");
 const MAIN_FILE = "main.js";
 /** 随 VN Studio 发行包内置的运行时目录（优先于 node_modules） */
 const VENDOR_ELECTRON_DIR = path.join(STUDIO_ROOT, "vendor", "electron");
+const VENDOR_ELECTRON_REL = "vendor/electron";
 
 const ELECTRON_RUNTIME_MISSING_MSG =
-  "缺少 Electron 运行时。请使用包含 vendor/electron 的完整 VN Studio 安装包。";
+  "缺少 Electron 运行时。请导出 EXE 时按提示下载，或手动放到 vendor/electron。";
 
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
+}
+
+function expandZip(zipPath, destDir) {
+  return new Promise((resolve, reject) => {
+    ensureDir(destDir);
+    const esc = (p) => String(p).replace(/'/g, "''");
+    const ps = `Expand-Archive -LiteralPath '${esc(zipPath)}' -DestinationPath '${esc(destDir)}' -Force`;
+    exec(ps, { shell: "powershell.exe", windowsHide: true }, (err) => {
+      if (err) reject(new Error(`解压 Electron 失败：${err.message}`));
+      else resolve();
+    });
+  });
 }
 
 function copyDirFiltered(src, dest) {
@@ -51,8 +66,110 @@ function readElectronVersion() {
   try {
     return require("electron/package.json").version;
   } catch {
+    try {
+      const rootPkg = require(path.join(STUDIO_ROOT, "package.json"));
+      const raw = rootPkg.devDependencies?.electron || rootPkg.dependencies?.electron;
+      if (raw) return String(raw).replace(/^[\^~>=\s]+/, "").trim();
+    } catch {
+      /* fall through */
+    }
     throw new Error("缺少 electron 依赖，请在 VN Studio 根目录执行 npm install");
   }
+}
+
+/** GitHub Release 下载信息（Windows x64 / arm64） */
+function getElectronDownloadInfo() {
+  const version = readElectronVersion();
+  const arch = process.arch === "arm64" ? "arm64" : "x64";
+  const fileName = `electron-v${version}-win32-${arch}.zip`;
+  const downloadUrl = `https://github.com/electron/electron/releases/download/v${version}/${fileName}`;
+  const releasePageUrl = `https://github.com/electron/electron/releases/tag/v${version}`;
+  return {
+    version,
+    arch,
+    fileName,
+    downloadUrl,
+    releasePageUrl,
+    vendorRelPath: VENDOR_ELECTRON_REL,
+    vendorDistRelPath: `${VENDOR_ELECTRON_REL}/dist`,
+  };
+}
+
+/**
+ * 从 GitHub Releases 下载 Electron 运行时到 vendor/electron
+ * zip 内容解压到 vendor/electron/dist/，并写入 path.txt / version
+ */
+async function downloadElectronRuntime() {
+  if (process.platform !== "win32") {
+    throw new Error("Electron 便携版导出仅支持 Windows");
+  }
+
+  const info = getElectronDownloadInfo();
+  const distDir = path.join(VENDOR_ELECTRON_DIR, "dist");
+  const tmpZip = path.join(os.tmpdir(), `vn-${info.fileName}`);
+  const tmpExtract = path.join(os.tmpdir(), `vn-electron-extract-${info.version}-${info.arch}`);
+
+  ensureDir(VENDOR_ELECTRON_DIR);
+
+  let res;
+  try {
+    res = await fetch(info.downloadUrl, { redirect: "follow" });
+  } catch (e) {
+    throw new Error(`下载失败：${e.message || e}。请手动从 ${info.releasePageUrl} 下载 ${info.fileName}，解压全部文件到 ${info.vendorDistRelPath}/`);
+  }
+  if (!res.ok) {
+    throw new Error(
+      `下载失败：HTTP ${res.status}。请手动从 ${info.releasePageUrl} 下载 ${info.fileName}，解压全部文件到 ${info.vendorDistRelPath}/`,
+    );
+  }
+
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (!buf.length) {
+    throw new Error(
+      `下载失败：文件为空。请手动从 ${info.releasePageUrl} 下载 ${info.fileName}，解压全部文件到 ${info.vendorDistRelPath}/`,
+    );
+  }
+
+  fs.writeFileSync(tmpZip, buf);
+
+  try {
+    if (fs.existsSync(tmpExtract)) {
+      fs.rmSync(tmpExtract, { recursive: true, force: true });
+    }
+    await expandZip(tmpZip, tmpExtract);
+
+    if (fs.existsSync(distDir)) {
+      fs.rmSync(distDir, { recursive: true, force: true });
+    }
+    ensureDir(distDir);
+    copyDirFiltered(tmpExtract, distDir);
+
+    fs.writeFileSync(path.join(distDir, "version"), info.version, "utf8");
+    fs.writeFileSync(path.join(VENDOR_ELECTRON_DIR, "path.txt"), "electron.exe\n", "utf8");
+
+    if (!isRuntimeReadyInDir(VENDOR_ELECTRON_DIR)) {
+      throw new Error(
+        `下载完成但运行时校验失败。请确认 ${info.vendorDistRelPath}/ 内存在 electron.exe，或手动从 ${info.releasePageUrl} 重新下载 ${info.fileName}`,
+      );
+    }
+  } finally {
+    try {
+      fs.rmSync(tmpExtract, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
+    try {
+      fs.unlinkSync(tmpZip);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return {
+    ok: true,
+    ...getElectronRuntimeStatus(),
+    ...info,
+  };
 }
 
 /** 列出待检测的运行时目录：内置 vendor 优先，其次 npm 包目录 */
@@ -124,17 +241,17 @@ function isElectronRuntimeReady() {
 
 /**
  * 供 API / UI 展示的运行时检测摘要
- * @returns {{ ready: boolean, version: string, source: "vendor"|"node_modules"|null }}
+ * @returns {{ ready: boolean, version: string, source: "vendor"|"node_modules"|null, downloadUrl: string, releasePageUrl: string, fileName: string, vendorRelPath: string, vendorDistRelPath: string }}
  */
 function getElectronRuntimeStatus() {
-  const version = readElectronVersion();
+  const info = getElectronDownloadInfo();
   const resolved = resolveElectronRuntimeDir();
   if (!resolved) {
-    return { ready: false, version, source: null };
+    return { ready: false, source: null, ...info };
   }
   const source =
     path.resolve(resolved) === path.resolve(VENDOR_ELECTRON_DIR) ? "vendor" : "node_modules";
-  return { ready: true, version, source };
+  return { ready: true, source, ...info };
 }
 
 /** 导出 EXE 前断言运行时就绪，返回 npm 包根目录（含 path.txt、dist/） */
@@ -270,8 +387,12 @@ async function buildElectronPortable(assembledDir, options = {}) {
 module.exports = {
   SHELL_DIR,
   VENDOR_ELECTRON_DIR,
+  VENDOR_ELECTRON_REL,
   ELECTRON_RUNTIME_MISSING_MSG,
   sanitizeExeBaseName,
+  readElectronVersion,
+  getElectronDownloadInfo,
+  downloadElectronRuntime,
   isElectronRuntimeReady,
   getElectronRuntimeStatus,
   assertElectronRuntimeReady,

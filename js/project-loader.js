@@ -141,6 +141,12 @@
     return result.data;
   }
 
+  async function downloadElectronRuntime() {
+    const result = await fetchJson("/api/export/electron-download", { method: "POST" });
+    if (result.error) throw new Error(result.error);
+    return result.data;
+  }
+
   async function getPublish(folder) {
     const result = await fetchJson(
       `/api/publish?folder=${encodeURIComponent(folder)}`,
@@ -946,6 +952,7 @@
     compileAll,
     exportGameHtml,
     getElectronExportStatus,
+    downloadElectronRuntime,
     getPublish,
     savePublish,
     uploadPublishIcon,

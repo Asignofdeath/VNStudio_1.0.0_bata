@@ -64,6 +64,8 @@ function testElectronRuntimeStatus() {
   assert.ok(status.source === null || status.source === "vendor" || status.source === "node_modules");
   assert.strictEqual(status.ready, isElectronRuntimeReady());
   assert.strictEqual(typeof VENDOR_ELECTRON_DIR, "string");
+  assert.ok(String(status.downloadUrl || "").includes("github.com/electron/electron"));
+  assert.ok(String(status.vendorDistRelPath || "").includes("vendor/electron"));
 }
 
 function testElectronDistForBuild() {

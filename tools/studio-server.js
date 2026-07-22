@@ -425,6 +425,16 @@ async function handleApi(req, res) {
     }
   }
 
+  if (apiUrl.pathname === "/api/export/electron-download" && req.method === "POST") {
+    try {
+      const { downloadElectronRuntime } = require("./export-electron.js");
+      const result = await downloadElectronRuntime();
+      return sendJson(res, 200, result);
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, error: e.message || String(e) });
+    }
+  }
+
   if (apiUrl.pathname === "/api/flow") {
     if (req.method === "GET") {
       try {

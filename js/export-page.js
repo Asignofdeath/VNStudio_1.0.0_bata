@@ -340,13 +340,58 @@
 
   async function guardElectronRuntimeForExport(electronWin) {
     if (!electronWin) return true;
+    let status = null;
     try {
-      const status = await ProjectLoader.getElectronExportStatus();
+      status = await ProjectLoader.getElectronExportStatus();
       if (status?.ready) return true;
-      alert(t("exportPage.electronRuntimeMissing", { version: status?.version || "" }));
-      return false;
-    } catch {
-      alert(t("exportPage.electronRuntimeMissing", { version: "" }));
+
+      const version = status?.version || "";
+      const url = status?.downloadUrl || "";
+      const releasePage = status?.releasePageUrl || url;
+      const fileName = status?.fileName || `electron-v${version}-win32-x64.zip`;
+      const distPath = status?.vendorDistRelPath || "vendor/electron/dist";
+
+      if (
+        !confirm(
+          t("exportPage.electronDownloadConfirm", {
+            version,
+            url,
+          }),
+        )
+      ) {
+        return false;
+      }
+
+      setStatus(t("exportPage.electronDownloading", { version }), "");
+      try {
+        await ProjectLoader.downloadElectronRuntime();
+        status = await ProjectLoader.getElectronExportStatus();
+        if (status?.ready) {
+          setStatus("");
+          return true;
+        }
+        throw new Error(t("exportPage.electronDownloadVerifyFailed"));
+      } catch (err) {
+        alert(
+          t("exportPage.electronDownloadFailed", {
+            message: err.message || String(err),
+            url: releasePage,
+            fileName,
+            path: distPath,
+          }),
+        );
+        setStatus(t("exportPage.electronRuntimeMissingHint", { version }), "err");
+        return false;
+      }
+    } catch (err) {
+      alert(
+        t("exportPage.electronDownloadFailed", {
+          message: err.message || String(err),
+          url: status?.releasePageUrl || "https://github.com/electron/electron/releases",
+          fileName: status?.fileName || "electron-*-win32-x64.zip",
+          path: status?.vendorDistRelPath || "vendor/electron/dist",
+        }),
+      );
       return false;
     }
   }
@@ -451,7 +496,13 @@
     try {
       const status = await ProjectLoader.getElectronExportStatus();
       if (!status?.ready) {
-        setStatus(t("exportPage.electronRuntimeMissingHint", { version: status?.version || "" }), "err");
+        setStatus(
+          t("exportPage.electronRuntimeMissingHint", {
+            version: status?.version || "",
+            url: status?.downloadUrl || "",
+          }),
+          "err",
+        );
       } else {
         setStatus("");
       }

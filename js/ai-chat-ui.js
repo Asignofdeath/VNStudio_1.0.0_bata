@@ -1031,18 +1031,31 @@
       }
       if (!status.installed) {
         const url = status.downloadUrl || "https://github.com/Asignofdeath/FolderBackup/releases/download/1.0.0/FolderBackup.exe";
-        if (!confirm(t("aiChat.folderBackupDownloadConfirm", { url }))) return;
+        const tip =
+          t("aiChat.folderBackupDownloadConfirm", { url }) ||
+          `未找到 FolderBackup 工具。是否从以下地址下载？\n${url}\n\n保存位置：tools\\FolderBackup\\FolderBackup.exe\n文件约 100MB。确定后请看 start.bat 黑色窗口的下载进度。`;
+        if (!confirm(tip)) return;
         const dlRes = await fetch("/api/tools/folder-backup/download", { method: "POST" });
-        const dlData = await dlRes.json();
+        let dlData = {};
+        try {
+          dlData = await dlRes.json();
+        } catch {
+          /* ignore */
+        }
         if (!dlRes.ok || !dlData.ok) {
-          throw new Error(dlData.error || dlRes.statusText);
+          throw new Error(dlData.error || dlRes.statusText || "download failed");
         }
       }
       const res = await fetch("/api/tools/folder-backup/launch", { method: "POST" });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || res.statusText);
     } catch (e) {
-      appendMessage("error", t("aiChat.folderBackupLaunchFailed", { message: e.message || String(e) }), "error");
+      appendMessage(
+        "error",
+        t("aiChat.folderBackupLaunchFailed", { message: e.message || String(e) }) ||
+          `无法启动文件夹备份：${e.message || String(e)}`,
+        "error",
+      );
     } finally {
       if (!sending) els.folderBackup.disabled = false;
     }

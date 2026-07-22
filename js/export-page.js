@@ -356,13 +356,18 @@
           t("exportPage.electronDownloadConfirm", {
             version,
             url,
-          }),
+          }) ||
+            `缺少 Electron 运行时（${version}）。\n是否从以下地址下载？\n${url}\n\n安装位置：vendor\\electron\\dist\\\n文件约 140MB。确定后请看 start.bat 黑色窗口的下载进度。`,
         )
       ) {
         return false;
       }
 
-      setStatus(t("exportPage.electronDownloading", { version }), "");
+      setStatus(
+        t("exportPage.electronDownloading", { version }) ||
+          `正在下载 Electron ${version}…请看 start.bat 窗口进度`,
+        "",
+      );
       try {
         await ProjectLoader.downloadElectronRuntime();
         status = await ProjectLoader.getElectronExportStatus();

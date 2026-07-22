@@ -121,23 +121,33 @@ function isFolderBackupInstalled() {
   return fs.existsSync(FOLDER_BACKUP_EXE);
 }
 
-/** 从 GitHub Release 下载 FolderBackup.exe */
+/** 从 GitHub Release 下载 FolderBackup.exe（约 100MB+，进度打印到 CMD） */
 async function downloadFolderBackup() {
   if (process.platform !== "win32") {
     throw new Error("FolderBackup 仅支持 Windows");
   }
+  const { downloadFileWindows } = require("./download-file.js");
   fs.mkdirSync(FOLDER_BACKUP_DIR, { recursive: true });
-  const res = await fetch(FOLDER_BACKUP_DOWNLOAD_URL, { redirect: "follow" });
-  if (!res.ok) {
-    throw new Error(`下载失败：HTTP ${res.status}`);
-  }
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (!buf.length) {
-    throw new Error("下载失败：文件为空");
-  }
   const tmp = `${FOLDER_BACKUP_EXE}.download`;
-  fs.writeFileSync(tmp, buf);
-  fs.renameSync(tmp, FOLDER_BACKUP_EXE);
+  try {
+    await downloadFileWindows(FOLDER_BACKUP_DOWNLOAD_URL, tmp, {
+      label: "FolderBackup.exe",
+    });
+    fs.renameSync(tmp, FOLDER_BACKUP_EXE);
+    console.log(`[FolderBackup] Ready: ${FOLDER_BACKUP_EXE}`);
+  } catch (e) {
+    try {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    } catch {
+      /* ignore */
+    }
+    throw new Error(
+      `下载失败：${e.message || e}\n请手动下载：\n${FOLDER_BACKUP_DOWNLOAD_URL}\n保存到：\n${FOLDER_BACKUP_EXE}`,
+    );
+  }
+  if (!isFolderBackupInstalled()) {
+    throw new Error(`下载完成但未找到 ${FOLDER_BACKUP_EXE}`);
+  }
 }
 
 /** 启动文件夹备份工具（仅 Windows；缺失时由前端询问是否下载） */

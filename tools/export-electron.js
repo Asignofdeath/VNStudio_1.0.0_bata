@@ -111,28 +111,25 @@ async function downloadElectronRuntime() {
 
   ensureDir(VENDOR_ELECTRON_DIR);
 
-  let res;
   try {
-    res = await fetch(info.downloadUrl, { redirect: "follow" });
+    const { downloadFileWindows } = require("./download-file.js");
+    await downloadFileWindows(info.downloadUrl, tmpZip, {
+      label: info.fileName,
+    });
   } catch (e) {
-    throw new Error(`下载失败：${e.message || e}。请手动从 ${info.releasePageUrl} 下载 ${info.fileName}，解压全部文件到 ${info.vendorDistRelPath}/`);
-  }
-  if (!res.ok) {
     throw new Error(
-      `下载失败：HTTP ${res.status}。请手动从 ${info.releasePageUrl} 下载 ${info.fileName}，解压全部文件到 ${info.vendorDistRelPath}/`,
+      `下载失败：${e.message || e}。请手动从 ${info.releasePageUrl} 下载 ${info.fileName}，解压全部文件到 ${info.vendorDistRelPath}/`,
     );
   }
 
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (!buf.length) {
+  if (!fs.existsSync(tmpZip) || fs.statSync(tmpZip).size <= 0) {
     throw new Error(
       `下载失败：文件为空。请手动从 ${info.releasePageUrl} 下载 ${info.fileName}，解压全部文件到 ${info.vendorDistRelPath}/`,
     );
   }
 
-  fs.writeFileSync(tmpZip, buf);
-
   try {
+    console.log(`[Electron] Extracting to ${distDir} ...`);
     if (fs.existsSync(tmpExtract)) {
       fs.rmSync(tmpExtract, { recursive: true, force: true });
     }
@@ -152,6 +149,7 @@ async function downloadElectronRuntime() {
         `下载完成但运行时校验失败。请确认 ${info.vendorDistRelPath}/ 内存在 electron.exe，或手动从 ${info.releasePageUrl} 重新下载 ${info.fileName}`,
       );
     }
+    console.log(`[Electron] Ready: ${path.join(distDir, "electron.exe")}`);
   } finally {
     try {
       fs.rmSync(tmpExtract, { recursive: true, force: true });

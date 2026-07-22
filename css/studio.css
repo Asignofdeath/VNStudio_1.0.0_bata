@@ -1,0 +1,850 @@
+/* Wheel of Fate (VN Studio) — 游戏管理（参照 LTW Editor 布局） */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --vn-accent: #c4a882;
+  --vn-accent-hover: #d4bc9a;
+  --vn-bg: #0d1117;
+  --vn-surface: #1a1f28;
+  --vn-surface-soft: #141922;
+  --vn-border: #2a3040;
+  --vn-text: #e8e4dc;
+  --vn-muted: #8a9aaa;
+}
+
+body {
+  font-family: "Noto Sans SC", "Microsoft YaHei", -apple-system, sans-serif;
+  background-color: var(--vn-bg);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    radial-gradient(ellipse 900px 500px at 20% 0%, rgba(196, 168, 130, 0.06), transparent);
+  background-size: 48px 48px, 48px 48px, 100% 100%;
+  color: var(--vn-text);
+  min-height: 100vh;
+}
+
+.vn-header {
+  display: flex;
+  align-items: center;
+  padding: 16px 32px;
+  gap: 24px;
+  position: relative;
+}
+
+.vn-header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--vn-accent), rgba(196, 168, 130, 0.15) 30%, rgba(196, 168, 130, 0.04) 70%, transparent);
+}
+
+.vn-logo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-right: 48px;
+  line-height: 1.15;
+}
+
+.vn-logo-title {
+  font-family: "Noto Serif SC", SimSun, serif;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--vn-accent);
+}
+
+.vn-logo-subtitle {
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--vn-muted);
+}
+
+.vn-nav {
+  display: flex;
+  gap: 32px;
+}
+
+.vn-nav-item {
+  color: var(--vn-muted);
+  text-decoration: none;
+  font-size: 15px;
+  padding: 8px 0;
+  position: relative;
+  transition: color 0.25s;
+}
+
+.vn-nav-item::after {
+  content: "";
+  position: absolute;
+  bottom: -17px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--vn-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s ease;
+}
+
+.vn-nav-item:hover { color: #ccc; }
+
+.vn-nav-item.active {
+  color: var(--vn-accent);
+}
+
+.vn-nav-item.active::after,
+.vn-nav-item:hover::after {
+  transform: scaleX(1);
+}
+
+.vn-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.vn-announce-btn {
+  padding: 8px 14px;
+  font-size: 14px;
+  background: var(--vn-surface);
+  color: var(--vn-text);
+  border: 1px solid var(--vn-border);
+  cursor: pointer;
+  opacity: 1;
+}
+
+.vn-announce-btn:hover {
+  border-color: var(--vn-accent);
+  color: var(--vn-accent);
+}
+
+/* 首页右下角：Studio 自身版本（与游戏项目版本无关） */
+.vn-studio-version {
+  position: fixed;
+  right: 16px;
+  bottom: 12px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--vn-muted);
+  opacity: 0.75;
+  pointer-events: none;
+  user-select: none;
+  z-index: 10;
+}
+
+.vn-locale-select {
+  appearance: none;
+  background: var(--vn-surface);
+  border: 1px solid var(--vn-border);
+  border-radius: 6px;
+  color: var(--vn-text);
+  font-size: 14px;
+  padding: 8px 32px 8px 12px;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--vn-muted) 50%),
+    linear-gradient(135deg, var(--vn-muted) 50%, transparent 50%);
+  background-position: calc(100% - 16px) calc(50% + 2px), calc(100% - 11px) calc(50% + 2px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.vn-locale-select:hover {
+  border-color: var(--vn-accent);
+}
+
+.vn-locale-select:focus {
+  outline: none;
+  border-color: var(--vn-accent);
+}
+
+.vn-main {
+  padding: 28px 32px 36px;
+}
+
+.vn-tab-content { display: none; }
+.vn-tab-content.active { display: block; }
+
+.vn-page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.vn-page-heading h1 {
+  color: #fff;
+  font-family: "Noto Serif SC", SimSun, serif;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.vn-kicker {
+  color: var(--vn-accent);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.vn-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 22px;
+  align-items: start;
+}
+
+.vn-library-panel,
+.vn-inspector {
+  background: rgba(26, 31, 40, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+}
+
+.vn-library-panel {
+  min-width: 0;
+  padding: 18px;
+}
+
+.vn-section-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 2px 16px;
+}
+
+.vn-section-bar h2,
+.vn-inspector h2 {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.vn-section-bar p,
+.vn-inspector-empty p,
+.vn-inspector-desc {
+  color: var(--vn-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  margin-top: 6px;
+}
+
+.vn-count {
+  font-size: 13px;
+  color: var(--vn-muted);
+  background: rgba(196, 168, 130, 0.08);
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid rgba(196, 168, 130, 0.12);
+}
+
+.vn-count span {
+  color: var(--vn-accent);
+  font-weight: 600;
+}
+
+.vn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: inherit;
+}
+
+.vn-btn-primary {
+  background: var(--vn-accent);
+  color: #1a1510;
+}
+
+.vn-btn-primary:hover {
+  background: var(--vn-accent-hover);
+}
+
+.vn-btn-play,
+.vn-btn-edit,
+.vn-btn-secondary {
+  background: #1a1f28;
+  color: #555;
+  border: 1px solid var(--vn-border);
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.vn-btn-play.active,
+.vn-btn-edit.active,
+.vn-btn-secondary.active {
+  color: var(--vn-text);
+  cursor: pointer;
+  opacity: 1;
+}
+
+.vn-btn-play.active {
+  color: #8ab88a;
+  border-color: #5a7a5e;
+  background: rgba(90, 122, 94, 0.12);
+}
+
+.vn-btn-play.active:hover {
+  background: rgba(90, 122, 94, 0.22);
+}
+
+.vn-btn-edit.active {
+  color: var(--vn-accent);
+  border-color: var(--vn-accent);
+  background: rgba(196, 168, 130, 0.1);
+}
+
+.vn-btn-edit.active:hover {
+  background: rgba(196, 168, 130, 0.18);
+}
+
+.vn-btn-secondary.active:hover {
+  background: #242b38;
+}
+
+.vn-icon { font-size: 15px; }
+
+.vn-games-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.vn-game-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  background: var(--vn-surface);
+  border: 1px solid var(--vn-border);
+  border-radius: 8px;
+  padding: 0;
+  cursor: pointer;
+  min-height: 112px;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s, box-shadow 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.vn-game-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  right: 50%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--vn-accent), transparent);
+  transition: all 0.35s ease;
+  opacity: 0;
+  z-index: 3;
+}
+
+.vn-game-card:hover {
+  border-color: var(--vn-accent);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(196, 168, 130, 0.16);
+}
+
+.vn-game-card:hover::before {
+  left: 0;
+  right: 0;
+  opacity: 1;
+}
+
+.vn-game-card.selected {
+  border-color: var(--vn-accent);
+  box-shadow: 0 0 0 1px var(--vn-accent);
+  background: #1d2430;
+}
+
+.vn-game-card.selected::before {
+  left: 0;
+  right: 0;
+  opacity: 1;
+}
+
+.vn-card-header {
+  margin-bottom: 6px;
+}
+
+.vn-card-title {
+  font-family: "Noto Serif SC", SimSun, serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: 0.03em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vn-card-checkbox {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 3;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-radius: 5px;
+  transition: all 0.2s;
+  backdrop-filter: blur(4px);
+}
+
+.vn-card-checkbox.checked {
+  background: var(--vn-accent);
+  border-color: var(--vn-accent);
+}
+
+.vn-card-checkbox.checked::after {
+  content: "✓";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1a1510;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.vn-card-tagline {
+  font-size: 13px;
+  color: var(--vn-muted);
+  margin-bottom: 9px;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vn-card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: #9a9aaa;
+}
+
+.vn-card-stats-sep {
+  color: #555;
+  user-select: none;
+}
+
+.vn-card-desc {
+  font-size: 13px;
+  color: #7a8494;
+  line-height: 1.45;
+  margin-bottom: 8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.vn-card-meta {
+  font-size: 13px;
+  color: var(--vn-muted);
+}
+
+/* Card cover area */
+.vn-card-cover {
+  height: 100%;
+  min-height: 112px;
+  position: relative;
+  overflow: hidden;
+}
+
+.vn-card-cover--has-icon {
+  background: #1a222c;
+}
+
+.vn-card-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.vn-card-cover--has-icon .vn-card-cover-inner {
+  z-index: 1;
+  background: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 6px,
+    rgba(255, 255, 255, 0.02) 6px,
+    rgba(255, 255, 255, 0.02) 7px
+  );
+}
+
+.vn-card-cover--has-icon .vn-card-checkbox {
+  z-index: 2;
+}
+
+.vn-card-cover-inner {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.35s ease;
+  background: repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(255, 255, 255, 0.03) 6px, rgba(255, 255, 255, 0.03) 7px);
+}
+
+.vn-game-card:hover .vn-card-cover-inner {
+  transform: scale(1.04);
+}
+
+.vn-card-cover::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
+  background: linear-gradient(90deg, transparent 15%, rgba(0, 0, 0, 0.22));
+  z-index: 1;
+  pointer-events: none;
+}
+
+.vn-card-body {
+  min-width: 0;
+  padding: 16px 44px 14px 18px;
+}
+
+.vn-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 80px 20px;
+  color: var(--vn-muted);
+}
+
+.vn-inspector {
+  position: sticky;
+  top: 22px;
+  min-height: 360px;
+  padding: 22px;
+}
+
+.vn-inspector-empty {
+  display: flex;
+  min-height: 300px;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.vn-inspector-tagline {
+  color: #b9c0ca;
+  font-size: 14px;
+  line-height: 1.55;
+  margin-top: 8px;
+}
+
+.vn-inspector-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 22px 0 18px;
+}
+
+.vn-inspector-actions .vn-btn {
+  width: 100%;
+  min-height: 40px;
+}
+
+.vn-inspector-meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.vn-inspector-meta div {
+  background: var(--vn-surface-soft);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.vn-inspector-meta dt {
+  color: var(--vn-muted);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.vn-inspector-meta dd {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vn-inspector-desc {
+  min-height: 42px;
+  margin-bottom: 20px;
+}
+
+.vn-inspector-tools {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.vn-inspector-tools .vn-btn {
+  justify-content: flex-start;
+}
+
+@media (max-width: 980px) {
+  .vn-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .vn-inspector {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .vn-header,
+  .vn-main {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .vn-page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .vn-game-card {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+
+  .vn-card-cover {
+    min-height: 118px;
+  }
+
+  .vn-inspector-meta,
+  .vn-inspector-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vn-empty-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  opacity: 0.35;
+}
+
+.vn-empty p {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.vn-empty p:first-of-type {
+  font-size: 16px;
+  color: #ccc;
+  margin-top: 0;
+}
+
+.vn-help-content {
+  max-width: 720px;
+  color: #bbb;
+  line-height: 1.7;
+}
+
+.vn-help-content h2 {
+  color: #fff;
+  margin-bottom: 12px;
+  font-family: "Noto Serif SC", serif;
+}
+
+.vn-help-content h3 {
+  color: var(--vn-accent);
+  margin: 24px 0 10px;
+  font-size: 16px;
+}
+
+.vn-help-content ul {
+  margin-left: 20px;
+}
+
+.vn-help-content li {
+  margin-bottom: 6px;
+}
+
+.vn-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+
+.vn-modal.active {
+  display: flex;
+}
+
+.vn-modal-content {
+  background: var(--vn-surface);
+  border: 1px solid var(--vn-border);
+  border-radius: 12px;
+  width: 420px;
+  max-width: 92vw;
+}
+
+.vn-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--vn-border);
+}
+
+.vn-modal-header h3 {
+  font-size: 17px;
+  color: #fff;
+}
+
+.vn-modal-close {
+  background: none;
+  border: none;
+  color: var(--vn-muted);
+  font-size: 24px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.vn-modal-close:hover { color: #fff; }
+
+.vn-modal-body {
+  padding: 20px;
+}
+
+.vn-modal-body label {
+  display: block;
+  margin: 12px 0 6px;
+  color: #ccc;
+  font-size: 14px;
+}
+
+.vn-modal-body label:first-child {
+  margin-top: 0;
+}
+
+.vn-modal-body input,
+.vn-modal-body textarea,
+.vn-modal-body select {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--vn-bg);
+  border: 1px solid var(--vn-border);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.vn-ai-model-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.vn-ai-model-row select {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+}
+
+.vn-ai-model-row .vn-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.vn-modal-body input:focus,
+.vn-modal-body textarea:focus,
+.vn-modal-body select:focus {
+  outline: none;
+  border-color: var(--vn-accent);
+}
+
+.vn-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--vn-border);
+}
+
+.vn-modal-footer .vn-btn-secondary.active {
+  opacity: 1;
+  cursor: pointer;
+  color: var(--vn-text);
+}
+
+.vn-ai-status {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--vn-muted);
+  min-height: 1.2em;
+}
+
+.vn-ai-status--ok {
+  color: #7dcea0;
+}
+
+.vn-ai-status--error {
+  color: #e88a8a;
+}
+
+.vn-ai-status--info {
+  color: var(--vn-muted);
+}
+
+/* Page exit overlay */
+.vn-page-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0);
+  z-index: 9999;
+  pointer-events: none;
+  transition: background 0.35s ease;
+}
+
+.vn-page-overlay.active {
+  background: rgba(0, 0, 0, 0.88);
+  pointer-events: all;
+}
+
+.vn-card-popping {
+  z-index: 10000;
+  position: relative;
+}

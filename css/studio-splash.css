@@ -1,0 +1,140 @@
+/**
+ * Wheel of Fate 启动 Splash：符文环旋转动效。
+ * 线框命运之轮（非抽奖转盘）；外框固定，内环差速旋转。
+ */
+
+html.vn-skip-splash #vn-splash {
+  display: none !important;
+}
+
+body.vn-splash-active {
+  overflow: hidden;
+}
+
+.vn-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  background-color: var(--vn-bg);
+  background-image:
+    radial-gradient(ellipse 640px 360px at 50% 42%, rgba(196, 168, 130, 0.1), transparent 70%);
+  color: var(--vn-accent);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+
+.vn-splash.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.vn-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: splashInnerIn 0.55s ease-out both;
+}
+
+@keyframes splashInnerIn {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.vn-splash-wheel-wrap {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  filter: drop-shadow(0 0 28px rgba(196, 168, 130, 0.18));
+}
+
+.vn-splash-wheel {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 固定外框不旋转 */
+.vn-wheel-frame {
+  transform-origin: 50% 50%;
+  transform-box: view-box;
+}
+
+.vn-wheel-ring {
+  transform-origin: 50% 50%;
+  transform-box: view-box;
+}
+
+/* 外环星点：缓慢逆向，营造星轨感 */
+.vn-wheel-ring--outer {
+  animation: wheelDriftReverse 2.4s ease-out forwards;
+}
+
+/* 主轮：小幅缓转，避免抽奖式多圈急停 */
+.vn-wheel-ring--main {
+  animation: wheelDriftMain 2s cubic-bezier(0.15, 0.75, 0.25, 1) forwards;
+}
+
+@keyframes wheelDriftMain {
+  from {
+    transform: rotate(-8deg);
+  }
+  to {
+    transform: rotate(52deg);
+  }
+}
+
+@keyframes wheelDriftReverse {
+  from {
+    transform: rotate(6deg);
+  }
+  to {
+    transform: rotate(-38deg);
+  }
+}
+
+/* 停转后整体微光 + 中心印记点亮 */
+.vn-wheel-ring--main.is-settled {
+  filter: drop-shadow(0 0 10px rgba(196, 168, 130, 0.28));
+}
+
+.vn-wheel-sigil.is-active circle:last-child {
+  filter: drop-shadow(0 0 6px rgba(212, 188, 154, 0.9));
+}
+
+.vn-wheel-sigil.is-active {
+  animation: sigilPulse 0.9s ease-out forwards;
+}
+
+@keyframes sigilPulse {
+  0% {
+    opacity: 0.85;
+  }
+  40% {
+    opacity: 1;
+    filter: drop-shadow(0 0 12px rgba(196, 168, 130, 0.55));
+  }
+  100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 4px rgba(196, 168, 130, 0.3));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-splash {
+    display: none !important;
+  }
+
+  body.vn-splash-active {
+    overflow: auto;
+  }
+}

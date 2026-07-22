@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>剧本编辑</title>
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/script-editor.css">
+</head>
+<body>
+  <div class="se-app">
+    <header class="se-header">
+      <div class="se-header-left">
+        <a href="#" class="se-back" id="btn-back">‹</a>
+        <span class="se-title" id="page-title" data-studio-key="scriptEditor.documentTitle">剧本编辑</span>
+        <span class="se-filename" id="current-filename"></span>
+      </div>
+      <div class="se-header-mid">
+        <button type="button" class="se-undo-btn" id="btn-undo" data-studio-key="scriptEditor.header.undo" data-studio-attr="title" title="撤销 (Ctrl+Z)" disabled>↶</button>
+        <button type="button" class="se-redo-btn" id="btn-redo" data-studio-key="scriptEditor.header.redo" data-studio-attr="title" title="恢复 (Ctrl+Y)" disabled>↷</button>
+      </div>
+      <div class="se-header-actions">
+        <select id="debug-origin" class="se-select se-debug-select" data-studio-key="scriptEditor.header.debugOriginTitle" data-studio-attr="title" title="跃进起点">
+          <option value="game" data-studio-key="scriptEditor.header.debugOriginGame">游戏开头跃进</option>
+          <option value="chapter" data-studio-key="scriptEditor.header.debugOriginChapter">本章开头跃进</option>
+        </select>
+        <select id="content-locale" class="se-select se-content-locale" data-studio-key="scriptEditor.contentLocale.title" data-studio-attr="title" title="编辑目标">
+          <option value="master" data-studio-key="scriptEditor.contentLocales.master">主本</option>
+          <option value="zh" data-studio-key="scriptEditor.contentLocales.zh">中文</option>
+          <option value="en" data-studio-key="scriptEditor.contentLocales.en">English</option>
+          <option value="ja" data-studio-key="scriptEditor.contentLocales.ja">日本語</option>
+          <option value="ru" data-studio-key="scriptEditor.contentLocales.ru">Русский</option>
+        </select>
+        <button type="button" class="se-btn" id="btn-lan-skeleton" hidden data-studio-key="scriptEditor.lan.skeletonTitle" data-studio-attr="title" title="从主本生成空译文骨架"><span data-studio-key="scriptEditor.lan.skeleton">生成骨架</span></button>
+        <button type="button" class="se-btn" id="btn-save-disk" data-studio-key="scriptEditor.header.saveDiskTitle" data-studio-attr="title" title="覆盖写入 文本/*.script.txt"><span data-studio-key="scriptEditor.header.saveDisk">写入磁盘</span></button>
+        <button type="button" class="se-btn" id="btn-reload-disk" data-studio-key="scriptEditor.header.reloadDiskTitle" data-studio-attr="title" title="丢弃本地草稿，从磁盘重新读取"><span data-studio-key="scriptEditor.header.reloadDisk">重载磁盘</span></button>
+        <button type="button" class="se-btn" id="btn-import" data-studio-key="scriptEditor.header.import">导入</button>
+        <button type="button" class="se-btn" id="btn-export" data-studio-key="scriptEditor.header.export">导出</button>
+        <button type="button" class="se-btn se-btn-accent" id="btn-run" disabled data-studio-key="scriptEditor.header.runTitle" data-studio-attr="title" title="编译剧本列表中的全部剧本并运行；设起点+终点则区间调试"><span data-studio-key="scriptEditor.header.run">运行</span></button>
+      </div>
+      <input type="file" id="file-import" accept=".txt,.script.txt" hidden>
+    </header>
+
+    <div class="se-body">
+      <aside class="se-sidebar">
+        <div class="se-sidebar-head">
+          <span data-studio-key="scriptEditor.sidebar.title">剧本列表</span>
+          <button type="button" class="se-btn-icon" id="btn-new-script" data-studio-key="scriptEditor.sidebar.newScript" data-studio-attr="title" title="新建">+</button>
+        </div>
+        <ul class="se-script-list" id="script-list"></ul>
+      </aside>
+
+      <main class="se-main">
+        <div class="se-toolbar" id="toolbar">
+          <div class="se-toolbar-group">
+            <button type="button" class="se-tbtn" data-insert="scene" data-toolbar-key="scene">场景</button>
+            <button type="button" class="se-tbtn" data-insert="step" data-toolbar-key="step">新步骤</button>
+          </div>
+          <div class="se-toolbar-group se-char-group">
+            <select id="sel-char" class="se-select" data-studio-key="scriptEditor.charGroup.charTitle" data-studio-attr="title" title="角色">
+              <option value="" disabled selected data-studio-key="scriptEditor.charGroup.noChar">（无角色）</option>
+            </select>
+            <button type="button" class="se-btn-icon" id="btn-add-char" data-studio-key="scriptEditor.charGroup.addChar" data-studio-attr="title" title="添加角色">+</button>
+            <select id="sel-expr" class="se-select" data-studio-key="scriptEditor.charGroup.exprTitle" data-studio-attr="title" title="表情">
+              <option value="" disabled selected data-studio-key="scriptEditor.charGroup.noExpr">（无表情）</option>
+            </select>
+            <button type="button" class="se-btn-icon" id="btn-add-expr" data-studio-key="scriptEditor.charGroup.addExpr" data-studio-attr="title" title="添加表情">+</button>
+            <button type="button" class="se-tbtn" data-insert="say" data-toolbar-key="say">台词</button>
+            <div class="se-dropdown" id="sprite-dropdown">
+              <button type="button" class="se-tbtn se-dropdown-trigger" id="sprite-dropdown-btn" data-toolbar-key="sprite" data-toolbar-dropdown>立绘 ▾</button>
+              <div class="se-dropdown-menu" id="sprite-dropdown-menu" hidden>
+                <button type="button" class="se-dropdown-item" data-insert="sprite-show" data-toolbar-key="spriteShow">立绘出现</button>
+                <button type="button" class="se-dropdown-item" data-insert="sprite-change" data-toolbar-key="spriteChange">立绘切换</button>
+                <button type="button" class="se-dropdown-item" data-insert="sprite-hide" data-toolbar-key="spriteHide">立绘消失</button>
+              </div>
+            </div>
+          </div>
+          <div class="se-toolbar-group">
+            <button type="button" class="se-tbtn" data-insert="bg" data-toolbar-key="bg">背景</button>
+            <div class="se-dropdown" id="image-dropdown">
+              <button type="button" class="se-tbtn se-dropdown-trigger" id="image-dropdown-btn" data-toolbar-key="image" data-toolbar-dropdown>图片 ▾</button>
+              <div class="se-dropdown-menu" id="image-dropdown-menu" hidden>
+                <button type="button" class="se-dropdown-item" data-insert="image-show" data-toolbar-key="imageShow">图片打开</button>
+                <button type="button" class="se-dropdown-item" data-insert="image-hide" data-toolbar-key="imageHide">图片关闭</button>
+              </div>
+            </div>
+            <div class="se-dropdown" id="video-dropdown">
+              <button type="button" class="se-tbtn se-dropdown-trigger" id="video-dropdown-btn" data-toolbar-key="video" data-toolbar-dropdown>视频 ▾</button>
+              <div class="se-dropdown-menu" id="video-dropdown-menu" hidden>
+                <button type="button" class="se-dropdown-item" data-insert="video" data-toolbar-key="videoPlay">视频播放</button>
+                <button type="button" class="se-dropdown-item" data-insert="video-stop" data-toolbar-key="videoStop">视频停止</button>
+              </div>
+            </div>
+            <div class="se-dropdown" id="bgm-dropdown">
+              <button type="button" class="se-tbtn se-dropdown-trigger" id="bgm-dropdown-btn" data-toolbar-key="bgm" data-toolbar-dropdown>BGM ▾</button>
+              <div class="se-dropdown-menu" id="bgm-dropdown-menu" hidden>
+                <button type="button" class="se-dropdown-item" data-insert="bgm" data-toolbar-key="bgmPlay">播放 BGM</button>
+                <button type="button" class="se-dropdown-item" data-insert="bgm-stop" data-toolbar-key="bgmStop">BGM 关闭</button>
+              </div>
+            </div>
+            <div class="se-dropdown" id="se-dropdown">
+              <button type="button" class="se-tbtn se-dropdown-trigger" id="se-dropdown-btn" data-toolbar-key="se" data-toolbar-dropdown>音效 ▾</button>
+              <div class="se-dropdown-menu" id="se-dropdown-menu" hidden>
+                <button type="button" class="se-dropdown-item" data-insert="se" data-toolbar-key="sePlay">播放音效</button>
+                <button type="button" class="se-dropdown-item" data-insert="se-stop" data-toolbar-key="seStop">音效停止</button>
+              </div>
+            </div>
+            <button type="button" class="se-tbtn" data-insert="wait" data-toolbar-key="wait">停顿</button>
+            <button type="button" class="se-tbtn" data-insert="effect" data-toolbar-key="effect">画面效果</button>
+            <div class="se-dropdown" id="animation-dropdown">
+              <button type="button" class="se-tbtn se-dropdown-trigger" id="animation-dropdown-btn" data-toolbar-key="animation" data-toolbar-dropdown>动画 ▾</button>
+              <div class="se-dropdown-menu" id="animation-dropdown-menu" hidden>
+                <button type="button" class="se-dropdown-item" data-insert="animation-play" data-toolbar-key="animationPlay">动画播放</button>
+                <button type="button" class="se-dropdown-item" data-insert="animation-stop" data-toolbar-key="animationStop">动画停止</button>
+                <button type="button" class="se-dropdown-item" data-insert="ui-animation-play" data-toolbar-key="uiAnimationPlay">UI动画播放</button>
+                <button type="button" class="se-dropdown-item" data-insert="ui-animation-stop" data-toolbar-key="uiAnimationStop">UI动画停止</button>
+                <button type="button" class="se-dropdown-item" data-insert="scene-camera-play" data-toolbar-key="sceneCameraPlay">镜头动画播放</button>
+                <button type="button" class="se-dropdown-item" data-insert="scene-camera-stop" data-toolbar-key="sceneCameraStop">镜头动画停止</button>
+              </div>
+            </div>
+            <div class="se-dropdown" id="layer-dropdown">
+              <button type="button" class="se-tbtn se-dropdown-trigger" id="layer-dropdown-btn" data-toolbar-key="layer" data-toolbar-dropdown>图层 ▾</button>
+              <div class="se-dropdown-menu" id="layer-dropdown-menu" hidden>
+                <button type="button" class="se-dropdown-item" data-insert="layer-hide" data-toolbar-key="layerHide">图层隐藏</button>
+                <button type="button" class="se-dropdown-item" data-insert="layer-show" data-toolbar-key="layerShow">图层显示</button>
+              </div>
+            </div>
+            <button type="button" class="se-tbtn" data-insert="choice" data-toolbar-key="choice">选择项</button>
+            <div class="se-dropdown" id="logic-dropdown">
+              <button type="button" class="se-tbtn se-dropdown-trigger" id="logic-dropdown-btn" data-toolbar-key="logic" data-toolbar-dropdown>逻辑 ▾</button>
+              <div class="se-dropdown-menu" id="logic-dropdown-menu" hidden>
+                <button type="button" class="se-dropdown-item" data-insert="if-block" data-toolbar-key="ifBlock">判断</button>
+                <button type="button" class="se-dropdown-item" data-insert="loop-block" data-toolbar-key="loopBlock">循环</button>
+                <button type="button" class="se-dropdown-item" data-insert="loop-break" data-toolbar-key="loopBreak">跳出循环</button>
+              </div>
+            </div>
+            <div class="se-dropdown" id="var-dropdown">
+              <button type="button" class="se-tbtn se-dropdown-trigger" id="var-dropdown-btn" data-toolbar-key="vars" data-toolbar-dropdown>变量 ▾</button>
+              <div class="se-dropdown-menu" id="var-dropdown-menu" hidden>
+                <button type="button" class="se-dropdown-item" data-insert="var-set" data-toolbar-key="varSet">变量赋值</button>
+                <button type="button" class="se-dropdown-item" data-insert="var-add" data-toolbar-key="varAdd">变量增加</button>
+              </div>
+            </div>
+            <div class="se-dropdown" id="key-dropdown">
+              <button type="button" class="se-tbtn se-dropdown-trigger" id="key-dropdown-btn" data-toolbar-key="keys" data-toolbar-dropdown>钥匙 ▾</button>
+              <div class="se-dropdown-menu" id="key-dropdown-menu" hidden>
+                <button type="button" class="se-dropdown-item" data-insert="key-set" data-toolbar-key="keySet">钥匙获得</button>
+                <button type="button" class="se-dropdown-item" data-insert="key-remove" data-toolbar-key="keyRemove">钥匙移除</button>
+              </div>
+            </div>
+            <button type="button" class="se-tbtn" data-insert="jump-script" data-toolbar-key="jumpChapter">跳转剧本</button>
+          </div>
+        </div>
+
+        <p class="se-lan-hint" id="lan-hint" hidden></p>
+
+        <div class="se-syntax-bar" id="syntax-bar">
+          <span class="se-syntax-kind se-syntax-kind--info" id="syntax-kind" data-studio-key="scriptEditor.syntaxKind">语法</span>
+          <span class="se-syntax-text" id="syntax-text" data-studio-key="scriptEditor.syntaxBar.defaultHint">输入 [ 可触发指令补全，Ctrl+Space 手动打开补全列表</span>
+          <code class="se-syntax-example" id="syntax-example" hidden></code>
+        </div>
+
+        <div class="se-editor-wrap" id="editor-wrap">
+          <div class="se-linenumbers" id="line-numbers" data-studio-key="scriptEditor.lineNumbersTitle" data-studio-attr="title" title="点击行号设起点，Shift+点击设终点" aria-hidden="true"></div>
+          <div class="se-editor-layer">
+            <div class="se-error-highlight" id="editor-error-highlight" hidden aria-hidden="true"></div>
+            <pre class="se-editor-highlight" id="editor-highlight" aria-hidden="true"></pre>
+            <div class="se-lan-surface" id="lan-surface" hidden></div>
+            <textarea class="se-editor" id="editor" spellcheck="false" data-studio-key="scriptEditor.editorPlaceholder" data-studio-attr="placeholder" placeholder="在此编写 .script.txt 剧本…"></textarea>
+          </div>
+          <div class="se-autocomplete" id="autocomplete" hidden>
+            <ul class="se-ac-list" id="autocomplete-list"></ul>
+          </div>
+        </div>
+
+        <footer class="se-status" id="status-bar">
+          <span id="status-stats" class="se-status-ok" data-studio-key="scriptEditor.status.ready">就绪</span>
+          <span id="status-draft" class="se-status-muted"></span>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/games-registry.js?v=3"></script>
+  <script src="js/game-store.js?v=4"></script>
+  <script src="js/project-loader.js?v=4"></script>
+  <script src="js/flow-graph-core.js?v=2"></script>
+  <script src="js/script-flow-sync.js?v=7"></script>
+  <script src="js/script-debug.js?v=4"></script>
+  <script src="js/locales/locales-bundle.js?v=28"></script>
+  <script src="js/script-commands.js?v=4"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/compile-core.js?v=13"></script>
+  <script src="js/script-locale-core.js?v=2"></script>
+  <script src="js/script-lan-editor.js?v=1"></script>
+  <script src="js/resource-core.js?v=1"></script>
+  <script src="js/animation-core.js?v=1"></script>
+  <script src="js/screen-effect-core.js?v=2"></script>
+  <script src="js/transition-core.js?v=1"></script>
+  <script src="js/script-syntax.js?v=13"></script>
+  <script src="js/script-resource-highlight.js?v=1"></script>
+  <script src="js/script-autocomplete.js?v=5"></script>
+  <script src="js/writing-embed.js?v=22"></script>
+  <script src="js/writing-backlinks.js?v=2"></script>
+  <script src="js/writing-return.js?v=5"></script>
+  <script src="js/script-editor.js?v=28"></script>
+  <script src="js/script-editor-tour.js?v=1"></script>
+</body>
+</html>

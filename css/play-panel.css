@@ -1,0 +1,186 @@
+/* 玩法扩展面板 — 复用资源面板布局 */
+
+.pp-app {
+  min-height: 100vh;
+  background: var(--vn-bg);
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--vn-border);
+  flex-wrap: wrap;
+}
+
+.pp-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pp-back {
+  color: var(--vn-muted);
+  text-decoration: none;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.pp-back:hover {
+  color: var(--vn-accent);
+}
+
+.pp-title {
+  font-family: "Noto Serif SC", SimSun, serif;
+  font-size: 20px;
+  color: var(--vn-text);
+}
+
+.pp-subtitle {
+  font-size: 13px;
+  color: var(--vn-muted);
+  margin-top: 2px;
+}
+
+.pp-main {
+  flex: 1;
+  padding: 20px 24px 32px;
+  max-width: 960px;
+}
+
+.pp-hint {
+  font-size: 14px;
+  color: var(--vn-muted);
+  line-height: 1.7;
+  margin-bottom: 20px;
+}
+
+.pp-hint code {
+  font-size: 13px;
+  color: var(--vn-accent);
+}
+
+.pp-note {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #c4a882;
+  margin: -8px 0 20px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 168, 130, 0.25);
+  background: rgba(196, 168, 130, 0.06);
+}
+
+.pp-note code {
+  font-size: 12px;
+  color: #d4bc96;
+}
+
+.pp-note a {
+  color: #d4bc96;
+}
+
+.pp-note a:hover {
+  color: var(--vn-accent);
+}
+
+.pp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pp-card {
+  border: 1px solid var(--vn-border);
+  border-radius: 10px;
+  padding: 16px 18px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.pp-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.pp-card-name {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--vn-text);
+}
+
+.pp-card-id {
+  font-size: 12px;
+  color: var(--vn-muted);
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.pp-card-desc {
+  font-size: 13px;
+  color: var(--vn-muted);
+  line-height: 1.6;
+  margin-bottom: 10px;
+}
+
+.pp-card-meta {
+  font-size: 13px;
+  color: var(--vn-muted);
+  margin-bottom: 12px;
+}
+
+.pp-card-meta strong {
+  color: var(--vn-text);
+  font-weight: 500;
+}
+
+.pp-card-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--vn-border);
+  background: transparent;
+  color: var(--vn-text);
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pp-btn:hover {
+  border-color: var(--vn-accent);
+  color: var(--vn-accent);
+}
+
+.pp-btn-primary {
+  background: rgba(196, 168, 130, 0.12);
+  border-color: rgba(196, 168, 130, 0.35);
+}
+
+.pp-empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--vn-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.pp-status {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--vn-muted);
+}

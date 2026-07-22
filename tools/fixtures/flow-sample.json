@@ -1,0 +1,53 @@
+{
+  "version": 2,
+  "nodes": [
+    {
+      "id": "__start__",
+      "type": "start",
+      "x": -80,
+      "y": 0,
+      "title": "开始",
+      "systemNode": true
+    },
+    {
+      "id": "__end__",
+      "type": "end",
+      "x": 400,
+      "y": 0,
+      "title": "结束",
+      "systemNode": true
+    },
+    {
+      "id": "script_open",
+      "type": "script",
+      "x": 120,
+      "y": 80,
+      "title": "开场",
+      "config": { "script": "开场" }
+    },
+    {
+      "id": "script_next",
+      "type": "script",
+      "x": 120,
+      "y": 200,
+      "title": "第二章",
+      "config": { "script": "第二章" }
+    }
+  ],
+  "connections": [
+    {
+      "id": "normal_start_open",
+      "fromNodeId": "__start__",
+      "toNodeId": "script_open",
+      "type": "normal"
+    },
+    {
+      "id": "jump_第二章__开场",
+      "fromNodeId": "script_next",
+      "toNodeId": "script_open",
+      "type": "jump",
+      "caption": "开场"
+    }
+  ],
+  "viewport": { "scale": 1, "offsetX": 0, "offsetY": 0 }
+}

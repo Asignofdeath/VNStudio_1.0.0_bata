@@ -1,0 +1,792 @@
+{
+  "version": 1,
+  "locale": "zh",
+  "label": "中文",
+  "status": "canonical",
+  "notes": "与 compile-core.js v10、script-syntax.js 对齐的基准语法。Step 2 起由 script-commands 注册表与编译器读取。",
+
+  "punctuation": {
+    "colons": ["：", ":"],
+    "emDash": "—",
+    "slotPrefix": "@",
+    "choiceOptionPrefix": "-",
+    "choiceCloseLine": "]"
+  },
+
+  "scene": {
+    "label": "场景块",
+    "blockHint": "写作注释块。场景、时间为可选常用项；填写时会播放标题横幅（与 [背景] 无关）。═══ 内亦可自由添加其他「项目：内容」行。",
+    "border": {
+      "char": "═",
+      "length": 39
+    },
+    "fields": {
+      "scene": {
+        "id": "scene",
+        "tags": ["场景"],
+        "label": "场景",
+        "hint": "可选：填写后播放场景标题横幅（地点、段落名等）",
+        "example": "场景：森林公园 — 林间小道"
+      },
+      "time": {
+        "id": "time",
+        "tags": ["时间"],
+        "label": "时间",
+        "optional": true,
+        "hint": "可选：故事内时间，可留空",
+        "example": "时间：下午"
+      }
+    },
+    "insertTemplates": {
+      "scene": "═══════════════════════════════════════\n场景：\n时间：\n备注：\n═══════════════════════════════════════\n\n",
+      "newScript": "═══════════════════════════════════════\n场景：{{scriptName}}\n时间：\n═══════════════════════════════════════\n\n"
+    }
+  },
+
+  "dialogue": {
+    "id": "say",
+    "compileType": "say",
+    "label": "台词",
+    "separator": ["：", ":"],
+    "quoteOpen": "「",
+    "quoteClose": "」",
+    "template": "{speaker}：「{text}」",
+    "insertTemplate": "{speaker}：「」",
+    "hint": "角色名与台词；可选 — 语音：语音名",
+    "example": "朝仓 葵：「你好。」— 语音：葵_你好",
+    "optionalFields": {
+      "voice": { "labelTag": "voice" }
+    }
+  },
+
+  "choice": {
+    "id": "choice",
+    "compileType": "choice",
+    "label": "选择项",
+    "openTag": "选择项",
+    "closeLine": "]",
+    "optionPrefix": "-",
+    "minOptions": 1,
+    "maxOptions": 8,
+    "standaloneBlock": true,
+    "hint": "选择项块：1～8 个 - 选项，] 单独一行结束",
+    "template": "[选择项：{prompt}\n{options}\n]",
+    "example": "[选择项：要进去看看吗？\n- 进去看看\n- 再等等\n]",
+    "insertTemplate": "[选择项：\n- \n]\n"
+  },
+
+  "ifBlock": {
+    "id": "ifBlock",
+    "compileType": "ifBlock",
+    "label": "判断",
+    "openTag": "判断",
+    "closeLine": "]",
+    "branchPrefix": "-",
+    "elifTag": "否则判断",
+    "elseTag": "否则",
+    "standaloneBlock": true,
+    "hint": "判断块：首行写条件，- 否则判断 / - 否则 切分支，] 单独一行结束",
+    "template": "[判断：{expr}\n{branches}\n]",
+    "example": "[判断：分数 >= 30\n朝仓 葵：「达标了！」\n- 否则判断：分数 >= 10\n朝仓 葵：「差一点。」\n- 否则\n朝仓 葵：「继续加油。」\n]",
+    "insertTemplate": "[判断：\n- 否则判断：\n- 否则\n]\n"
+  },
+
+  "loopBlock": {
+    "id": "loopBlock",
+    "compileType": "loopBlock",
+    "label": "循环",
+    "openTag": "循环",
+    "closeLine": "]",
+    "countSuffix": "次",
+    "standaloneBlock": true,
+    "maxIterations": 1000,
+    "hint": "循环块：首行写 while 条件或「N 次」固定次数；] 单独一行结束；可用 [跳出循环] 提前退出",
+    "template": "[循环：{condition}\n{body}\n]",
+    "example": "[循环：分数 < 30\n[玩法：snake-game — 分数变量：分数]\n朝仓 葵：「再试一次！」\n]",
+    "insertTemplate": "[循环：\n]\n"
+  },
+
+  "sublabels": {
+    "expression": {
+      "tags": ["表情"],
+      "label": "表情"
+    },
+    "legacySlots": {
+      "left": "左",
+      "right": "右"
+    },
+    "scoreVar": {
+      "tags": ["分数变量"],
+      "label": "分数变量"
+    },
+    "extensionArgs": {
+      "tags": ["参数"],
+      "label": "参数"
+    },
+    "voice": {
+      "tags": ["语音"],
+      "label": "语音"
+    },
+    "animationMode": {
+      "tags": ["模式"],
+      "label": "模式"
+    },
+    "effectIntensity": {
+      "tags": ["强度"],
+      "label": "强度"
+    },
+    "effectDuration": {
+      "tags": ["时长"],
+      "label": "时长"
+    },
+    "effectClear": {
+      "tags": ["关闭"],
+      "label": "关闭"
+    },
+    "bgTransition": {
+      "tags": ["转场"],
+      "label": "转场"
+    }
+  },
+
+  "commands": [
+    {
+      "id": "bgm",
+      "compileType": "bgm",
+      "tags": ["BGM"],
+      "label": "BGM",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[BGM：]",
+      "hint": "播放背景音乐（描述写入占位日志）",
+      "example": "[BGM：轻柔的木吉他]"
+    },
+    {
+      "id": "bgmStop",
+      "compileType": "bgmStop",
+      "tags": ["BGM关闭"],
+      "label": "BGM关闭",
+      "bracket": true,
+      "hasArg": false,
+      "allowEmptyArg": true,
+      "template": "[BGM关闭]",
+      "hint": "停止当前 BGM",
+      "example": "[BGM关闭]"
+    },
+    {
+      "id": "se",
+      "compileType": "se",
+      "tags": ["音效"],
+      "label": "音效",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[音效：]",
+      "hint": "播放音效",
+      "example": "[音效：鸟鸣]"
+    },
+    {
+      "id": "seStop",
+      "compileType": "seStop",
+      "tags": ["音效停止"],
+      "label": "音效停止",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[音效停止：]",
+      "hint": "停止指定音效",
+      "example": "[音效停止：鸟鸣]"
+    },
+    {
+      "id": "bg",
+      "compileType": "bg",
+      "tags": ["背景"],
+      "label": "背景",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[背景：]",
+      "hint": "切换背景图（系统图片图层「背景」）；可选 — 转场名 或 转场名 0.6s",
+      "example": "[背景：林间小道 — 叠化 0.6s]"
+    },
+    {
+      "id": "imageShow",
+      "compileType": "imageShow",
+      "tags": ["图片打开"],
+      "label": "图片打开",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[图片打开：]",
+      "hint": "显示已登记的图片素材；可选 — UI动画名 [阻塞 时长 循环 停末帧]",
+      "example": "[图片打开：装饰框 — 弹入]"
+    },
+    {
+      "id": "imageHide",
+      "compileType": "imageHide",
+      "tags": ["图片关闭"],
+      "label": "图片关闭",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[图片关闭：]",
+      "hint": "隐藏已显示的图片素材；可选 — UI动画名 [阻塞…]",
+      "example": "[图片关闭：装饰框 — 淡出]"
+    },
+    {
+      "id": "video",
+      "compileType": "video",
+      "tags": ["视频播放"],
+      "label": "视频播放",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[视频播放：]",
+      "hint": "` — ` 后为 3 个位置参数（可省略，用 `-` 占位）：@视频层id、阻塞、循环",
+      "example": "[视频播放：开场 — @vid_main true false]",
+      "paramSlots": [
+        { "id": "layer", "type": "videoLayer", "default": "@vid_main" },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "loop", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "videoStop",
+      "compileType": "videoStop",
+      "tags": ["视频停止"],
+      "label": "视频停止",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[视频停止：]",
+      "hint": "停止指定视频层（填层 id，如 vid_main）；空则停止全部",
+      "example": "[视频停止：vid_main]"
+    },
+    {
+      "id": "animationPlay",
+      "compileType": "animationPlay",
+      "tags": ["动画播放"],
+      "label": "动画播放",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[动画播放：]",
+      "insertTemplate": "[动画播放：开场 — true 3s false false]",
+      "hint": "` — ` 后为 4 个位置参数（可省略，用 `-` 占位）：阻塞、播放时长(Ns)、循环(开启后忽略时长)、停止于最后一帧；均为 true/false 或 Ns",
+      "example": "[动画播放：开场 — true 3s false false]",
+      "paramSlots": [
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "animationStop",
+      "compileType": "animationStop",
+      "tags": ["动画停止"],
+      "label": "动画停止",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[动画停止：]",
+      "hint": "强制停止正在播放的指定动画（立即关闭动画图层并解除阻塞）",
+      "example": "[动画停止：开场]"
+    },
+    {
+      "id": "uiAnimationPlay",
+      "compileType": "uiAnimationPlay",
+      "tags": ["UI动画播放"],
+      "label": "UI动画播放",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[UI动画播放：]",
+      "insertTemplate": "[UI动画播放：@对话框 ]",
+      "hint": "先 @ 选择游戏界面图层，空格后选该图层的 UI 动画名；— 后参数同 [动画播放]",
+      "example": "[UI动画播放：@对话框 对话框滑入 — true 0.5s false true]",
+      "paramSlots": [
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "uiAnimationStop",
+      "compileType": "uiAnimationStop",
+      "tags": ["UI动画停止"],
+      "label": "UI动画停止",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[UI动画停止：]",
+      "insertTemplate": "[UI动画停止：@对话框 ]",
+      "hint": "停止指定图层上正在播放的 UI 动画",
+      "example": "[UI动画停止：@对话框 对话框滑入]"
+    },
+    {
+      "id": "sceneCameraPlay",
+      "compileType": "sceneCameraPlay",
+      "tags": ["镜头动画播放"],
+      "label": "镜头动画播放",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[镜头动画播放：]",
+      "insertTemplate": "[镜头动画播放：{sceneCamera} — true 3s false false]",
+      "hint": "对非 UI 场景层整体播放镜头运镜（平移/缩放）；— 后参数同 [动画播放]",
+      "example": "[镜头动画播放：推进镜头 — true 3s false false]",
+      "paramSlots": [
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "sceneCameraStop",
+      "compileType": "sceneCameraStop",
+      "tags": ["镜头动画停止"],
+      "label": "镜头动画停止",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[镜头动画停止：]",
+      "insertTemplate": "[镜头动画停止：{sceneCamera}]",
+      "hint": "停止正在播放的场景镜头动画",
+      "example": "[镜头动画停止：推进镜头]"
+    },
+    {
+      "id": "layerHide",
+      "compileType": "layerHide",
+      "tags": ["图层隐藏"],
+      "label": "图层隐藏",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[图层隐藏：]",
+      "hint": "隐藏界面编辑器「游戏」屏中的顶层图层（如对话框、立绘点位）；不能隐藏组件内部子图层",
+      "example": "[图层隐藏：对话框]"
+    },
+    {
+      "id": "layerShow",
+      "compileType": "layerShow",
+      "tags": ["图层显示"],
+      "label": "图层显示",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[图层显示：]",
+      "hint": "显示界面编辑器「游戏」屏中的顶层图层",
+      "example": "[图层显示：对话框]"
+    },
+    {
+      "id": "spriteShow",
+      "compileType": "spriteShow",
+      "tags": ["立绘出现"],
+      "label": "立绘出现",
+      "bracket": true,
+      "structured": true,
+      "template": "[立绘出现：{character} @主位 — {expression}]",
+      "insertTemplate": "[立绘出现：{character} @主位 — {expression}]",
+      "hint": "` — ` 后为位置参数：表情、UI动画名（可用 `-` 跳过）、阻塞、时长(Ns)、循环、停末帧；后四项同 [动画播放]",
+      "example": "[立绘出现：朝仓 葵 @主位 — 普通 滑入 true 0.5s false false]",
+      "fields": {
+        "character": { "required": true },
+        "slot": { "prefix": "@", "default": "主位" }
+      },
+      "paramSlots": [
+        { "id": "expression", "type": "expression", "default": "普通" },
+        { "id": "anim", "type": "uiAnim", "default": null },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "spriteChange",
+      "compileType": "spriteChange",
+      "tags": ["立绘切换", "立绘"],
+      "label": "立绘切换",
+      "bracket": true,
+      "structured": true,
+      "template": "[立绘切换：{character} — {expression}]",
+      "insertTemplate": "[立绘切换：{character} — {expression}]",
+      "hint": "` — ` 后为位置参数：表情、UI动画名（可用 `-` 跳过）、阻塞、时长、循环、停末帧；[立绘：] 为简写",
+      "example": "[立绘切换：朝仓 葵 — 惊讶 切换动效]",
+      "fields": {
+        "character": { "required": true }
+      },
+      "paramSlots": [
+        { "id": "expression", "type": "expression", "default": "普通" },
+        { "id": "anim", "type": "uiAnim", "default": null },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "spriteHide",
+      "compileType": "spriteHide",
+      "tags": ["立绘消失"],
+      "label": "立绘消失",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[立绘消失：]",
+      "insertTemplate": "[立绘消失：{character}]",
+      "hint": "` — ` 后为位置参数（可省略）：UI动画名、阻塞、时长、循环、停末帧",
+      "example": "[立绘消失：朝仓 葵 — 淡出]",
+      "paramSlots": [
+        { "id": "anim", "type": "uiAnim", "default": null },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "wait",
+      "compileType": "wait",
+      "tags": ["停顿"],
+      "label": "停顿",
+      "bracket": true,
+      "pattern": "[停顿{seconds}s]",
+      "template": "[停顿1s]",
+      "hint": "等待若干秒（阻塞步骤）",
+      "example": "[停顿2s]"
+    },
+    {
+      "id": "effect",
+      "compileType": "effect",
+      "tags": ["画面效果"],
+      "label": "画面效果",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[画面效果：]",
+      "hint": "应用 screen-effects/ 中的画面效果预设；`— 强度` / `— 时长` 可选；写「关闭」清除持续型效果",
+      "example": "[画面效果：回忆 — 强度0.8 — 时长1]"
+    },
+    {
+      "id": "keySet",
+      "compileType": "keySet",
+      "tags": ["钥匙获得"],
+      "label": "钥匙获得",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[钥匙获得：]",
+      "hint": "获得剧情钥匙（Key，供后续 branch 条件判断）",
+      "example": "[钥匙获得：helped_alice]"
+    },
+    {
+      "id": "keyRemove",
+      "compileType": "keyRemove",
+      "tags": ["钥匙移除"],
+      "label": "钥匙移除",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[钥匙移除：]",
+      "hint": "移除已获得的剧情钥匙",
+      "example": "[钥匙移除：helped_alice]"
+    },
+    {
+      "id": "loopBreak",
+      "compileType": "loopBreak",
+      "tags": ["跳出循环"],
+      "label": "跳出循环",
+      "bracket": true,
+      "hasArg": false,
+      "allowEmptyArg": true,
+      "template": "[跳出循环]",
+      "hint": "立即退出最近的循环块",
+      "example": "[跳出循环]"
+    },
+    {
+      "id": "varSet",
+      "compileType": "varSet",
+      "tags": ["变量赋值"],
+      "label": "变量赋值",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[变量赋值：]",
+      "hint": "为已声明的 bool / int / double 变量赋值（格式：变量名 = 值 或 变量名 值）",
+      "example": "[变量赋值：分数 = 0]"
+    },
+    {
+      "id": "varAdd",
+      "compileType": "varAdd",
+      "tags": ["变量增加"],
+      "label": "变量增加",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[变量增加：]",
+      "hint": "为已声明的 int / double 变量增加数值（格式：变量名 增量）",
+      "example": "[变量增加：分数 10]"
+    },
+    {
+      "id": "jumpChapter",
+      "compileType": "jumpChapter",
+      "tags": ["跳转剧本"],
+      "label": "跳转剧本",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[跳转剧本：]",
+      "insertTemplate": "[跳转剧本：{chapter}]",
+      "hint": "跳转到项目中的其他剧本（可写在选项下方）",
+      "example": "[跳转剧本：第二章]"
+    },
+    {
+      "id": "playEmbedStart",
+      "compileType": "playEmbedStart",
+      "tags": ["玩法开始"],
+      "label": "玩法开始",
+      "bracket": true,
+      "structured": true,
+      "template": "[玩法开始：{playId}]",
+      "insertTemplate": "[玩法开始：snake-game]",
+      "hint": "在背景层启动玩法（不阻塞剧本，可与台词/立绘并行）",
+      "example": "[玩法开始：snake-game — 分数变量：贪吃蛇分数]",
+      "fields": {
+        "playId": { "required": true },
+        "scoreVar": { "labelTag": "scoreVar", "optional": true }
+      }
+    },
+    {
+      "id": "playEmbedEnd",
+      "compileType": "playEmbedEnd",
+      "tags": ["玩法结束"],
+      "label": "玩法结束",
+      "bracket": true,
+      "structured": true,
+      "template": "[玩法结束：{playId}]",
+      "insertTemplate": "[玩法结束：snake-game — 分数变量：贪吃蛇分数]",
+      "hint": "关闭玩法并将最近一次结算分数写入变量",
+      "example": "[玩法结束：snake-game — 分数变量：贪吃蛇分数]",
+      "fields": {
+        "playId": { "required": true },
+        "scoreVar": { "labelTag": "scoreVar", "optional": true }
+      }
+    },
+    {
+      "id": "playEmbed",
+      "compileType": "playEmbed",
+      "tags": ["玩法"],
+      "label": "玩法",
+      "bracket": true,
+      "structured": true,
+      "template": "[玩法：{playId}]",
+      "insertTemplate": "[玩法：snake-game]",
+      "hint": "全屏阻塞式玩法（直到游戏结束才继续剧本）；并行体验请用 [玩法开始] / [玩法结束]",
+      "example": "[玩法：snake-game — 分数变量：贪吃蛇分数]",
+      "fields": {
+        "playId": { "required": true },
+        "scoreVar": { "labelTag": "scoreVar", "optional": true }
+      }
+    },
+    {
+      "id": "extensionCall",
+      "compileType": "extensionCall",
+      "tags": ["扩展"],
+      "label": "扩展调用",
+      "bracket": true,
+      "structured": true,
+      "template": "[扩展：{commandId}]",
+      "insertTemplate": "[扩展：my-command]",
+      "hint": "调用 extensions/manifest.json 登记的扩展指令（由 script 扩展 registerCommand 实现）",
+      "example": "[扩展：my-command — 参数：hello]",
+      "fields": {
+        "commandId": { "required": true },
+        "args": { "labelTag": "extensionArgs", "optional": true }
+      }
+    }
+  ],
+
+  "compiler": {
+    "listSeparator": "、",
+    "positions": {
+      "start": "开头",
+      "end": "结尾"
+    },
+    "messages": {
+      "sceneBorderWrongLength": "场景分隔线须为 {length} 个「═」（{position}）: {line}",
+      "sceneBorderInvalid": "无效的场景分隔线（{position}）: {line}",
+      "sceneNoteIncomplete": "场景块不完整：须包含上下两行 ═══ 分隔线，且块内至少一行「项目：内容」",
+      "sceneBorderCount": "场景块须恰好两条分隔线，当前 {count} 条",
+      "sceneBorderInside": "场景块内部不允许出现分隔线: {line}",
+      "sceneNoteLineInvalid": "场景块内每行须为「项目：内容」格式，无法识别: {line}",
+      "sceneNoteEmpty": "场景块内须至少一行注释（「项目：内容」）",
+      "bracketUnclosed": "方括号指令未闭合（缺少 ]）: {line}",
+      "choiceMustStart": "选择项须以 [{openTag}：] 开头",
+      "choiceMustEnd": "选择项须以 ] 单独一行结束",
+      "choiceOpenParseFail": "无法解析选择项开头: {line}",
+      "choiceOptionEmpty": "选项文字不能为空",
+      "choiceOptionPrefixRequired": "选择项内须以 {prefix} 开头声明选项，无法识别: {line}",
+      "choiceOptionMin": "选择项须至少包含 {min} 个以 {prefix} 开头的选项",
+      "choiceOptionMax": "选择项最多 {max} 个选项（当前 {count} 个）",
+      "sceneBorderInStep": "场景分隔线须单独成块，不可混入普通步骤: {line}",
+      "sceneBorderInvalidInStep": "无效的场景分隔线（须为 {length} 个「═」）: {line}",
+      "choiceStandaloneBlock": "「{openTag}」须单独成块：以 [{openTag}：提示语] 开头、] 单独一行结束",
+      "choiceInvalidSyntax": "无效的选择语法，请使用 [{openTag}：提示语 / {prefix} 选项 / {close}]",
+      "lineUnrecognized": "无法识别的行: {line}",
+      "choiceUnclosed": "选择项未闭合，须以 ] 单独一行结束",
+      "ifBlockMustStart": "判断块须以 [{openTag}：条件] 开头",
+      "ifBlockMustEnd": "判断块须以 ] 单独一行结束",
+      "ifBlockOpenParseFail": "无法解析判断块开头: {line}",
+      "ifBlockExprRequired": "判断块首行须填写条件表达式",
+      "ifBlockElifExprRequired": "否则判断须填写条件表达式",
+      "ifBlockElseNoExpr": "否则分支后不能写条件表达式",
+      "ifBlockBranchAfterElse": "否则之后不能再写分支",
+      "ifBlockStandaloneBlock": "「{openTag}」须单独成块：以 [{openTag}：条件] 开头、] 单独一行结束",
+      "ifBlockInvalidSyntax": "无效的判断语法，请使用 [{openTag}：条件 / {elifPrefix} 条件 / {elsePrefix} / {close}]",
+      "ifBlockUnclosed": "判断块未闭合，须以 ] 单独一行结束",
+      "ifBlockExprInvalid": "条件表达式无效: {error}",
+      "ifBlockUnknownVar": "条件引用了未声明的变量「{name}」",
+      "loopBlockMustStart": "循环块须以 [{openTag}：条件或次数] 开头",
+      "loopBlockMustEnd": "循环块须以 ] 单独一行结束",
+      "loopBlockOpenParseFail": "无法解析循环块开头: {line}",
+      "loopBlockConditionRequired": "循环块首行须填写条件表达式，或写「N 次」固定次数",
+      "loopBlockCountInvalid": "循环次数须为正整数（如 3 次）",
+      "loopBlockStandaloneBlock": "「{openTag}」须单独成块：以 [{openTag}：条件] 或 [{openTag}：N 次] 开头、] 单独一行结束",
+      "loopBlockInvalidSyntax": "无效的循环语法，请使用 [{openTag}：条件 / {openTag}：N 次 / {close}]",
+      "loopBlockUnclosed": "循环块未闭合，须以 ] 单独一行结束",
+      "loopBlockExprInvalid": "循环条件表达式无效: {error}",
+      "loopBlockUnknownVar": "循环条件引用了未声明的变量「{name}」",
+      "varAssignParseFail": "无法解析变量指令: {line}",
+      "varNameUnknown": "变量「{name}」未在项目变量表中声明",
+      "varSetTypeInvalid": "变量「{name}」类型为 {type}，不能使用 [变量赋值]",
+      "varAddTypeInvalid": "变量「{name}」类型为 {type}，不能使用 [变量增加]（仅 int / double）",
+      "varValueInvalid": "变量「{name}」的值无效: {value}",
+      "spriteShowParseFail": "无法解析立绘出现: {line}",
+      "spriteChangeParseFail": "无法解析立绘切换: {line}",
+      "attachedUiAnimUnknown": "UI 动画「{name}」不存在（{known}）",
+      "attachedUiAnimAmbiguous": "UI 动画「{name}」匹配多个图层（{layers}），请先在动画编辑器绑定唯一立绘/图片图层",
+      "waitParseFail": "无法解析停顿: {line}",
+      "argNameEmpty": "{tag}名不能为空",
+      "jumpChapterUnknown": "跳转剧本「{chapter}」不在项目剧本列表中（{known}）",
+      "playEmbedParseFail": "无法解析玩法: {line}",
+      "playEmbedUnknown": "玩法「{playId}」不在 extensions/manifest.json 中（{known}）",
+      "extensionCallParseFail": "无法解析扩展指令: {line}",
+      "extensionCallUnknown": "扩展指令「{commandId}」不在 extensions/manifest.json 中（{known}）",
+      "animationPlayUnknown": "动画「{name}」不在 animations/index.json 中（{known}）",
+      "animationPlayParseFail": "无法解析动画播放: {line}",
+      "animationPlayTokenInvalid": "动画参数「{token}」无效（位置 {slot}：{expected}）",
+      "videoPlayParseFail": "无法解析视频播放: {line}",
+      "videoPlayTokenInvalid": "视频参数「{token}」无效（{slot}：{expected}）",
+      "animationStopUnknown": "动画「{name}」不在 animations/index.json 中（{known}）",
+      "uiAnimationPlayUnknown": "UI 动画「{name}」不在图层「{layer}」的动画列表中（{known}）",
+      "uiAnimationPlayParseFail": "无法解析 UI 动画播放: {line}",
+      "sceneCameraPlayUnknown": "镜头动画「{name}」不在 animations/index.json 中（{known}）",
+      "sceneCameraPlayParseFail": "无法解析镜头动画播放: {line}",
+      "sceneCameraStopUnknown": "镜头动画「{name}」不存在（{known}）",
+      "uiAnimationLayerMismatch": "UI 动画「{name}」不属于图层「{layer}」",
+      "uiAnimationStopUnknown": "UI 动画「{name}」不在图层「{layer}」的动画列表中（{known}）",
+      "effectUnknown": "画面效果「{name}」不在 screen-effects/index.json 中（{known}）",
+      "effectParseFail": "无法解析画面效果: {line}",
+      "effectParamInvalid": "画面效果参数「{token}」无效（{slot}：{expected}）",
+      "effectParamUnknown": "无法识别画面效果参数：{token}",
+      "transitionUnknown": "转场「{name}」不在 transitions/index.json 中（{known}）",
+      "bgParamUnknown": "无法识别背景参数：{token}",
+      "bgTransitionEmpty": "转场名称不能为空",
+      "bgDurationInvalid": "背景转场时长须为数字加 s，例如 0.6s：{token}",
+      "bgDurationWithoutTransition": "须先写转场名称，再写时长（例如：叠化 0.6s）",
+      "layerUnknown": "图层「{name}」不在 ui.json 游戏屏图层列表中（{known}）",
+      "layerNameAmbiguous": "图层名「{name}」对应多个图层，请使用更具体的名称",
+      "keyNameEmpty": "钥匙名不能为空",
+      "keyNameInvalid": "钥匙名「{key}」格式无效（字母、数字、中文、下划线、连字符）",
+      "keyNameTypeInvalid": "变量「{name}」类型为 {type}，不能使用 [钥匙获得/移除]",
+      "bracketParseFail": "无法解析 [{tag}] 指令: {line}"
+    },
+    "syntax": {
+      "compileErrorLabel": "编译错误",
+      "compileErrorHint": "请检查此行格式是否符合语法",
+      "choiceCloseLabel": "选择项结束",
+      "choiceCloseHint": "结束选择项块",
+      "ifBlockCloseLabel": "判断块结束",
+      "ifBlockCloseHint": "结束判断块",
+      "ifBlockElifLabel": "否则判断",
+      "ifBlockElifHintOk": "在 - 否则判断： 后写条件表达式",
+      "ifBlockElifHintEmpty": "填写否则判断的条件表达式",
+      "ifBlockElifExample": "- 否则判断：变量 >= 10",
+      "ifBlockElseLabel": "否则",
+      "ifBlockElseHint": "否则分支，后面写该分支的步骤",
+      "ifBlockElseExample": "- 否则",
+      "loopBlockCloseLabel": "循环块结束",
+      "loopBlockCloseHint": "结束循环块",
+      "syntaxLabel": "语法",
+      "emptyHint": "空行 = 下一步。同一步内多条指令写在连续行，中间不要空行。",
+      "sceneBorderLabel": "场景块分隔",
+      "sceneBorderHintOk": "═══ 围成场景块。可选填场景/时间以播放标题横幅；与背景无关",
+      "sceneBorderHintWrongLength": "分隔线须恰好 {length} 个「═」",
+      "sceneInvalidLabel": "场景注释项",
+      "sceneInvalidHint": "每行写「项目名：内容」；项目名可自由定义",
+      "sceneNoteItemLabel": "注释项",
+      "sceneNoteItemHint": "自定义注释项，不会触发标题横幅",
+      "sceneNoteItemExample": "备注：葵第一次来",
+      "choiceOptionLabel": "选项",
+      "choiceOptionHintOk": "选项文字写在 - 后面",
+      "choiceOptionHintEmpty": "填写选项文字",
+      "choiceOptionExample": "- 跟上去",
+      "continuationLabel": "续行",
+      "continuationHint": "行首缩进 = 与前一行合并为同一句台词",
+      "continuationExample": "    绕公园一圈，买个冰淇淋……",
+      "unknownLabel": "未知",
+      "unknownHint": "无法识别。可用 [指令]、台词或 ═══ 场景块（写作注释）",
+      "completionCharacterName": "角色名",
+      "completionDialogue": "台词",
+      "completionScriptName": "剧本名",
+      "completionLayerName": "界面图层",
+      "completionUiAnimationName": "UI 动画名",
+      "completionSceneCameraName": "镜头动画名",
+      "completionScreenEffectName": "画面效果名",
+      "errorLabelWithLine": "编译错误 · 第 {line} 行",
+      "errorSuggestSuffix": " → 建议："
+    }
+  },
+
+  "deprecated": [
+    {
+      "tags": ["跳转章节"],
+      "message": "请使用 [跳转剧本：剧本名]",
+      "useCommand": "jumpChapter"
+    },
+    {
+      "tags": ["钥匙", "标记"],
+      "partialMatch": true,
+      "message": "请使用 [钥匙获得：名称] 或 [钥匙移除：名称]",
+      "useCommands": ["keySet", "keyRemove"]
+    }
+  ],
+
+  "editor": {
+    "toolbar": {
+      "scene": "场景",
+      "step": "新步骤",
+      "say": "台词",
+      "sprite": "立绘",
+      "spriteShow": "立绘出现",
+      "spriteChange": "立绘切换",
+      "spriteHide": "立绘消失",
+      "bg": "背景",
+      "image": "图片",
+      "imageShow": "图片打开",
+      "imageHide": "图片关闭",
+      "video": "视频",
+      "videoPlay": "视频播放",
+      "videoStop": "视频停止",
+      "animationPlay": "动画播放",
+      "animationStop": "动画停止",
+      "uiAnimationPlay": "UI动画播放",
+      "uiAnimationStop": "UI动画停止",
+      "sceneCameraPlay": "镜头动画播放",
+      "sceneCameraStop": "镜头动画停止",
+      "layerHide": "图层隐藏",
+      "layerShow": "图层显示",
+      "bgm": "BGM",
+      "bgmPlay": "播放 BGM",
+      "bgmStop": "BGM 关闭",
+      "se": "音效",
+      "wait": "停顿",
+      "effect": "画面效果",
+      "choice": "选择项",
+      "ifBlock": "判断",
+      "loopBlock": "循环",
+      "loopBreak": "跳出循环",
+      "varSet": "变量赋值",
+      "varAdd": "变量增加",
+      "keySet": "钥匙获得",
+      "keyRemove": "钥匙移除",
+      "jumpChapter": "跳转剧本",
+      "playEmbedStart": "玩法开始",
+      "playEmbedEnd": "玩法结束",
+      "playEmbed": "玩法",
+      "extensionCall": "扩展"
+    }
+  }
+}

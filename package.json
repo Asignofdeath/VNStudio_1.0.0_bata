@@ -1,0 +1,22 @@
+{
+  "name": "vn-studio",
+  "private": true,
+  "scripts": {
+    "build:postfx": "node tools/build-postfx.mjs",
+    "test:export": "node tools/export-obfuscate.test.js && node tools/export-encrypt.test.js && node tools/export-electron.test.js && node tools/export-prune.test.js && node tools/export-icon.test.js && node tools/export-progress.test.js",
+    "test:script-ir": "node tools/script-ir.test.js",
+    "test:flow-ir": "node tools/flow-ir.test.js"
+  },
+  "devDependencies": {
+    "archiver": "^7.0.1",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.25.0",
+    "javascript-obfuscator": "^5.5.0",
+    "png-to-ico": "^3.0.2"
+  },
+  "dependencies": {
+    "openai": "^6.48.0",
+    "regl": "^2.1.1"
+  }
+}

@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title data-studio-key="aiChat.pageTitle">AI 助手</title>
+
+  <link rel="stylesheet" href="css/studio.css">
+
+  <link rel="stylesheet" href="css/ai-chat.css">
+
+</head>
+
+<body>
+
+  <div class="ac-app">
+
+    <header class="ac-header">
+
+      <a href="#" class="ac-back" id="btn-back" data-studio-key="aiChat.backToHub">‹ 工作台</a>
+
+      <div class="ac-title-wrap">
+
+        <div class="ac-title" id="page-title" data-studio-key="aiChat.pageTitle">AI 助手</div>
+
+        <p class="ac-subtitle" id="page-subtitle"></p>
+
+      </div>
+
+      <button type="button" class="vn-btn vn-btn-secondary active" id="btn-folder-backup" data-studio-key="aiChat.folderBackupTitle" data-studio-attr="title" title="打开文件夹备份工具"><span data-studio-key="aiChat.folderBackup">文件夹备份</span></button>
+
+      <button type="button" class="vn-btn vn-btn-secondary active" id="btn-ai-dev-guide" data-studio-key="aiChat.devGuide">开发方式</button>
+
+      <button type="button" class="vn-btn vn-btn-secondary active" id="btn-ai-settings-link" data-studio-key="aiChat.aiSettings">AI 设置</button>
+
+    </header>
+
+
+
+    <!-- AI 连接设置（与 studio 首页共用同一套逻辑） -->
+
+    <div class="vn-modal" id="modal-ai-settings">
+
+      <div class="vn-modal-content">
+
+        <div class="vn-modal-header">
+
+          <h3 data-studio-key="aiSettings.modalTitle">AI 连接设置</h3>
+
+          <button class="vn-modal-close" type="button">&times;</button>
+
+        </div>
+
+        <div class="vn-modal-body">
+
+          <label for="ai-settings-base-url" data-studio-key="aiSettings.baseUrlLabel">API Base URL</label>
+
+          <input type="url" id="ai-settings-base-url" placeholder="https://api.deepseek.com" autocomplete="off">
+
+          <label for="ai-settings-api-key" data-studio-key="aiSettings.apiKeyLabel">API Key</label>
+
+          <input type="password" id="ai-settings-api-key" data-studio-key="aiSettings.apiKeyPlaceholder" data-studio-attr="placeholder" placeholder="请输入 API Key" autocomplete="off">
+
+          <label for="ai-settings-model" data-studio-key="aiSettings.modelLabel">Model</label>
+
+          <div class="vn-ai-model-row">
+            <select id="ai-settings-model-pick" data-studio-key="aiSettings.modelPickAria" data-studio-attr="aria-label" aria-label="从列表选择模型">
+              <option value="">从列表选择模型…</option>
+            </select>
+            <button type="button" class="vn-btn vn-btn-secondary active" id="btn-ai-settings-fetch-models" data-studio-key="aiSettings.fetchModels">获取列表</button>
+          </div>
+
+          <input type="text" id="ai-settings-model" data-studio-key="aiSettings.modelPlaceholder" data-studio-attr="placeholder" placeholder="deepseek-chat" autocomplete="off">
+
+          <label for="ai-settings-context-window" data-studio-key="aiSettings.contextWindowLabel">上下文窗口（token）</label>
+
+          <input type="number" id="ai-settings-context-window" min="1024" max="10000000" step="1" data-studio-key="aiSettings.contextWindowPlaceholder" data-studio-attr="placeholder" placeholder="留空=自动检测" autocomplete="off">
+
+          <label for="ai-settings-max-tool-steps" data-studio-key="aiSettings.maxToolStepsLabel">工具调用最大步数</label>
+
+          <input type="number" id="ai-settings-max-tool-steps" min="1" max="100" step="1" placeholder="30" autocomplete="off">
+
+          <p class="vn-ai-status" id="ai-settings-status" role="status"></p>
+
+        </div>
+
+        <div class="vn-modal-footer">
+
+          <button class="vn-btn vn-btn-secondary active" id="btn-ai-settings-cancel" type="button" data-studio-key="aiSettings.cancel">取消</button>
+
+          <button class="vn-btn vn-btn-secondary active" id="btn-ai-settings-test" type="button" data-studio-key="aiSettings.testConnection">测试连接</button>
+
+          <button class="vn-btn vn-btn-primary" id="btn-ai-settings-save" type="button" data-studio-key="aiSettings.save">保存</button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+
+    <!-- 两种 AI 开发方式说明 -->
+
+    <div class="vn-modal" id="modal-ai-dev-guide">
+
+      <div class="vn-modal-content vn-modal-content--wide">
+
+        <div class="vn-modal-header">
+
+          <h3 data-studio-key="aiChat.devGuideTitle">两种 AI 开发方式</h3>
+
+          <button class="vn-modal-close" type="button">&times;</button>
+
+        </div>
+
+        <div class="vn-modal-body ac-dev-guide">
+
+          <p class="ac-dev-guide__lead" data-studio-key="aiChat.devGuideLead" data-studio-html>
+            你可以用<strong>内置 AI 助手</strong>（本页）在浏览器里改当前游戏项目；也可以用<strong>外部 Agent</strong>（如 Cursor、Codex）打开整个 VN Studio 仓库做更深度的引擎级开发。二者互补，不是替代关系。
+          </p>
+
+          <section class="ac-dev-guide__section">
+
+            <h4 data-studio-key="aiChat.devGuideBuiltinTitle">内置 AI 助手（本页）</h4>
+
+            <ul>
+
+              <li data-studio-key="aiChat.devGuideBuiltinScope" data-studio-html>作用范围：<code>GameProject/&lt;当前游戏&gt;/</code> 内的文本文件与剧本</li>
+
+              <li data-studio-key="aiChat.devGuideBuiltinAgent" data-studio-html><strong>Agent</strong> 模式可读写项目；<strong>Ask</strong> 模式只读查阅</li>
+
+              <li data-studio-key="aiChat.devGuideBuiltinSnapshot">写入前自动快照，可说「恢复」撤销</li>
+
+              <li data-studio-key="aiChat.devGuideBuiltinUse">无需离开 VN Studio，适合改剧本、配置、玩法 HTML/JS/CSS</li>
+
+            </ul>
+
+          </section>
+
+          <section class="ac-dev-guide__section">
+
+            <h4 data-studio-key="aiChat.devGuideExternalTitle">外部 Agent（如 Cursor）</h4>
+
+            <ul>
+
+              <li data-studio-key="aiChat.devGuideExternalScope" data-studio-html>作用范围：整个 VN Studio 工作区（含 <code>tools/</code>、<code>js/</code> 引擎源码）</li>
+
+              <li data-studio-key="aiChat.devGuideExternalFiles">可改任意文本文件、重命名/删除文件夹、跑终端命令</li>
+
+              <li data-studio-key="aiChat.devGuideExternalStudio">适合改 Studio 本身、写插件、大规模重构</li>
+
+              <li data-studio-key="aiChat.devGuideExternalConfig">需自行配置 API；不自动写入本页的聊天规则与快照</li>
+
+            </ul>
+
+          </section>
+
+          <section class="ac-dev-guide__section">
+
+            <h4 data-studio-key="aiChat.devGuideCompareTitle">能力对比</h4>
+
+            <div class="ac-dev-guide__table-wrap">
+
+              <table class="ac-dev-guide__table">
+
+                <thead>
+
+                  <tr>
+
+                    <th scope="col" data-studio-key="aiChat.devGuideTableOperation">操作</th>
+
+                    <th scope="col" data-studio-key="aiChat.devGuideTableBuiltin">内置 AI（Agent）</th>
+
+                    <th scope="col" data-studio-key="aiChat.devGuideTableExternal">外部 Agent</th>
+
+                  </tr>
+
+                </thead>
+
+                <tbody>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableCreateFiles" data-studio-html>创建 / 覆盖文本文件<br><span class="ac-dev-guide__hint">.js .json .html .css .txt .md 等</span></td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                  </tr>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableDeleteFile">删除单个文本文件</td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                  </tr>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableCreateDir">写文件时自动创建父目录</td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                  </tr>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableRenameFile">重命名任意文件</td>
+
+                    <td data-studio-key="aiChat.devGuideTableRenameFileBuiltin" data-studio-html><span class="ac-dev-guide__yes">✅</span> <code>rename_project_file</code></td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                  </tr>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableDirOps">删除 / 重命名文件夹</td>
+
+                    <td data-studio-key="aiChat.devGuideTableDirOpsBuiltin" data-studio-html><span class="ac-dev-guide__yes">✅</span> <code>delete/move_project_directory</code></td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                  </tr>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableEmptyDir">单独创建空文件夹</td>
+
+                    <td data-studio-key="aiChat.devGuideTableEmptyDirBuiltin" data-studio-html><span class="ac-dev-guide__partial">⚠️</span> 写文件时顺带创建</td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                  </tr>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableBinary">图片 / 音频等二进制</td>
+
+                    <td data-studio-key="aiChat.devGuideTableBinaryBuiltin" data-studio-html><span class="ac-dev-guide__no">❌</span> 仅文本</td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                  </tr>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableEngine">修改 VN Studio 引擎源码</td>
+
+                    <td data-studio-key="aiChat.devGuideTableEngineBuiltin" data-studio-html><span class="ac-dev-guide__no">❌</span> 只读查阅</td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                  </tr>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableCrossGame">跨游戏项目操作</td>
+
+                    <td data-studio-key="aiChat.devGuideTableCrossGameBuiltin" data-studio-html><span class="ac-dev-guide__no">❌</span> 仅当前游戏</td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                  </tr>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableScripts">剧本章节增删改（同步 project.json）</td>
+
+                    <td data-studio-key="aiChat.devGuideTableScriptsBuiltin" data-studio-html><span class="ac-dev-guide__yes">✅</span> 专用工具</td>
+
+                    <td data-studio-key="aiChat.devGuideTableScriptsExternal" data-studio-html><span class="ac-dev-guide__partial">⚠️</span> 需手改或调 API</td>
+
+                  </tr>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableSnapshot">写入前自动快照 / 一键恢复</td>
+
+                    <td><span class="ac-dev-guide__yes">✅</span></td>
+
+                    <td data-studio-key="aiChat.devGuideTableSnapshotExternal" data-studio-html><span class="ac-dev-guide__partial">⚠️</span> 取决于工具</td>
+
+                  </tr>
+
+                  <tr>
+
+                    <td data-studio-key="aiChat.devGuideTableAskMode">Ask 只读模式</td>
+
+                    <td data-studio-key="aiChat.devGuideTableAskModeBuiltin" data-studio-html><span class="ac-dev-guide__yes">✅</span> 左下角切换</td>
+
+                    <td data-studio-key="aiChat.devGuideTableAskModeExternal" data-studio-html><span class="ac-dev-guide__partial">⚠️</span> 取决于工具</td>
+
+                  </tr>
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+          </section>
+
+          <section class="ac-dev-guide__section">
+
+            <h4 data-studio-key="aiChat.devGuideTipsTitle">使用建议</h4>
+
+            <ul>
+
+              <li data-studio-key="aiChat.devGuideTip1" data-studio-html>改剧本、<code>ui.json</code>、<code>play/</code> 下的小游戏 → 用<strong>内置 Agent</strong></li>
+
+              <li data-studio-key="aiChat.devGuideTip2" data-studio-html>只问语法、查文件、要修改建议 → 用<strong>Ask</strong>，或 Agent 只读查阅</li>
+
+              <li data-studio-key="aiChat.devGuideTip3" data-studio-html>改 Studio 功能、编译器、导出逻辑 → 用<strong>外部 Agent</strong> 打开仓库</li>
+
+              <li data-studio-key="aiChat.devGuideTip4" data-studio-html>需要重命名文件或整理文件夹 → 内置 <strong>Agent</strong> 可用 <code>rename_project_file</code>、<code>move_project_directory</code></li>
+
+            </ul>
+
+          </section>
+
+        </div>
+
+        <div class="vn-modal-footer">
+
+          <button class="vn-btn vn-btn-primary" id="btn-ai-dev-guide-close" type="button" data-studio-key="aiChat.devGuideClose">知道了</button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+
+    <div class="ac-layout">
+
+      <aside class="ac-sidebar">
+
+        <button type="button" class="vn-btn vn-btn-primary ac-btn-new" id="btn-new-chat" data-studio-key="aiChat.newChat">新聊天</button>
+
+        <div class="ac-sidebar-head" id="sidebar-list-label" data-studio-key="aiChat.chatList">聊天列表</div>
+
+        <div class="ac-chat-list" id="chat-list" role="listbox" data-studio-key="aiChat.chatListAria" data-studio-attr="aria-label" aria-label="聊天列表"></div>
+
+        <button type="button" class="ac-archived-entry" id="btn-toggle-archived" data-studio-key="aiChat.archived">已归档</button>
+
+      </aside>
+
+
+
+      <div class="ac-main">
+
+        <div class="ac-plan-panel" id="plan-panel" hidden>
+
+          <div class="ac-plan-panel__head">
+
+            <div class="ac-plan-panel__head-left">
+
+              <span class="ac-plan-panel__title" data-studio-key="aiChat.planTitle">🗒︎ 规划</span>
+
+              <span class="ac-plan-panel__phase" id="plan-phase-label"></span>
+
+            </div>
+
+            <div class="ac-plan-panel__actions">
+
+              <button type="button" class="vn-btn vn-btn-secondary active ac-plan-btn" id="btn-plan-start" hidden data-studio-key="aiChat.planStart">开始执行</button>
+
+              <button type="button" class="vn-btn vn-btn-secondary active ac-plan-btn" id="btn-plan-next" hidden data-studio-key="aiChat.planNext">下一步</button>
+
+              <button type="button" class="vn-btn vn-btn-secondary active ac-plan-btn" id="btn-plan-back" hidden data-studio-key="aiChat.planBack">回到规划</button>
+
+              <button type="button" class="vn-btn vn-btn-secondary active ac-plan-btn" id="btn-plan-skip" hidden data-studio-key="aiChat.planSkip">跳过</button>
+
+            </div>
+
+          </div>
+
+          <details class="ac-plan-panel__doc" id="plan-doc-wrap" open>
+
+            <summary data-studio-key="aiChat.planDocument">规划文档</summary>
+
+            <div class="ac-plan-panel__document" id="plan-document"></div>
+
+          </details>
+
+          <ol class="ac-plan-panel__steps" id="plan-steps"></ol>
+
+        </div>
+
+        <div id="messages" class="ac-messages" aria-live="polite">
+
+          <p class="ac-empty" id="empty-hint">
+            <span data-studio-key="aiChat.emptyHint">描述你想对当前游戏项目做的修改，例如：列出文本目录、续写某章对话。</span>
+            <button type="button" class="ac-empty__link" id="empty-hint-dev-guide" data-studio-key="aiChat.emptyHintDevGuide">了解两种 AI 开发方式</button>
+          </p>
+
+        </div>
+
+
+
+        <footer class="ac-compose">
+
+          <textarea id="input" data-studio-key="aiChat.inputPlaceholder" data-studio-attr="placeholder" placeholder="输入消息…（Enter 发送，Shift+Enter 换行）" rows="3"></textarea>
+
+          <div class="ac-compose-actions">
+
+            <div class="ac-compose-left">
+
+              <div class="ac-mode-picker" id="chat-mode-picker">
+                <button
+                  type="button"
+                  class="ac-mode-pick-btn"
+                  id="chat-mode-pick-btn"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  data-studio-key="aiChat.modePickerAria"
+                  data-studio-attr="aria-label"
+                  aria-label="对话模式"
+                >
+                  <span class="ac-mode-pick-btn__label">♾︎ Agent</span>
+                </button>
+                <div class="ac-mode-menu" id="chat-mode-menu" role="listbox" hidden>
+                  <button type="button" class="ac-mode-menu__item ac-mode-menu__item--agent" data-mode="agent" role="option">
+                    <span class="ac-mode-menu__icon" aria-hidden="true">♾︎</span>
+                    <span>Agent</span>
+                  </button>
+                  <button type="button" class="ac-mode-menu__item ac-mode-menu__item--ask" data-mode="ask" role="option">
+                    <span class="ac-mode-menu__icon" aria-hidden="true">🗨</span>
+                    <span>Ask</span>
+                  </button>
+                  <button type="button" class="ac-mode-menu__item ac-mode-menu__item--plan" data-mode="plan" role="option">
+                    <span class="ac-mode-menu__icon" aria-hidden="true">🗒︎</span>
+                    <span>Plan</span>
+                  </button>
+                </div>
+              </div>
+
+              <label class="ac-model-picker" for="chat-model-pick">
+                <select id="chat-model-pick" class="ac-model-pick" data-studio-key="aiChat.modelPickAria" data-studio-attr="aria-label" aria-label="选择模型">
+                  <option value="">加载中…</option>
+                </select>
+              </label>
+
+            </div>
+
+            <div class="ac-compose-right">
+
+              <div class="ac-context-ring" id="context-meter" data-studio-key="aiChat.contextMeterAria" data-studio-attr="aria-label" aria-label="上下文用量" tabindex="0">
+
+                <svg class="ac-context-ring__svg" viewBox="0 0 20 20" aria-hidden="true">
+
+                  <circle class="ac-context-ring__track" cx="10" cy="10" r="8" fill="none" stroke-width="2"/>
+
+                  <circle class="ac-context-ring__fill" id="context-ring-fill" cx="10" cy="10" r="8" fill="none" stroke-width="2" stroke-linecap="round" transform="rotate(-90 10 10)"/>
+
+                </svg>
+
+                <div class="ac-context-popover" id="context-popover" role="tooltip">
+
+                  <p class="ac-context-popover__summary" id="context-popover-summary">—</p>
+
+                  <p class="ac-context-popover__breakdown" id="context-popover-breakdown"></p>
+
+                  <p class="ac-context-popover__label" data-studio-key="aiChat.alwaysApplyRules">始终生效规则</p>
+
+                  <ul class="ac-context-popover__list" id="context-popover-rules"></ul>
+
+                </div>
+
+              </div>
+
+              <span class="ac-send-spinner" id="send-spinner" hidden aria-hidden="true"></span>
+
+              <button type="button" class="ac-send-btn" id="btn-send" data-studio-key="aiChat.send" data-studio-attr="aria-label" aria-label="发送">
+
+                <svg class="ac-send-btn__icon ac-send-btn__icon--send" viewBox="0 0 16 16" aria-hidden="true">
+
+                  <path d="M8 3v10M8 3l4 4M8 3L4 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+                </svg>
+
+                <svg class="ac-send-btn__icon ac-send-btn__icon--stop" viewBox="0 0 16 16" aria-hidden="true">
+
+                  <rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor"/>
+
+                </svg>
+
+              </button>
+
+            </div>
+
+          </div>
+
+        </footer>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="ac-chat-context-menu" id="chat-context-menu" hidden role="menu" data-studio-key="aiChat.contextMenuAria" data-studio-attr="aria-label" aria-label="聊天操作">
+    <button type="button" class="ac-chat-context-menu__item" data-action="rename" role="menuitem" data-studio-key="aiChat.rename">重命名</button>
+    <button type="button" class="ac-chat-context-menu__item" data-action="archive" id="ctx-archive" role="menuitem" data-studio-key="aiChat.archive">归档</button>
+    <button type="button" class="ac-chat-context-menu__item" data-action="unarchive" id="ctx-unarchive" hidden role="menuitem" data-studio-key="aiChat.unarchive">取消归档</button>
+    <button type="button" class="ac-chat-context-menu__item ac-chat-context-menu__item--danger" data-action="delete" role="menuitem" data-studio-key="aiChat.delete">删除</button>
+  </div>
+
+  <script src="js/locales/locales-bundle.js"></script>
+
+  <script src="js/studio-locale.js"></script>
+
+  <script src="js/games-registry.js"></script>
+
+  <script src="js/game-store.js"></script>
+
+  <script src="js/ai-settings-ui.js?v=5"></script>
+
+  <script src="js/ai-chat-markdown.js"></script>
+
+  <script src="js/ai-chat-ui.js"></script>
+
+</body>
+
+</html>
+
+

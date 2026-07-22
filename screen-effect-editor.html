@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-studio-key="screenEffectEditor.pageTitle">画面效果</title>
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/screen-effect-editor.css?v=8">
+  <link rel="stylesheet" href="css/curve-editor.css?v=4">
+</head>
+<body>
+  <div class="se-app" id="se-app" data-editor-mode="effect">
+    <header class="se-header">
+      <div class="se-header-left">
+        <a href="#" class="se-back" id="btn-back" data-studio-key="screenEffectEditor.back" data-studio-attr="title" title="返回工作台">‹</a>
+        <div>
+          <div class="se-title" id="page-title" data-studio-key="screenEffectEditor.pageTitle">画面效果</div>
+          <div class="se-subtitle" id="page-subtitle" data-studio-key="screenEffectEditor.pageSubtitle">调色、风格化、抖动、遮罩与粒子</div>
+        </div>
+      </div>
+      <div class="se-header-actions">
+        <span class="se-status" id="status-line" data-studio-key="screenEffectEditor.statusReady">就绪</span>
+        <button type="button" class="se-btn se-btn-primary" id="btn-save" data-studio-key="screenEffectEditor.save">保存</button>
+      </div>
+    </header>
+
+    <div class="se-body">
+      <aside class="se-sidebar">
+        <div class="se-mode-tabs" role="tablist">
+          <button type="button" class="se-mode-tab is-active" id="mode-tab-effect" data-mode="effect" role="tab" aria-selected="true" data-studio-key="screenEffectEditor.modeTabEffect">画面效果</button>
+          <button type="button" class="se-mode-tab" id="mode-tab-transition" data-mode="transition" role="tab" aria-selected="false" data-studio-key="screenEffectEditor.modeTabTransition">转场</button>
+        </div>
+
+        <div class="se-sidebar-head">
+          <span class="se-sidebar-title" id="sidebar-list-title" data-studio-key="screenEffectEditor.effectList">效果列表</span>
+          <button type="button" class="se-btn se-btn-sm se-btn-primary" id="btn-sidebar-new" data-studio-key="screenEffectEditor.sidebarNew">新建</button>
+        </div>
+        <ul class="se-effect-list" id="sidebar-list"></ul>
+        <p class="se-sidebar-empty" id="sidebar-list-empty" data-studio-key="screenEffectEditor.noEffects">暂无效果</p>
+        <div class="se-sidebar-actions" id="sidebar-actions" hidden>
+          <button type="button" class="se-btn se-btn-sm" id="btn-sidebar-rename" data-studio-key="screenEffectEditor.rename">重命名</button>
+          <button type="button" class="se-btn se-btn-sm se-btn-danger" id="btn-sidebar-delete" data-studio-key="screenEffectEditor.delete">删除</button>
+        </div>
+      </aside>
+
+      <div class="se-workspace">
+        <div class="se-empty-state" id="empty-state">
+          <p data-studio-key="screenEffectEditor.emptyTitle">尚未选择画面效果</p>
+          <p data-studio-key="screenEffectEditor.emptyDesc">每个效果独立保存为 <code>screen-effects/&lt;id&gt;/effect.json</code></p>
+          <button type="button" class="se-btn se-btn-primary" id="btn-empty-create" data-studio-key="screenEffectEditor.emptyCreate">新建效果</button>
+        </div>
+
+        <div class="se-empty-state" id="transition-empty-state" hidden>
+          <p data-studio-key="screenEffectEditor.transitionEmptyTitle">尚未选择转场</p>
+          <p data-studio-key="screenEffectEditor.transitionEmptyDesc">每个转场独立保存为 <code>transitions/&lt;id&gt;/transition.json</code>；在剧本中通过 <code>[背景：名称 — 叠化 0.6s]</code> 引用</p>
+          <button type="button" class="se-btn se-btn-primary" id="btn-transition-empty-create" data-studio-key="screenEffectEditor.transitionEmptyCreate">新建转场</button>
+        </div>
+
+        <div class="se-main" id="editor-active-row" hidden>
+          <section class="se-preview-panel">
+            <div class="se-preview-toolbar">
+              <span class="se-preview-label" id="preview-toolbar-label" data-studio-key="screenEffectEditor.preview">预览</span>
+              <span class="se-preview-size" id="preview-zoom-label" data-studio-key="screenEffectEditor.previewZoomTitle" data-studio-attr="title" title="在预览区滚动滚轮缩放">1920 × 1080 · 100%</span>
+              <div class="se-transition-bg-picks" id="transition-bg-picks" hidden>
+                <label class="se-transition-bg-pick"><span data-studio-key="screenEffectEditor.transitionBgFrom">第一张图</span>
+                  <select id="transition-preview-from" data-studio-key="screenEffectEditor.transitionBgFromTitle" data-studio-attr="title" title="转场预览第一张背景（ui.json）"></select>
+                </label>
+                <label class="se-transition-bg-pick"><span data-studio-key="screenEffectEditor.transitionBgTo">第二张图</span>
+                  <select id="transition-preview-to" data-studio-key="screenEffectEditor.transitionBgToTitle" data-studio-attr="title" title="转场预览第二张背景（ui.json）"></select>
+                </label>
+              </div>
+              <div class="se-preview-actions">
+                <button type="button" class="se-btn se-btn-sm" id="btn-preview-play" data-studio-key="screenEffectEditor.play">播放</button>
+                <button type="button" class="se-btn se-btn-sm" id="btn-preview-stop" hidden data-studio-key="screenEffectEditor.stop">停止</button>
+                <button type="button" class="se-btn se-btn-sm" id="btn-preview-compare" data-studio-key="screenEffectEditor.compare">按住对比原图</button>
+                <button type="button" class="se-btn se-btn-sm" id="btn-transition-preview-play" hidden data-studio-key="screenEffectEditor.playTransition">播放转场</button>
+                <button type="button" class="se-btn se-btn-sm" id="btn-transition-preview-reset" hidden data-studio-key="screenEffectEditor.resetTransition">退回第一张</button>
+              </div>
+            </div>
+            <div class="se-preview-viewport" id="preview-viewport">
+              <button type="button" class="se-particle-info-fab" id="btn-particle-info" title="粒子信息" aria-expanded="false" hidden>ⓘ</button>
+              <div class="se-particle-info-panel" id="particle-info-panel" hidden>
+                <div class="se-particle-info-head">
+                  <span class="se-particle-info-head-icon" aria-hidden="true">ⓘ</span>
+                  <span class="se-particle-info-head-title">粒子信息</span>
+                </div>
+                <div class="se-particle-info-body">
+                  <button type="button" class="se-particle-info-restart" id="btn-particle-info-restart">重启</button>
+                  <div class="se-particle-info-row">
+                    <span>粒子数</span>
+                    <span class="se-particle-info-value" id="particle-info-count">0</span>
+                  </div>
+                  <div class="se-particle-info-row">
+                    <span>时间</span>
+                    <span class="se-particle-info-value" id="particle-info-time">0.00 (s)</span>
+                  </div>
+                  <div class="se-particle-info-lifecycle" aria-hidden="true">
+                    <div class="se-particle-info-lifecycle-fill" id="particle-info-lifecycle-fill"></div>
+                  </div>
+                  <div class="se-particle-info-row">
+                    <span>CPU时间</span>
+                    <span class="se-particle-info-value" id="particle-info-cpu">0 us</span>
+                  </div>
+                  <div class="se-particle-info-row">
+                    <span>帧率</span>
+                    <span class="se-particle-info-value" id="particle-info-fps">0 FPS</span>
+                  </div>
+                </div>
+              </div>
+              <div class="se-preview-scaler" id="preview-scaler">
+                <iframe class="se-preview-iframe" id="preview-iframe" data-studio-key="screenEffectEditor.previewIframeTitle" title="预览" scrolling="no"></iframe>
+              </div>
+            </div>
+          </section>
+
+          <aside class="se-inspector" id="effect-inspector">
+            <div class="se-inspector-body" id="inspector-body">
+              <details class="se-module-fold" data-module="grade" open>
+                <summary class="se-module-fold-head">
+                  <span class="se-module-fold-title">调色</span>
+                  <label class="se-module-fold-enable" title="启用调色">
+                    <input type="checkbox" id="grade-enabled">
+                  </label>
+                </summary>
+                <div class="se-module-fold-body">
+                  <label class="se-field se-module-duration-field">持续时间 (秒，0=立即)
+                    <input type="number" id="grade-duration" min="0" max="600" step="0.1" value="0">
+                  </label>
+                  <label class="se-field">亮度 <span class="se-field-row"><input type="range" id="grade-brightness" min="0" max="2" step="0.01"><span class="se-field-value" id="grade-brightness-val">1</span></span></label>
+                  <label class="se-field">对比度 <span class="se-field-row"><input type="range" id="grade-contrast" min="0" max="2" step="0.01"><span class="se-field-value" id="grade-contrast-val">1</span></span></label>
+                  <label class="se-field">饱和度 <span class="se-field-row"><input type="range" id="grade-saturate" min="0" max="2" step="0.01"><span class="se-field-value" id="grade-saturate-val">1</span></span></label>
+                  <label class="se-field">色相 <span class="se-field-row"><input type="range" id="grade-hueRotate" min="-180" max="180" step="1"><span class="se-field-value" id="grade-hueRotate-val">0</span></span></label>
+                  <label class="se-field">复古 <span class="se-field-row"><input type="range" id="grade-sepia" min="0" max="1" step="0.01"><span class="se-field-value" id="grade-sepia-val">0</span></span></label>
+                  <label class="se-field">灰度 <span class="se-field-row"><input type="range" id="grade-grayscale" min="0" max="1" step="0.01"><span class="se-field-value" id="grade-grayscale-val">0</span></span></label>
+                  <label class="se-field">暗角 <span class="se-field-row"><input type="range" id="grade-vignette" min="0" max="1" step="0.01"><span class="se-field-value" id="grade-vignette-val">0</span></span></label>
+                  <label class="se-field">色调
+                    <input type="color" id="grade-tintColor" value="#000000">
+                  </label>
+                  <label class="se-field">色调强度 <span class="se-field-row"><input type="range" id="grade-tintOpacity" min="0" max="1" step="0.01"><span class="se-field-value" id="grade-tintOpacity-val">0</span></span></label>
+                </div>
+              </details>
+
+              <details class="se-module-fold" data-module="postfx">
+                <summary class="se-module-fold-head">
+                  <span class="se-module-fold-title">风格化</span>
+                  <label class="se-module-fold-enable" title="启用风格化滤镜">
+                    <input type="checkbox" id="postfx-enabled">
+                  </label>
+                </summary>
+                <div class="se-module-fold-body">
+                  <label class="se-field se-module-duration-field">持续时间 (秒，0=立即)
+                    <input type="number" id="postfx-duration" min="0" max="600" step="0.1" value="0">
+                  </label>
+                  <label class="se-field">预设
+                    <select id="postfx-preset"></select>
+                  </label>
+                  <div id="postfx-layer-params" class="se-postfx-param-panel" hidden>
+                    <label class="se-field">强度 <span class="se-field-row"><input type="range" id="postfx-layer-mix" min="0" max="1" step="0.01"><span class="se-field-value" id="postfx-layer-mix-val">1</span></span></label>
+                    <label class="se-field">前景颜色（立绘、图片等） <input type="color" id="postfx-layer-foregroundColor" value="#000000"></label>
+                    <label class="se-field">背景颜色 <input type="color" id="postfx-layer-backgroundColor" value="#ff0000"></label>
+                  </div>
+                  <div id="postfx-webgl-params" class="se-postfx-param-panel" hidden>
+                    <label class="se-field">强度 <span class="se-field-row"><input type="range" id="postfx-mix" min="0" max="1" step="0.01"><span class="se-field-value" id="postfx-mix-val">1</span></span></label>
+                    <label class="se-field">颗粒 <span class="se-field-row"><input type="range" id="postfx-grain" min="0" max="1" step="0.01"><span class="se-field-value" id="postfx-grain-val">0.15</span></span></label>
+                    <label class="se-field" id="postfx-staticSparkle-field">雪花密度 <span class="se-field-row"><input type="range" id="postfx-staticSparkle" min="0" max="1" step="0.01"><span class="se-field-value" id="postfx-staticSparkle-val">0</span></span></label>
+                    <label class="se-field" id="postfx-threshold-field">阈限 <span class="se-field-row"><input type="range" id="postfx-threshold" min="0" max="1" step="0.01"><span class="se-field-value" id="postfx-threshold-val">0.5</span></span></label>
+                    <label class="se-field" id="postfx-pixelSize-field">像素块 <span class="se-field-row"><input type="range" id="postfx-pixelSize" min="2" max="64" step="1"><span class="se-field-value" id="postfx-pixelSize-val">8</span></span></label>
+                    <label class="se-field" id="postfx-warpAmount-field">扭曲幅度 <span class="se-field-row"><input type="range" id="postfx-warpAmount" min="0" max="1" step="0.01"><span class="se-field-value" id="postfx-warpAmount-val">0.5</span></span></label>
+                    <label class="se-field" id="postfx-warpStyle-field">扩散样式 <span class="se-field-row"><input type="range" id="postfx-warpStyle" min="0" max="1" step="0.01" title="0=方向流动，1=中心波纹"><span class="se-field-value" id="postfx-warpStyle-val">0</span></span></label>
+                    <label class="se-field" id="postfx-warpSpeed-field">流动速度 <span class="se-field-row"><input type="range" id="postfx-warpSpeed" min="0" max="3" step="0.05"><span class="se-field-value" id="postfx-warpSpeed-val">1.2</span></span></label>
+                    <label class="se-field" id="postfx-warpScale-field">波纹密度 <span class="se-field-row"><input type="range" id="postfx-warpScale" min="2" max="20" step="0.5"><span class="se-field-value" id="postfx-warpScale-val">8</span></span></label>
+                    <label class="se-field" id="postfx-warpDirection-field">流动方向 <span class="se-field-row"><input type="range" id="postfx-warpDirection" min="0" max="360" step="1"><span class="se-field-value" id="postfx-warpDirection-val">90°</span></span></label>
+                    <label class="se-field" id="postfx-fisheyeAmount-field">鱼眼强度 <span class="se-field-row"><input type="range" id="postfx-fisheyeAmount" min="0" max="1" step="0.01"><span class="se-field-value" id="postfx-fisheyeAmount-val">0.42</span></span></label>
+                    <label class="se-field" id="postfx-lensRadius-field">镜头半径 <span class="se-field-row"><input type="range" id="postfx-lensRadius" min="0.2" max="0.6" step="0.005"><span class="se-field-value" id="postfx-lensRadius-val">0.46</span></span></label>
+                    <label class="se-field" id="postfx-lensFeather-field">边缘过渡 <span class="se-field-row"><input type="range" id="postfx-lensFeather" min="0" max="0.1" step="0.001"><span class="se-field-value" id="postfx-lensFeather-val">0.018</span></span></label>
+                    <label class="se-field">色差 <span class="se-field-row"><input type="range" id="postfx-chromaticAberration" min="0" max="0.02" step="0.0005"><span class="se-field-value" id="postfx-chromaticAberration-val">0.003</span></span></label>
+                    <label class="se-field">扫描线 <span class="se-field-row"><input type="range" id="postfx-scanlineIntensity" min="0" max="1" step="0.01"><span class="se-field-value" id="postfx-scanlineIntensity-val">0.08</span></span></label>
+                    <label class="se-field">故障 <span class="se-field-row"><input type="range" id="postfx-glitchIntensity" min="0" max="1" step="0.01"><span class="se-field-value" id="postfx-glitchIntensity-val">0.5</span></span></label>
+                    <label class="se-field">网点密度 <span class="se-field-row"><input type="range" id="postfx-halftoneScale" min="1" max="16" step="0.5"><span class="se-field-value" id="postfx-halftoneScale-val">4</span></span></label>
+                    <label class="se-field">暖色 <span class="se-field-row"><input type="range" id="postfx-warmLift" min="0" max="1" step="0.01"><span class="se-field-value" id="postfx-warmLift-val">0.5</span></span></label>
+                  </div>
+                  <div id="postfx-hud-params" class="se-postfx-param-panel" hidden>
+                    <label class="se-field"><input type="checkbox" id="postfx-hud-enabled" checked> 显示 HUD</label>
+                    <label class="se-field">HUD 颜色 <input type="color" id="postfx-hud-color" value="#ff0000"></label>
+                    <label class="se-field">HUD 不透明度 <span class="se-field-row"><input type="range" id="postfx-hud-opacity" min="0" max="1" step="0.01"><span class="se-field-value" id="postfx-hud-opacity-val">1</span></span></label>
+                    <label class="se-field"><input type="checkbox" id="postfx-hud-showRec" checked> 显示 REC 指示</label>
+                    <label class="se-field"><input type="checkbox" id="postfx-hud-showFrame" checked> 显示取景框</label>
+                  </div>
+                </div>
+              </details>
+
+              <details class="se-module-fold" data-module="shake">
+                <summary class="se-module-fold-head">
+                  <span class="se-module-fold-title">抖动</span>
+                  <label class="se-module-fold-enable" title="启用抖动">
+                    <input type="checkbox" id="shake-enabled">
+                  </label>
+                </summary>
+                <div class="se-module-fold-body">
+                  <label class="se-field">振幅 <span class="se-field-row"><input type="range" id="shake-amplitude" min="0" max="80" step="1"><span class="se-field-value" id="shake-amplitude-val">0</span></span></label>
+                  <label class="se-field">频率 <span class="se-field-row"><input type="range" id="shake-frequency" min="1" max="40" step="0.5"><span class="se-field-value" id="shake-frequency-val">0</span></span></label>
+                  <label class="se-field">旋转 <span class="se-field-row"><input type="range" id="shake-rotation" min="0" max="5" step="0.1"><span class="se-field-value" id="shake-rotation-val">0</span></span></label>
+                  <label class="se-field">模式
+                    <select id="shake-pattern">
+                      <option value="noise">随机</option>
+                      <option value="sine">正弦</option>
+                    </select>
+                  </label>
+                  <label class="se-field">持续时间 (秒，0=持续 / 曲线横轴)
+                    <input type="number" id="shake-duration" min="0" max="600" step="0.1">
+                  </label>
+                  <label class="se-field">衰减 <span class="se-field-row"><input type="range" id="shake-decay" min="0" max="1" step="0.01"><span class="se-field-value" id="shake-decay-val">0.9</span></span></label>
+                </div>
+              </details>
+
+              <details class="se-module-fold" data-module="overlay">
+                <summary class="se-module-fold-head">
+                  <span class="se-module-fold-title">遮罩</span>
+                  <label class="se-module-fold-enable" title="启用遮罩">
+                    <input type="checkbox" id="overlay-enabled">
+                  </label>
+                </summary>
+                <div class="se-module-fold-body">
+                  <label class="se-field se-module-duration-field">持续时间 (秒，0=立即)
+                    <input type="number" id="overlay-duration" min="0" max="600" step="0.1" value="0">
+                  </label>
+                  <label class="se-field">颜色
+                    <input type="color" id="overlay-color" value="#ffffff">
+                  </label>
+                  <label class="se-field">峰值透明度 <span class="se-field-row"><input type="range" id="overlay-peakOpacity" min="0" max="1" step="0.01"><span class="se-field-value" id="overlay-peakOpacity-val">1</span></span></label>
+                  <label class="se-field">淡入 (秒)
+                    <input type="number" id="overlay-fadeIn" min="0" max="10" step="0.01">
+                  </label>
+                  <label class="se-field">保持 (秒)
+                    <input type="number" id="overlay-hold" min="0" max="10" step="0.01">
+                  </label>
+                  <label class="se-field">淡出 (秒)
+                    <input type="number" id="overlay-fadeOut" min="0" max="10" step="0.01">
+                  </label>
+                </div>
+              </details>
+
+              <details class="se-module-fold" data-module="particle">
+                <summary class="se-module-fold-head">
+                  <span class="se-module-fold-title">Particles</span>
+                  <label class="se-module-fold-enable" title="Enable particles">
+                    <input type="checkbox" id="particle-enabled">
+                  </label>
+                </summary>
+                <div class="se-module-fold-body se-module-fold-body-nested">
+                  <div class="se-particle-emitter-panel">
+                    <div class="se-particle-emitter-head">
+                      <span class="se-particle-emitter-title">Emitters</span>
+                      <div class="se-particle-emitter-actions">
+                        <button type="button" class="se-btn se-btn-sm" id="btn-particle-emitter-add" title="Add emitter">+</button>
+                        <button type="button" class="se-btn se-btn-sm" id="btn-particle-emitter-duplicate" title="Duplicate emitter">⧉</button>
+                      </div>
+                    </div>
+                    <p class="se-field-hint se-particle-emitter-hint">Top = in front. Bottom = behind. Use ▲▼ to change draw order.</p>
+                    <ul class="se-particle-emitter-list" id="particle-emitter-list"></ul>
+                  </div>
+                  <label class="se-field se-field-check">
+                    <input type="checkbox" id="particle-emitter-enabled" checked>
+                    <span>Emitter enabled</span>
+                  </label>
+
+                  <details class="se-sub-fold" open>
+                    <summary class="se-sub-fold-head">Main</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field">duration
+                        <input type="number" id="particle-duration" min="0" max="600" step="0.1" value="0">
+                      </label>
+                      <label class="se-field se-field-check">
+                        <input type="checkbox" id="particle-looping" checked>
+                        <span>looping</span>
+                      </label>
+                      <label class="se-field">maxParticles
+                        <input type="number" id="particle-maxParticles" min="1" max="5000" step="1" value="500">
+                      </label>
+                      <div class="se-inline-field" id="particle-startDelay-field">
+                        <span class="se-inline-field-label">startDelay</span>
+                        <div class="se-inline-field-controls se-particle-lifetime-controls">
+                          <input type="number" id="particle-startDelay" class="se-inline-field-input" min="0" max="60" step="0.1" value="0">
+                          <div class="se-mini-menu" id="particle-startDelay-mode-menu-root">
+                            <button type="button" class="se-mini-menu-trigger" id="btn-particle-startDelay-mode" aria-haspopup="menu" aria-expanded="false" title="分布模式">▾</button>
+                            <div class="se-mini-menu-panel" id="particle-startDelay-mode-panel" role="menu" hidden>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="constant">Constant</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomConstant">RandomConstant</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="curve">Curve</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomCurve">RandomCurve</button>
+                            </div>
+                          </div>
+                          <span class="se-help-tip">
+                            <button type="button" class="se-help-btn" id="btn-particle-startDelay-help" aria-describedby="particle-startDelay-help-text">?</button>
+                            <span class="se-help-tooltip" id="particle-startDelay-help-text" role="tooltip">发射开始前的延迟（秒）。</span>
+                          </span>
+                          <select id="particle-startDelay-mode" hidden aria-hidden="true" tabindex="-1">
+                            <option value="constant">Constant</option>
+                            <option value="randomConstant">RandomConstant</option>
+                            <option value="curve">Curve</option>
+                            <option value="randomCurve">RandomCurve</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="se-particle-dist-extras" data-dist-field="startDelay">
+                        <div id="particle-startDelay-random-wrap" class="se-particle-subfields" hidden>
+                          <label class="se-field">Min<input type="number" id="particle-startDelay-min" min="0" max="60" step="0.1" value="0"></label>
+                          <label class="se-field">Max<input type="number" id="particle-startDelay-max" min="0" max="60" step="0.1" value="0"></label>
+                        </div>
+                        <div id="particle-startDelay-curve-wrap" class="se-particle-subfields" hidden>
+                          <div class="se-field-row se-field-row-with-curve">
+                            <span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-delay-curve-thumb" width="72" height="28"></canvas></span>
+                            <button type="button" class="se-curve-btn" id="btn-particle-delay-curve" title="Edit start delay curve">∿</button>
+                          </div>
+                        </div>
+                        <div id="particle-startDelay-randomCurve-wrap" class="se-particle-subfields se-particle-random-curve-fields" hidden>
+                          <label class="se-field">Min curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-delay-curve-min-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-delay-curve-min" title="Edit min curve">∿</button></div></label>
+                          <label class="se-field">Max curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-delay-curve-max-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-delay-curve-max" title="Edit max curve">∿</button></div></label>
+                        </div>
+                      </div>
+                      <div class="se-inline-field" id="particle-startLifetime-field">
+                        <span class="se-inline-field-label">startLifetime</span>
+                        <div class="se-inline-field-controls se-particle-lifetime-controls">
+                          <input type="number" id="particle-startLifetime" class="se-inline-field-input" min="0.05" max="20" step="0.1" value="3">
+                          <div class="se-mini-menu" id="particle-startLifetime-mode-menu-root">
+                            <button type="button" class="se-mini-menu-trigger" id="btn-particle-startLifetime-mode" aria-haspopup="menu" aria-expanded="false" title="分布模式">▾</button>
+                            <div class="se-mini-menu-panel" id="particle-startLifetime-mode-panel" role="menu" hidden>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="constant">Constant</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomConstant">RandomConstant</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="curve">Curve</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomCurve">RandomCurve</button>
+                            </div>
+                          </div>
+                          <span class="se-help-tip">
+                            <button type="button" class="se-help-btn" id="btn-particle-startLifetime-help" aria-describedby="particle-startLifetime-help-text">?</button>
+                            <span class="se-help-tooltip" id="particle-startLifetime-help-text" role="tooltip">粒子从生成到消失的存活时间（秒）。Constant：固定值。RandomConstant：在 Min 与 Max 之间均匀随机。Curve：按单条曲线分布随机采样。RandomCurve：在两条曲线围成的区间内随机采样。</span>
+                          </span>
+                          <select id="particle-startLifetime-mode" hidden aria-hidden="true" tabindex="-1">
+                            <option value="constant">Constant</option>
+                            <option value="randomConstant">RandomConstant</option>
+                            <option value="curve">Curve</option>
+                            <option value="randomCurve">RandomCurve</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="se-particle-lifetime-extras" data-dist-field="startLifetime">
+                      <div id="particle-startLifetime-random-wrap" class="se-particle-subfields" hidden>
+                        <label class="se-field">Min
+                          <input type="number" id="particle-startLifetime-min" min="0.05" max="20" step="0.1" value="3">
+                        </label>
+                        <label class="se-field">Max
+                          <input type="number" id="particle-startLifetime-max" min="0.05" max="20" step="0.1" value="8">
+                        </label>
+                      </div>
+                      <div id="particle-startLifetime-curve-wrap" class="se-particle-subfields" hidden>
+                        <div class="se-field-row se-field-row-with-curve">
+                          <span class="se-curve-thumb-wrap" id="particle-lifetime-curve-thumb-wrap">
+                            <canvas class="se-curve-thumb" id="particle-lifetime-curve-thumb" width="72" height="28"></canvas>
+                          </span>
+                          <button type="button" class="se-curve-btn" id="btn-particle-lifetime-curve" title="Edit start lifetime curve">∿</button>
+                        </div>
+                      </div>
+                      <div id="particle-startLifetime-randomCurve-wrap" class="se-particle-subfields se-particle-random-curve-fields" hidden>
+                        <label class="se-field">Min curve
+                          <div class="se-field-row se-field-row-with-curve">
+                            <span class="se-curve-thumb-wrap">
+                              <canvas class="se-curve-thumb" id="particle-lifetime-curve-min-thumb" width="72" height="28"></canvas>
+                            </span>
+                            <button type="button" class="se-curve-btn" id="btn-particle-lifetime-curve-min" title="Edit min curve">∿</button>
+                          </div>
+                        </label>
+                        <label class="se-field">Max curve
+                          <div class="se-field-row se-field-row-with-curve">
+                            <span class="se-curve-thumb-wrap">
+                              <canvas class="se-curve-thumb" id="particle-lifetime-curve-max-thumb" width="72" height="28"></canvas>
+                            </span>
+                            <button type="button" class="se-curve-btn" id="btn-particle-lifetime-curve-max" title="Edit max curve">∿</button>
+                          </div>
+                        </label>
+                      </div>
+                      </div>
+                      <div class="se-inline-field" id="particle-startSpeed-field">
+                        <span class="se-inline-field-label">startSpeed</span>
+                        <div class="se-inline-field-controls se-particle-lifetime-controls">
+                          <input type="number" id="particle-startSpeed" class="se-inline-field-input" min="0" max="200" step="0.1" value="40">
+                          <div class="se-mini-menu" id="particle-startSpeed-mode-menu-root">
+                            <button type="button" class="se-mini-menu-trigger" id="btn-particle-startSpeed-mode" aria-haspopup="menu" aria-expanded="false" title="分布模式">▾</button>
+                            <div class="se-mini-menu-panel" id="particle-startSpeed-mode-panel" role="menu" hidden>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="constant">Constant</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomConstant">RandomConstant</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="curve">Curve</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomCurve">RandomCurve</button>
+                            </div>
+                          </div>
+                          <span class="se-help-tip">
+                            <button type="button" class="se-help-btn" id="btn-particle-startSpeed-help" aria-describedby="particle-startSpeed-help-text">?</button>
+                            <span class="se-help-tooltip" id="particle-startSpeed-help-text" role="tooltip">粒子初始速度（像素/秒）。</span>
+                          </span>
+                          <select id="particle-startSpeed-mode" hidden aria-hidden="true" tabindex="-1">
+                            <option value="constant">Constant</option>
+                            <option value="randomConstant">RandomConstant</option>
+                            <option value="curve">Curve</option>
+                            <option value="randomCurve">RandomCurve</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="se-particle-dist-extras" data-dist-field="startSpeed">
+                        <div id="particle-startSpeed-random-wrap" class="se-particle-subfields" hidden>
+                          <label class="se-field">Min<input type="number" id="particle-startSpeed-min" min="0" max="200" step="0.1" value="40"></label>
+                          <label class="se-field">Max<input type="number" id="particle-startSpeed-max" min="0" max="200" step="0.1" value="40"></label>
+                        </div>
+                        <div id="particle-startSpeed-curve-wrap" class="se-particle-subfields" hidden>
+                          <div class="se-field-row se-field-row-with-curve">
+                            <span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-speed-curve-thumb" width="72" height="28"></canvas></span>
+                            <button type="button" class="se-curve-btn" id="btn-particle-speed-curve" title="Edit start speed curve">∿</button>
+                          </div>
+                        </div>
+                        <div id="particle-startSpeed-randomCurve-wrap" class="se-particle-subfields se-particle-random-curve-fields" hidden>
+                          <label class="se-field">Min curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-speed-curve-min-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-speed-curve-min" title="Edit min curve">∿</button></div></label>
+                          <label class="se-field">Max curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-speed-curve-max-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-speed-curve-max" title="Edit max curve">∿</button></div></label>
+                        </div>
+                      </div>
+                      <p class="se-field-hint se-particle-transform-hint">Transform defines the emitter on the canvas. Shape position is relative to this transform.</p>
+                      <label class="se-field">Position X
+                        <input type="number" id="particle-transform-x" min="-2000" max="4000" step="1" value="960">
+                      </label>
+                      <label class="se-field">Position Y
+                        <input type="number" id="particle-transform-y" min="-2000" max="3000" step="1" value="0">
+                      </label>
+                      <label class="se-field">Rotation (°)
+                        <input type="number" id="particle-transform-rotation" min="-360" max="360" step="1" value="0">
+                      </label>
+                      <label class="se-field">Scale X
+                        <input type="number" id="particle-transform-scale-x" min="0.01" max="100" step="0.01" value="1">
+                      </label>
+                      <label class="se-field">Scale Y
+                        <input type="number" id="particle-transform-scale-y" min="0.01" max="100" step="0.01" value="1">
+                      </label>
+                      <label class="se-field">Scale Y
+                        <input type="number" id="particle-transform-scale-y" min="0.01" max="100" step="0.01" value="1">
+                      </label>
+                      <div class="se-inline-field" id="particle-startSize-axis-field">
+                        <span class="se-inline-field-label">startSize</span>
+                        <div class="se-inline-field-controls se-particle-lifetime-controls">
+                          <div class="se-mini-menu" id="particle-startSize-axis-menu-root">
+                            <button type="button" class="se-mini-menu-trigger se-axis-mode-trigger" id="btn-particle-startSize-axis" aria-haspopup="menu" aria-expanded="false" title="轴向模式">
+                              <span id="particle-startSize-axis-label">All in One</span> ▾
+                            </button>
+                            <div class="se-mini-menu-panel" id="particle-startSize-axis-panel" role="menu" hidden>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-axis-mode="allInOne">All in One</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-axis-mode="separateAxes">Separate Axes</button>
+                            </div>
+                          </div>
+                          <span class="se-help-tip">
+                            <button type="button" class="se-help-btn" id="btn-particle-startSize-help" aria-describedby="particle-startSize-help-text">?</button>
+                            <span class="se-help-tooltip" id="particle-startSize-help-text" role="tooltip">粒子初始尺寸（像素）。All in One：宽高相同。Separate Axes：X/Y 可分别设置分布。</span>
+                          </span>
+                          <select id="particle-startSize-axis-mode" hidden aria-hidden="true" tabindex="-1">
+                            <option value="allInOne">All in One</option>
+                            <option value="separateAxes">Separate Axes</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div id="particle-startSize-allInOne-wrap">
+                        <div class="se-inline-field" id="particle-startSize-field">
+                          <span class="se-inline-field-label se-axis-sub-label">Size</span>
+                          <div class="se-inline-field-controls se-particle-lifetime-controls">
+                            <input type="number" id="particle-startSize" class="se-inline-field-input" min="0.5" max="80" step="0.1" value="6">
+                            <div class="se-mini-menu" id="particle-startSize-mode-menu-root">
+                              <button type="button" class="se-mini-menu-trigger" id="btn-particle-startSize-mode" aria-haspopup="menu" aria-expanded="false" title="分布模式">▾</button>
+                              <div class="se-mini-menu-panel" id="particle-startSize-mode-panel" role="menu" hidden>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="constant">Constant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomConstant">RandomConstant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="curve">Curve</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomCurve">RandomCurve</button>
+                              </div>
+                            </div>
+                            <select id="particle-startSize-mode" hidden aria-hidden="true" tabindex="-1">
+                              <option value="constant">Constant</option>
+                              <option value="randomConstant">RandomConstant</option>
+                              <option value="curve">Curve</option>
+                              <option value="randomCurve">RandomCurve</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="se-particle-dist-extras" data-dist-field="startSize">
+                          <div id="particle-startSize-random-wrap" class="se-particle-subfields" hidden>
+                            <label class="se-field">Min<input type="number" id="particle-startSize-min" min="0.5" max="80" step="0.1" value="4"></label>
+                            <label class="se-field">Max<input type="number" id="particle-startSize-max" min="0.5" max="80" step="0.1" value="8"></label>
+                          </div>
+                          <div id="particle-startSize-curve-wrap" class="se-particle-subfields" hidden>
+                            <div class="se-field-row se-field-row-with-curve">
+                              <span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-size-curve-thumb" width="72" height="28"></canvas></span>
+                              <button type="button" class="se-curve-btn" id="btn-particle-size-curve" title="Edit start size curve">∿</button>
+                            </div>
+                          </div>
+                          <div id="particle-startSize-randomCurve-wrap" class="se-particle-subfields se-particle-random-curve-fields" hidden>
+                            <label class="se-field">Min curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-size-curve-min-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-size-curve-min" title="Edit min curve">∿</button></div></label>
+                            <label class="se-field">Max curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-size-curve-max-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-size-curve-max" title="Edit max curve">∿</button></div></label>
+                          </div>
+                        </div>
+                      </div>
+                      <div id="particle-startSize-separateAxes-wrap" hidden>
+                        <div class="se-inline-field" id="particle-startSizeX-field">
+                          <span class="se-inline-field-label se-axis-sub-label">X</span>
+                          <div class="se-inline-field-controls se-particle-lifetime-controls">
+                            <input type="number" id="particle-startSizeX" class="se-inline-field-input" min="0.5" max="80" step="0.1" value="6">
+                            <div class="se-mini-menu" id="particle-startSizeX-mode-menu-root">
+                              <button type="button" class="se-mini-menu-trigger" id="btn-particle-startSizeX-mode" aria-haspopup="menu" aria-expanded="false" title="分布模式">▾</button>
+                              <div class="se-mini-menu-panel" id="particle-startSizeX-mode-panel" role="menu" hidden>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="constant">Constant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomConstant">RandomConstant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="curve">Curve</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomCurve">RandomCurve</button>
+                              </div>
+                            </div>
+                            <select id="particle-startSizeX-mode" hidden aria-hidden="true" tabindex="-1">
+                              <option value="constant">Constant</option>
+                              <option value="randomConstant">RandomConstant</option>
+                              <option value="curve">Curve</option>
+                              <option value="randomCurve">RandomCurve</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="se-particle-dist-extras" data-dist-field="startSizeX">
+                          <div id="particle-startSizeX-random-wrap" class="se-particle-subfields" hidden>
+                            <label class="se-field">Min<input type="number" id="particle-startSizeX-min" min="0.5" max="80" step="0.1" value="4"></label>
+                            <label class="se-field">Max<input type="number" id="particle-startSizeX-max" min="0.5" max="80" step="0.1" value="8"></label>
+                          </div>
+                          <div id="particle-startSizeX-curve-wrap" class="se-particle-subfields" hidden>
+                            <div class="se-field-row se-field-row-with-curve">
+                              <span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-sizeX-curve-thumb" width="72" height="28"></canvas></span>
+                              <button type="button" class="se-curve-btn" id="btn-particle-sizeX-curve" title="Edit X size curve">∿</button>
+                            </div>
+                          </div>
+                          <div id="particle-startSizeX-randomCurve-wrap" class="se-particle-subfields se-particle-random-curve-fields" hidden>
+                            <label class="se-field">Min curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-sizeX-curve-min-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-sizeX-curve-min" title="Edit min curve">∿</button></div></label>
+                            <label class="se-field">Max curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-sizeX-curve-max-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-sizeX-curve-max" title="Edit max curve">∿</button></div></label>
+                          </div>
+                        </div>
+                        <div class="se-inline-field" id="particle-startSizeY-field">
+                          <span class="se-inline-field-label se-axis-sub-label">Y</span>
+                          <div class="se-inline-field-controls se-particle-lifetime-controls">
+                            <input type="number" id="particle-startSizeY" class="se-inline-field-input" min="0.5" max="80" step="0.1" value="6">
+                            <div class="se-mini-menu" id="particle-startSizeY-mode-menu-root">
+                              <button type="button" class="se-mini-menu-trigger" id="btn-particle-startSizeY-mode" aria-haspopup="menu" aria-expanded="false" title="分布模式">▾</button>
+                              <div class="se-mini-menu-panel" id="particle-startSizeY-mode-panel" role="menu" hidden>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="constant">Constant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomConstant">RandomConstant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="curve">Curve</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomCurve">RandomCurve</button>
+                              </div>
+                            </div>
+                            <select id="particle-startSizeY-mode" hidden aria-hidden="true" tabindex="-1">
+                              <option value="constant">Constant</option>
+                              <option value="randomConstant">RandomConstant</option>
+                              <option value="curve">Curve</option>
+                              <option value="randomCurve">RandomCurve</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="se-particle-dist-extras" data-dist-field="startSizeY">
+                          <div id="particle-startSizeY-random-wrap" class="se-particle-subfields" hidden>
+                            <label class="se-field">Min<input type="number" id="particle-startSizeY-min" min="0.5" max="80" step="0.1" value="4"></label>
+                            <label class="se-field">Max<input type="number" id="particle-startSizeY-max" min="0.5" max="80" step="0.1" value="8"></label>
+                          </div>
+                          <div id="particle-startSizeY-curve-wrap" class="se-particle-subfields" hidden>
+                            <div class="se-field-row se-field-row-with-curve">
+                              <span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-sizeY-curve-thumb" width="72" height="28"></canvas></span>
+                              <button type="button" class="se-curve-btn" id="btn-particle-sizeY-curve" title="Edit Y size curve">∿</button>
+                            </div>
+                          </div>
+                          <div id="particle-startSizeY-randomCurve-wrap" class="se-particle-subfields se-particle-random-curve-fields" hidden>
+                            <label class="se-field">Min curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-sizeY-curve-min-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-sizeY-curve-min" title="Edit min curve">∿</button></div></label>
+                            <label class="se-field">Max curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-sizeY-curve-max-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-sizeY-curve-max" title="Edit max curve">∿</button></div></label>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="se-inline-field" id="particle-startRotation-field">
+                        <span class="se-inline-field-label">startRotation</span>
+                        <div class="se-inline-field-controls se-particle-lifetime-controls">
+                          <input type="number" id="particle-startRotation" class="se-inline-field-input" min="-360" max="360" step="0.1" value="0">
+                          <div class="se-mini-menu" id="particle-startRotation-mode-menu-root">
+                            <button type="button" class="se-mini-menu-trigger" id="btn-particle-startRotation-mode" aria-haspopup="menu" aria-expanded="false" title="分布模式">▾</button>
+                            <div class="se-mini-menu-panel" id="particle-startRotation-mode-panel" role="menu" hidden>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="constant">Constant</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomConstant">RandomConstant</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="curve">Curve</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomCurve">RandomCurve</button>
+                            </div>
+                          </div>
+                          <span class="se-help-tip">
+                            <button type="button" class="se-help-btn" id="btn-particle-startRotation-help" aria-describedby="particle-startRotation-help-text">?</button>
+                            <span class="se-help-tooltip" id="particle-startRotation-help-text" role="tooltip">粒子初始旋转角度（度）。2D 平面仅绕 Z 轴旋转。</span>
+                          </span>
+                          <select id="particle-startRotation-mode" hidden aria-hidden="true" tabindex="-1">
+                            <option value="constant">Constant</option>
+                            <option value="randomConstant">RandomConstant</option>
+                            <option value="curve">Curve</option>
+                            <option value="randomCurve">RandomCurve</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="se-particle-dist-extras" data-dist-field="startRotation">
+                        <div id="particle-startRotation-random-wrap" class="se-particle-subfields" hidden>
+                          <label class="se-field">Min<input type="number" id="particle-startRotation-min" min="-360" max="360" step="0.1" value="0"></label>
+                          <label class="se-field">Max<input type="number" id="particle-startRotation-max" min="-360" max="360" step="0.1" value="0"></label>
+                        </div>
+                        <div id="particle-startRotation-curve-wrap" class="se-particle-subfields" hidden>
+                          <div class="se-field-row se-field-row-with-curve">
+                            <span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-rotation-curve-thumb" width="72" height="28"></canvas></span>
+                            <button type="button" class="se-curve-btn" id="btn-particle-rotation-curve" title="Edit start rotation curve">∿</button>
+                          </div>
+                        </div>
+                        <div id="particle-startRotation-randomCurve-wrap" class="se-particle-subfields se-particle-random-curve-fields" hidden>
+                          <label class="se-field">Min curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-rotation-curve-min-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-rotation-curve-min" title="Edit min curve">∿</button></div></label>
+                          <label class="se-field">Max curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-rotation-curve-max-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-rotation-curve-max" title="Edit max curve">∿</button></div></label>
+                        </div>
+                      </div>
+                      <div class="se-inline-field" id="particle-startColor-field">
+                        <span class="se-inline-field-label">startColor</span>
+                        <div class="se-inline-field-controls se-particle-lifetime-controls">
+                          <div class="se-mini-menu" id="particle-startColor-mode-menu-root">
+                            <button type="button" class="se-mini-menu-trigger se-axis-mode-trigger" id="btn-particle-startColor-mode" aria-haspopup="menu" aria-expanded="false" title="颜色模式">
+                              <span id="particle-startColor-mode-label">Color</span> ▾
+                            </button>
+                            <div class="se-mini-menu-panel" id="particle-startColor-mode-panel" role="menu" hidden>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-color-mode="color">Color</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-color-mode="randomColor">RandomColor</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-color-mode="gradient">Gradient</button>
+                              <button type="button" class="se-mini-menu-item" role="menuitemradio" data-color-mode="randomGradient">RandomGradient</button>
+                            </div>
+                          </div>
+                          <span class="se-help-tip">
+                            <button type="button" class="se-help-btn" id="btn-particle-startColor-help" aria-describedby="particle-startColor-help-text">?</button>
+                            <span class="se-help-tooltip" id="particle-startColor-help-text" role="tooltip">粒子初始颜色。Color：固定色。RandomColor：两色间随机。Gradient：沿渐变随机采样。RandomGradient：两渐变间随机。</span>
+                          </span>
+                          <select id="particle-startColor-mode" hidden aria-hidden="true" tabindex="-1">
+                            <option value="color">Color</option>
+                            <option value="randomColor">RandomColor</option>
+                            <option value="gradient">Gradient</option>
+                            <option value="randomGradient">RandomGradient</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div id="particle-startColor-color-wrap" class="se-particle-color-extras">
+                        <label class="se-field">Color
+                          <span class="se-field-row se-particle-color-slot-row">
+                            <input type="color" id="particle-startColor-color" value="#ffffff">
+                            <span class="se-field-label-inline">Alpha</span>
+                            <input type="range" id="particle-startColor-alpha" min="0" max="1" step="0.01" value="1">
+                            <span class="se-field-value" id="particle-startColor-alpha-val">1.00</span>
+                          </span>
+                        </label>
+                      </div>
+                      <div id="particle-startColor-randomColor-wrap" class="se-particle-color-extras" hidden>
+                        <label class="se-field">Min color
+                          <span class="se-field-row se-particle-color-slot-row">
+                            <input type="color" id="particle-startColor-colorMin-color" value="#ffffff">
+                            <span class="se-field-label-inline">Alpha</span>
+                            <input type="range" id="particle-startColor-colorMin-alpha" min="0" max="1" step="0.01" value="0.6">
+                            <span class="se-field-value" id="particle-startColor-colorMin-alpha-val">0.60</span>
+                          </span>
+                        </label>
+                        <label class="se-field">Max color
+                          <span class="se-field-row se-particle-color-slot-row">
+                            <input type="color" id="particle-startColor-colorMax-color" value="#ffffff">
+                            <span class="se-field-label-inline">Alpha</span>
+                            <input type="range" id="particle-startColor-colorMax-alpha" min="0" max="1" step="0.01" value="1">
+                            <span class="se-field-value" id="particle-startColor-colorMax-alpha-val">1.00</span>
+                          </span>
+                        </label>
+                      </div>
+                      <div id="particle-startColor-gradient-wrap" class="se-particle-color-extras" hidden>
+                        <div class="se-field-row se-field-row-with-curve">
+                          <span class="se-curve-thumb-wrap se-color-gradient-thumb-wrap">
+                            <canvas class="se-curve-thumb se-color-gradient-thumb" id="particle-startColor-gradient-thumb" width="120" height="28"></canvas>
+                          </span>
+                          <button type="button" class="se-curve-btn" id="btn-particle-startColor-gradient" title="Edit gradient">∿</button>
+                        </div>
+                      </div>
+                      <div id="particle-startColor-randomGradient-wrap" class="se-particle-color-extras se-particle-random-gradient-fields" hidden>
+                        <label class="se-field">Min gradient
+                          <div class="se-field-row se-field-row-with-curve">
+                            <span class="se-curve-thumb-wrap se-color-gradient-thumb-wrap">
+                              <canvas class="se-curve-thumb se-color-gradient-thumb" id="particle-startColor-gradientMin-thumb" width="120" height="28"></canvas>
+                            </span>
+                            <button type="button" class="se-curve-btn" id="btn-particle-startColor-gradientMin" title="Edit min gradient">∿</button>
+                          </div>
+                        </label>
+                        <label class="se-field">Max gradient
+                          <div class="se-field-row se-field-row-with-curve">
+                            <span class="se-curve-thumb-wrap se-color-gradient-thumb-wrap">
+                              <canvas class="se-curve-thumb se-color-gradient-thumb" id="particle-startColor-gradientMax-thumb" width="120" height="28"></canvas>
+                            </span>
+                            <button type="button" class="se-curve-btn" id="btn-particle-startColor-gradientMax" title="Edit max gradient">∿</button>
+                          </div>
+                        </label>
+                      </div>
+                      <label class="se-field">Gravity X
+                        <input type="number" id="particle-gravity-x" min="-500" max="500" step="1" value="0">
+                      </label>
+                      <label class="se-field">Gravity Y
+                        <input type="number" id="particle-gravity-y" min="-500" max="500" step="1" value="0">
+                      </label>
+                    </div>
+                  </details>
+
+                  <details class="se-sub-fold">
+                    <summary class="se-sub-fold-head">Emission</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field">Emission rate
+                        <input type="number" id="particle-emissionRate" min="0" max="10000" step="0.1" value="40">
+                      </label>
+                      <label class="se-field" id="particle-emissionMode-wrap" title="EmissionRate 为小数时的发射模式">
+                        Emission mode
+                        <select id="particle-emissionMode">
+                          <option value="exacting">Exacting</option>
+                          <option value="random">Random</option>
+                        </select>
+                      </label>
+                      <div class="se-particle-burst-panel">
+                        <div class="se-particle-burst-head">
+                          <span class="se-particle-burst-title">Bursts</span>
+                          <button type="button" class="se-btn se-btn-sm" id="btn-particle-burst-add" title="Add burst">+</button>
+                        </div>
+                        <p class="se-field-hint se-particle-burst-hint">Time is relative to emission start (after start delay).</p>
+                        <ul class="se-particle-burst-list" id="particle-burst-list"></ul>
+                      </div>
+                    </div>
+                  </details>
+
+                  <details class="se-sub-fold">
+                    <summary class="se-sub-fold-head">Shape</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field">Type
+                        <select id="particle-shape-type">
+                          <option value="point">Point</option>
+                          <option value="circle">Circle</option>
+                          <option value="rect">Rectangle</option>
+                          <option value="edge">Edge</option>
+                          <option value="cone">Cone</option>
+                        </select>
+                      </label>
+                      <label class="se-field">Position X
+                        <input type="number" id="particle-shape-x" min="-2000" max="4000" step="1" value="0">
+                      </label>
+                      <label class="se-field">Position Y
+                        <input type="number" id="particle-shape-y" min="-2000" max="3000" step="1" value="0">
+                      </label>
+                      <label class="se-field">Width
+                        <input type="number" id="particle-shape-w" min="0" max="3840" step="1" value="1920">
+                      </label>
+                      <label class="se-field">Height
+                        <input type="number" id="particle-shape-h" min="0" max="2160" step="1" value="0">
+                      </label>
+                      <label class="se-field">Radius
+                        <input type="number" id="particle-shape-radius" min="0" max="1920" step="1" value="100">
+                      </label>
+                      <label class="se-field">Angle
+                        <input type="number" id="particle-shape-angle" min="-360" max="360" step="1" value="90">
+                      </label>
+                      <label class="se-field">Arc (deg)
+                        <input type="number" id="particle-shape-arc" min="0" max="360" step="1" value="360">
+                      </label>
+                    </div>
+                  </details>
+
+                  <details class="se-sub-fold">
+                    <summary class="se-sub-fold-head">Velocity over lifetime</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field se-field-check">
+                        <input type="checkbox" id="particle-velocity-enabled">
+                        <span>Enabled</span>
+                      </label>
+                      <label class="se-field">Velocity X
+                        <input type="number" id="particle-velocity-x" min="-500" max="500" step="1" value="0">
+                      </label>
+                      <label class="se-field">Velocity Y
+                        <input type="number" id="particle-velocity-y" min="-500" max="500" step="1" value="0">
+                      </label>
+                    </div>
+                  </details>
+
+                  <details class="se-sub-fold">
+                    <summary class="se-sub-fold-head">Force over lifetime</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field se-field-check">
+                        <input type="checkbox" id="particle-force-enabled">
+                        <span>Enabled</span>
+                      </label>
+                      <div id="particle-force-fields">
+                        <div class="se-inline-field" id="particle-forceX-field">
+                          <span class="se-inline-field-label">Force X</span>
+                          <div class="se-inline-field-controls se-particle-lifetime-controls">
+                            <input type="number" id="particle-forceX" class="se-inline-field-input" min="-500" max="500" step="0.1" value="0">
+                            <div class="se-mini-menu" id="particle-forceX-mode-menu-root">
+                              <button type="button" class="se-mini-menu-trigger" id="btn-particle-forceX-mode" aria-haspopup="menu" aria-expanded="false" title="分布模式">▾</button>
+                              <div class="se-mini-menu-panel" id="particle-forceX-mode-panel" role="menu" hidden>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="constant">Constant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomConstant">RandomConstant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="curve">Curve</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomCurve">RandomCurve</button>
+                              </div>
+                            </div>
+                            <select id="particle-forceX-mode" hidden aria-hidden="true" tabindex="-1">
+                              <option value="constant">Constant</option>
+                              <option value="randomConstant">RandomConstant</option>
+                              <option value="curve">Curve</option>
+                              <option value="randomCurve">RandomCurve</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="se-particle-dist-extras" data-dist-field="forceX">
+                          <div id="particle-forceX-random-wrap" class="se-particle-subfields" hidden>
+                            <label class="se-field">Min<input type="number" id="particle-forceX-min" min="-500" max="500" step="0.1" value="0"></label>
+                            <label class="se-field">Max<input type="number" id="particle-forceX-max" min="-500" max="500" step="0.1" value="0"></label>
+                          </div>
+                          <div id="particle-forceX-curve-wrap" class="se-particle-subfields" hidden>
+                            <div class="se-field-row se-field-row-with-curve">
+                              <span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-forceX-curve-thumb" width="72" height="28"></canvas></span>
+                              <button type="button" class="se-curve-btn" id="btn-particle-forceX-curve" title="Edit force X curve">∿</button>
+                            </div>
+                          </div>
+                          <div id="particle-forceX-randomCurve-wrap" class="se-particle-subfields se-particle-random-curve-fields" hidden>
+                            <label class="se-field">Min curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-forceX-curve-min-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-forceX-curve-min" title="Edit min curve">∿</button></div></label>
+                            <label class="se-field">Max curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-forceX-curve-max-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-forceX-curve-max" title="Edit max curve">∿</button></div></label>
+                          </div>
+                        </div>
+                        <div class="se-inline-field" id="particle-forceY-field">
+                          <span class="se-inline-field-label">Force Y</span>
+                          <div class="se-inline-field-controls se-particle-lifetime-controls">
+                            <input type="number" id="particle-forceY" class="se-inline-field-input" min="-500" max="500" step="0.1" value="0">
+                            <div class="se-mini-menu" id="particle-forceY-mode-menu-root">
+                              <button type="button" class="se-mini-menu-trigger" id="btn-particle-forceY-mode" aria-haspopup="menu" aria-expanded="false" title="分布模式">▾</button>
+                              <div class="se-mini-menu-panel" id="particle-forceY-mode-panel" role="menu" hidden>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="constant">Constant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomConstant">RandomConstant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="curve">Curve</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomCurve">RandomCurve</button>
+                              </div>
+                            </div>
+                            <select id="particle-forceY-mode" hidden aria-hidden="true" tabindex="-1">
+                              <option value="constant">Constant</option>
+                              <option value="randomConstant">RandomConstant</option>
+                              <option value="curve">Curve</option>
+                              <option value="randomCurve">RandomCurve</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="se-particle-dist-extras" data-dist-field="forceY">
+                          <div id="particle-forceY-random-wrap" class="se-particle-subfields" hidden>
+                            <label class="se-field">Min<input type="number" id="particle-forceY-min" min="-500" max="500" step="0.1" value="0"></label>
+                            <label class="se-field">Max<input type="number" id="particle-forceY-max" min="-500" max="500" step="0.1" value="0"></label>
+                          </div>
+                          <div id="particle-forceY-curve-wrap" class="se-particle-subfields" hidden>
+                            <div class="se-field-row se-field-row-with-curve">
+                              <span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-forceY-curve-thumb" width="72" height="28"></canvas></span>
+                              <button type="button" class="se-curve-btn" id="btn-particle-forceY-curve" title="Edit force Y curve">∿</button>
+                            </div>
+                          </div>
+                          <div id="particle-forceY-randomCurve-wrap" class="se-particle-subfields se-particle-random-curve-fields" hidden>
+                            <label class="se-field">Min curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-forceY-curve-min-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-forceY-curve-min" title="Edit min curve">∿</button></div></label>
+                            <label class="se-field">Max curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-forceY-curve-max-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-forceY-curve-max" title="Edit max curve">∿</button></div></label>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </details>
+
+                  <details class="se-sub-fold">
+                    <summary class="se-sub-fold-head">Noise</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field se-field-check">
+                        <input type="checkbox" id="particle-noise-enabled">
+                        <span>Enabled</span>
+                      </label>
+                      <div id="particle-noise-fields">
+                        <label class="se-field">Strength
+                          <input type="number" id="particle-noise-strength" min="0" max="500" step="1" value="15">
+                        </label>
+                        <label class="se-field">Frequency
+                          <input type="number" id="particle-noise-frequency" min="0.0001" max="1" step="0.001" value="0.02">
+                        </label>
+                        <label class="se-field">Scroll speed
+                          <input type="number" id="particle-noise-scrollSpeed" min="0" max="50" step="0.1" value="1">
+                        </label>
+                        <p class="se-field-hint">Turbulent velocity perturbation based on particle position. Higher strength = stronger wobble; higher frequency = finer detail; scroll speed = how fast the noise field moves.</p>
+                      </div>
+                    </div>
+                  </details>
+
+                  <details class="se-sub-fold">
+                    <summary class="se-sub-fold-head">Color over lifetime</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field se-field-check">
+                        <input type="checkbox" id="particle-colorOverLifetime-enabled">
+                        <span>Enabled</span>
+                      </label>
+                      <div class="se-field-row se-field-row-with-curve" id="particle-colorOverLifetime-gradient-wrap">
+                        <span class="se-curve-thumb-wrap se-color-gradient-thumb-wrap">
+                          <canvas class="se-curve-thumb" id="particle-colorOverLifetime-gradient-thumb" width="120" height="28"></canvas>
+                        </span>
+                        <button type="button" class="se-curve-btn" id="btn-particle-colorOverLifetime-gradient" title="Edit color over lifetime gradient">∿</button>
+                      </div>
+                      <p class="se-field-hint">Samples color and alpha along each particle's lifetime (0 = spawn, 1 = death).</p>
+                    </div>
+                  </details>
+
+                  <details class="se-sub-fold">
+                    <summary class="se-sub-fold-head">Size over lifetime</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field se-field-check">
+                        <input type="checkbox" id="particle-sizeOverLifetime-enabled">
+                        <span>Enabled</span>
+                      </label>
+                      <div class="se-field-row se-field-row-with-curve" id="particle-sizeOverLifetime-curve-wrap">
+                        <span class="se-curve-thumb-wrap">
+                          <canvas class="se-curve-thumb" id="particle-sizeOverLifetime-curve-thumb" width="120" height="28"></canvas>
+                        </span>
+                        <button type="button" class="se-curve-btn" id="btn-particle-sizeOverLifetime-curve" title="Edit size over lifetime curve">∿</button>
+                      </div>
+                      <p class="se-field-hint">Scale multiplier along each particle's lifetime (0 = spawn, 1 = death).</p>
+                    </div>
+                  </details>
+
+                  <details class="se-sub-fold">
+                    <summary class="se-sub-fold-head">Rotation over lifetime</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field se-field-check">
+                        <input type="checkbox" id="particle-rotationOverLifetime-enabled">
+                        <span>Enabled</span>
+                      </label>
+                      <div class="se-field-row se-field-row-with-curve" id="particle-rotationOverLifetime-curve-wrap">
+                        <span class="se-curve-thumb-wrap">
+                          <canvas class="se-curve-thumb" id="particle-rotationOverLifetime-curve-thumb" width="120" height="28"></canvas>
+                        </span>
+                        <button type="button" class="se-curve-btn" id="btn-particle-rotationOverLifetime-curve" title="Edit rotation over lifetime curve">∿</button>
+                      </div>
+                      <p class="se-field-hint">Extra rotation offset in degrees along each particle's lifetime (0 = spawn, 1 = death), added on top of start rotation.</p>
+                    </div>
+                  </details>
+
+                  <details class="se-sub-fold">
+                    <summary class="se-sub-fold-head">UV Animation</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field se-field-check">
+                        <input type="checkbox" id="particle-uvAnimation-enabled">
+                        <span>Enabled</span>
+                      </label>
+                      <div id="particle-uvAnimation-fields">
+                        <div class="se-field-row">
+                          <label class="se-field">Tiles X
+                            <input type="number" id="particle-uvAnimation-tilesX" min="1" max="64" step="1" value="1">
+                          </label>
+                          <label class="se-field">Tiles Y
+                            <input type="number" id="particle-uvAnimation-tilesY" min="1" max="64" step="1" value="1">
+                          </label>
+                        </div>
+                        <label class="se-field">Animation
+                          <select id="particle-uvAnimation-animation">
+                            <option value="wholeSheet">Whole Sheet</option>
+                            <option value="singleRow">Single Row</option>
+                          </select>
+                        </label>
+                        <p class="se-field-hint">Whole Sheet: animate the entire atlas left-to-right, top-to-bottom. Single Row: each row is a separate sequence; a random row is picked per particle.</p>
+                        <div class="se-inline-field" id="particle-frameOverTime-field">
+                          <span class="se-inline-field-label">Frame over time</span>
+                          <div class="se-inline-field-controls se-particle-lifetime-controls">
+                            <input type="number" id="particle-frameOverTime" class="se-inline-field-input" min="0" max="1" step="0.01" value="0">
+                            <div class="se-mini-menu" id="particle-frameOverTime-mode-menu-root">
+                              <button type="button" class="se-mini-menu-trigger" id="btn-particle-frameOverTime-mode" aria-haspopup="menu" aria-expanded="false" title="分布模式">▾</button>
+                              <div class="se-mini-menu-panel" id="particle-frameOverTime-mode-panel" role="menu" hidden>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="constant">Constant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomConstant">RandomConstant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="curve">Curve</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomCurve">RandomCurve</button>
+                              </div>
+                            </div>
+                            <select id="particle-frameOverTime-mode" hidden aria-hidden="true" tabindex="-1">
+                              <option value="constant">Constant</option>
+                              <option value="randomConstant">RandomConstant</option>
+                              <option value="curve">Curve</option>
+                              <option value="randomCurve">RandomCurve</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="se-particle-dist-extras" data-dist-field="frameOverTime">
+                          <div id="particle-frameOverTime-random-wrap" class="se-particle-subfields" hidden>
+                            <label class="se-field">Min<input type="number" id="particle-frameOverTime-min" min="0" max="1" step="0.01" value="0"></label>
+                            <label class="se-field">Max<input type="number" id="particle-frameOverTime-max" min="0" max="1" step="0.01" value="1"></label>
+                          </div>
+                          <div id="particle-frameOverTime-curve-wrap" class="se-particle-subfields" hidden>
+                            <div class="se-field-row se-field-row-with-curve">
+                              <span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-frameOverTime-curve-thumb" width="72" height="28"></canvas></span>
+                              <button type="button" class="se-curve-btn" id="btn-particle-frameOverTime-curve" title="Edit frame over time curve">∿</button>
+                            </div>
+                          </div>
+                          <div id="particle-frameOverTime-randomCurve-wrap" class="se-particle-subfields se-particle-random-curve-fields" hidden>
+                            <label class="se-field">Min curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-frameOverTime-curve-min-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-frameOverTime-curve-min" title="Edit min curve">∿</button></div></label>
+                            <label class="se-field">Max curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-frameOverTime-curve-max-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-frameOverTime-curve-max" title="Edit max curve">∿</button></div></label>
+                          </div>
+                        </div>
+                        <div class="se-inline-field" id="particle-startFrame-field">
+                          <span class="se-inline-field-label">Start frame</span>
+                          <div class="se-inline-field-controls se-particle-lifetime-controls">
+                            <input type="number" id="particle-startFrame" class="se-inline-field-input" min="0" max="1" step="0.01" value="0">
+                            <div class="se-mini-menu" id="particle-startFrame-mode-menu-root">
+                              <button type="button" class="se-mini-menu-trigger" id="btn-particle-startFrame-mode" aria-haspopup="menu" aria-expanded="false" title="分布模式">▾</button>
+                              <div class="se-mini-menu-panel" id="particle-startFrame-mode-panel" role="menu" hidden>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="constant">Constant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomConstant">RandomConstant</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="curve">Curve</button>
+                                <button type="button" class="se-mini-menu-item" role="menuitemradio" data-mode="randomCurve">RandomCurve</button>
+                              </div>
+                            </div>
+                            <select id="particle-startFrame-mode" hidden aria-hidden="true" tabindex="-1">
+                              <option value="constant">Constant</option>
+                              <option value="randomConstant">RandomConstant</option>
+                              <option value="curve">Curve</option>
+                              <option value="randomCurve">RandomCurve</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="se-particle-dist-extras" data-dist-field="startFrame">
+                          <div id="particle-startFrame-random-wrap" class="se-particle-subfields" hidden>
+                            <label class="se-field">Min<input type="number" id="particle-startFrame-min" min="0" max="1" step="0.01" value="0"></label>
+                            <label class="se-field">Max<input type="number" id="particle-startFrame-max" min="0" max="1" step="0.01" value="0"></label>
+                          </div>
+                          <div id="particle-startFrame-curve-wrap" class="se-particle-subfields" hidden>
+                            <div class="se-field-row se-field-row-with-curve">
+                              <span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-startFrame-curve-thumb" width="72" height="28"></canvas></span>
+                              <button type="button" class="se-curve-btn" id="btn-particle-startFrame-curve" title="Edit start frame curve">∿</button>
+                            </div>
+                          </div>
+                          <div id="particle-startFrame-randomCurve-wrap" class="se-particle-subfields se-particle-random-curve-fields" hidden>
+                            <label class="se-field">Min curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-startFrame-curve-min-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-startFrame-curve-min" title="Edit min curve">∿</button></div></label>
+                            <label class="se-field">Max curve<div class="se-field-row se-field-row-with-curve"><span class="se-curve-thumb-wrap"><canvas class="se-curve-thumb" id="particle-startFrame-curve-max-thumb" width="72" height="28"></canvas></span><button type="button" class="se-curve-btn" id="btn-particle-startFrame-curve-max" title="Edit max curve">∿</button></div></label>
+                          </div>
+                        </div>
+                        <label class="se-field">Cycle
+                          <input type="number" id="particle-uvAnimation-cycle" min="0" max="100" step="0.1" value="1">
+                        </label>
+                        <p class="se-field-hint">Number of times to loop the animation during each particle's lifetime. Requires a texture in Renderer.</p>
+                      </div>
+                    </div>
+                  </details>
+
+                  <details class="se-sub-fold">
+                    <summary class="se-sub-fold-head">Trails</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field se-field-check">
+                        <input type="checkbox" id="particle-trails-enabled">
+                        <span>Enabled</span>
+                      </label>
+                      <div id="particle-trails-fields">
+                        <label class="se-field">Lifetime (s)
+                          <input type="number" id="particle-trails-lifetime" min="0.01" max="10" step="0.05" value="0.4">
+                        </label>
+                        <label class="se-field">Min vertex distance
+                          <input type="number" id="particle-trails-minVertexDistance" min="0.5" max="100" step="0.5" value="4">
+                        </label>
+                        <label class="se-field">Width ratio
+                          <input type="number" id="particle-trails-widthRatio" min="0.05" max="2" step="0.05" value="0.5">
+                        </label>
+                        <label class="se-field se-field-check">
+                          <input type="checkbox" id="particle-trails-inheritParticleColor" checked>
+                          <span>Inherit particle color</span>
+                        </label>
+                        <div id="particle-trails-color-wrap" hidden>
+                          <label class="se-field">Trail color
+                            <input type="color" id="particle-trails-color-color" value="#ffffff">
+                          </label>
+                          <label class="se-field">Trail alpha
+                            <span class="se-field-row"><input type="range" id="particle-trails-color-alpha" min="0" max="1" step="0.01" value="0.6"><span class="se-field-value" id="particle-trails-color-alpha-val">0.6</span></span>
+                          </label>
+                        </div>
+                        <p class="se-field-hint">Draws a fading line along each particle's path. Width ratio is relative to particle size.</p>
+                      </div>
+                    </div>
+                  </details>
+
+                  <details class="se-sub-fold">
+                    <summary class="se-sub-fold-head">Renderer</summary>
+                    <div class="se-sub-fold-body">
+                      <label class="se-field">Texture
+                        <select id="particle-texture">
+                          <option value="">(none · dot)</option>
+                        </select>
+                      </label>
+                      <label class="se-field">Blend mode
+                        <select id="particle-blendMode">
+                          <option value="normal">Normal</option>
+                          <option value="additive">Additive</option>
+                        </select>
+                      </label>
+                      <label class="se-field" id="particle-parallelUpdate-wrap">
+                        <input type="checkbox" id="particle-parallelUpdate"> Parallel update
+                      </label>
+                      <label class="se-field" id="particle-parallelRendering-wrap">
+                        <input type="checkbox" id="particle-parallelRendering"> Parallel rendering
+                      </label>
+                      <label class="se-field se-field-check" id="particle-bloomEffect-wrap">
+                        <input type="checkbox" id="particle-bloomEffect">
+                        <span>Bloom effect</span>
+                      </label>
+                      <label class="se-field" id="particle-bloomEffectColor-color-wrap">Bloom effect color
+                        <input type="color" id="particle-bloomEffectColor-color" value="#ffffff">
+                      </label>
+                      <label class="se-field" id="particle-bloomEffectColor-alpha-wrap">Bloom alpha
+                        <span class="se-field-row"><input type="range" id="particle-bloomEffectColor-alpha" min="0" max="1" step="0.01"><span class="se-field-value" id="particle-bloomEffectColor-alpha-val">0.75</span></span>
+                      </label>
+                    </div>
+                  </details>
+                </div>
+              </details>
+            </div>
+          </aside>
+
+          <aside class="se-inspector" id="transition-inspector" hidden>
+            <div class="se-inspector-body">
+              <label class="se-field">类型
+                <select id="transition-type">
+                  <option value="crossfade">叠化</option>
+                  <option value="blurCrossfade">模糊叠化</option>
+                  <option value="zoomCrossfade">缩放叠化</option>
+                  <option value="dip">黑场</option>
+                  <option value="flash">闪白</option>
+                  <option value="wipe">划像</option>
+                  <option value="push">推入</option>
+                  <option value="slide">滑动</option>
+                  <option value="cover">覆盖</option>
+                  <option value="iris">圆形</option>
+                  <option value="boxIris">盒形划</option>
+                  <option value="blinds">百叶窗</option>
+                  <option value="split">分割</option>
+                  <option value="whip">甩镜</option>
+                  <option value="cut">直切</option>
+                </select>
+              </label>
+              <label class="se-field">持续时间 (秒)
+                <input type="number" id="transition-duration" min="0" max="30" step="0.1" value="0.6">
+              </label>
+              <label class="se-field" id="transition-color-field">颜色
+                <input type="color" id="transition-color" value="#000000">
+              </label>
+              <label class="se-field" id="transition-direction-field" hidden>方向
+                <select id="transition-direction">
+                  <option value="left">从左</option>
+                  <option value="right">从右</option>
+                  <option value="up">从上</option>
+                  <option value="down">从下</option>
+                </select>
+              </label>
+              <label class="se-field" id="transition-blur-field" hidden>模糊 (px)
+                <input type="number" id="transition-blur" min="0" max="48" step="1" value="12">
+              </label>
+              <label class="se-field" id="transition-feather-field" hidden>边缘羽化
+                <input type="number" id="transition-feather" min="0" max="0.5" step="0.01" value="0">
+              </label>
+              <label class="se-field" id="transition-center-x-field" hidden>圆心 X
+                <input type="number" id="transition-center-x" min="0" max="1" step="0.05" value="0.5">
+              </label>
+              <label class="se-field" id="transition-center-y-field" hidden>圆心 Y
+                <input type="number" id="transition-center-y" min="0" max="1" step="0.05" value="0.5">
+              </label>
+              <label class="se-field" id="transition-timing-field">节奏
+                <div class="se-field-row se-field-row-with-curve" id="transition-timing-row">
+                  <select id="transition-timing-mode">
+                    <option value="easeInOut">缓入缓出</option>
+                    <option value="linear">线性</option>
+                    <option value="custom">曲线</option>
+                  </select>
+                  <span class="se-curve-thumb-wrap" id="transition-curve-thumb-wrap" hidden>
+                    <canvas class="se-curve-thumb" id="transition-curve-thumb" width="72" height="28"></canvas>
+                  </span>
+                  <button type="button" class="se-curve-btn" id="btn-transition-curve" title="编辑节奏曲线" hidden>∿</button>
+                </div>
+                <p class="se-field-hint" id="transition-curve-hint">露出进度 0→1；缓入缓出、线性、曲线三选一。</p>
+              </label>
+              <p class="se-field-hint">内置预设与项目转场均使用同一套参数；剧本中写名称即可引用。</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="se-modal" id="create-transition-modal" hidden>
+    <div class="se-modal-backdrop" id="create-transition-backdrop"></div>
+    <div class="se-modal-panel" role="dialog">
+      <div class="se-modal-header">
+        <h2 class="se-modal-title" data-studio-key="screenEffectEditor.createTransitionModalTitle">新建转场</h2>
+        <button type="button" class="se-modal-close" id="create-transition-close" data-studio-key="screenEffectEditor.modalClose" data-studio-attr="title" title="关闭">×</button>
+      </div>
+      <form class="se-create-form" id="create-transition-form">
+        <label class="se-upload-field">
+          <span data-studio-key="screenEffectEditor.createTransitionModalName">名称</span>
+          <input type="text" id="input-transition-name" data-studio-key="screenEffectEditor.createTransitionModalNamePlaceholder" data-studio-attr="placeholder" placeholder="例如：黑场溶解" required autofocus>
+        </label>
+        <label class="se-upload-field">
+          <span data-studio-key="screenEffectEditor.createTransitionModalPreset">从预设创建</span>
+          <select id="input-transition-preset">
+            <option value="" data-studio-key="screenEffectEditor.createTransitionModalPresetDefault">默认淡化</option>
+          </select>
+        </label>
+        <div class="se-create-actions">
+          <button type="button" class="se-btn" id="create-transition-cancel" data-studio-key="screenEffectEditor.createTransitionModalCancel">取消</button>
+          <button type="submit" class="se-btn se-btn-primary" data-studio-key="screenEffectEditor.createTransitionModalConfirm">创建</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="se-modal" id="create-effect-modal" hidden>
+    <div class="se-modal-backdrop" id="create-effect-backdrop"></div>
+    <div class="se-modal-panel" role="dialog">
+      <div class="se-modal-header">
+        <h2 class="se-modal-title" data-studio-key="screenEffectEditor.createModalTitle">新建画面效果</h2>
+        <button type="button" class="se-modal-close" id="create-effect-close" data-studio-key="screenEffectEditor.modalClose" data-studio-attr="title" title="关闭">×</button>
+      </div>
+      <form class="se-create-form" id="create-effect-form">
+        <label class="se-upload-field">
+          <span data-studio-key="screenEffectEditor.createModalName">名称</span>
+          <input type="text" id="input-effect-name" data-studio-key="screenEffectEditor.createModalNamePlaceholder" data-studio-attr="placeholder" placeholder="例如：回忆" required autofocus>
+        </label>
+        <label class="se-upload-field">
+          <span data-studio-key="screenEffectEditor.createModalPreset">从预设创建</span>
+          <select id="input-effect-preset">
+            <option value="" data-studio-key="screenEffectEditor.createModalPresetEmpty">空白</option>
+          </select>
+        </label>
+        <div class="se-create-actions">
+          <button type="button" class="se-btn" id="create-effect-cancel" data-studio-key="screenEffectEditor.createModalCancel">取消</button>
+          <button type="submit" class="se-btn se-btn-primary" data-studio-key="screenEffectEditor.createModalConfirm">创建</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/games-registry.js"></script>
+  <script src="js/game-store.js"></script>
+  <script src="js/project-loader.js"></script>
+  <script src="js/resource-core.js"></script>
+  <script src="js/ui-core.js"></script>
+  <script src="js/ui-preview-host.js?v=2"></script>
+  <script src="js/locales/locales-bundle.js?v=6"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/screen-effect-core.js?v=11"></script>
+  <script src="js/transition-core.js?v=7"></script>
+  <script src="js/transition-runtime.js?v=5"></script>
+  <script src="js/curve-eval.js?v=1"></script>
+  <script src="js/curve-editor.js?v=6"></script>
+  <script src="js/screen-effect-particle.js?v=1"></script>
+  <script src="js/screen-effect-postfx-hud.js?v=1"></script>
+  <script src="js/screen-effect-postfx.js?v=11"></script>
+  <script src="js/screen-effect-preview.js?v=10"></script>
+  <script src="js/transition-preview.js?v=4"></script>
+  <script src="js/screen-effect-editor.js?v=27"></script>
+</body>
+</html>

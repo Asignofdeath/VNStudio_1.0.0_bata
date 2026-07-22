@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-studio-key="exportPage.documentTitle">导出</title>
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/export-page.css">
+</head>
+<body>
+  <div class="ep-app">
+    <header class="ep-header">
+      <div class="ep-header-left">
+        <a href="#" class="ep-back" id="btn-back" data-studio-key="exportPage.back">‹ 工作台</a>
+        <div>
+          <div class="ep-title" id="page-title" data-studio-key="exportPage.documentTitle">导出</div>
+          <div class="ep-subtitle" id="page-subtitle" data-studio-key="exportPage.pageSubtitle">发行信息与打包选项</div>
+        </div>
+      </div>
+      <div class="ep-toolbar">
+        <button type="button" class="ep-btn ep-btn-primary" id="btn-export" data-studio-key="hub.cards.exportHtml.confirm">开始导出</button>
+      </div>
+    </header>
+
+    <main class="ep-main">
+      <div class="ep-grid">
+        <section class="ep-panel">
+          <h2 class="ep-panel-title" data-studio-key="hub.cards.exportHtml.publishSection">发行信息</h2>
+          <p class="ep-panel-desc" data-studio-key="exportPage.publishHint">职员与图标写入 publish.json；启动 LOGO 会在玩家打开标题页时展示。</p>
+
+          <div class="ep-meta-grid">
+            <label class="ep-field">
+              <span data-studio-key="hub.cards.exportHtml.gameName">游戏名</span>
+              <input type="text" id="export-game-name" autocomplete="off">
+            </label>
+            <label class="ep-field">
+              <span data-studio-key="hub.cards.exportHtml.gameVersion">版本号</span>
+              <input type="text" id="export-game-version" autocomplete="off" placeholder="1.0.0">
+            </label>
+          </div>
+          <p class="ep-launch-hint" data-studio-key="exportPage.launchNameHint">填写图标后，启动项将使用游戏图标</p>
+
+          <div class="ep-icon-row">
+            <img id="export-publish-icon-preview" class="ep-icon-preview" alt="" hidden>
+            <label class="ep-icon-btn">
+              <span data-studio-key="hub.cards.exportHtml.publishIconPick">选择图标</span>
+              <input type="file" id="export-publish-icon-file" accept="image/*" hidden>
+            </label>
+            <button type="button" class="ep-btn" id="export-publish-icon-clear" data-studio-key="hub.cards.exportHtml.publishIconClear" hidden>清除</button>
+          </div>
+
+          <h3 class="ep-panel-title ep-panel-title--sub" data-studio-key="exportPage.splashTitle">启动 LOGO</h3>
+          <p class="ep-panel-desc" data-studio-key="exportPage.splashHint">玩家从启动项进入标题页时展示；从游戏返回标题、或 UI 预览时自动跳过。</p>
+
+          <div class="ep-splash-modes" role="radiogroup" aria-labelledby="export-splash-mode-label">
+            <span id="export-splash-mode-label" class="ep-field-label" data-studio-key="exportPage.splashMode">模式</span>
+            <label class="ep-option ep-option--inline">
+              <input type="radio" name="export-splash-mode" value="none" checked>
+              <span data-studio-key="exportPage.splashModeNone">关闭</span>
+            </label>
+            <label class="ep-option ep-option--inline">
+              <input type="radio" name="export-splash-mode" value="web">
+              <span data-studio-key="exportPage.splashModeWeb">网页动画</span>
+            </label>
+            <label class="ep-option ep-option--inline">
+              <input type="radio" name="export-splash-mode" value="video">
+              <span data-studio-key="exportPage.splashModeVideo">视频</span>
+            </label>
+          </div>
+
+          <div class="ep-splash-video-row" id="export-splash-video-row" hidden>
+            <span class="ep-splash-video-name" id="export-splash-video-name" data-studio-key="exportPage.splashVideoEmpty">未选择视频</span>
+            <label class="ep-icon-btn">
+              <span data-studio-key="exportPage.splashVideoPick">选择视频</span>
+              <input type="file" id="export-splash-video-file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v" hidden>
+            </label>
+            <button type="button" class="ep-btn" id="export-splash-video-clear" data-studio-key="exportPage.splashVideoClear" hidden>清除</button>
+            <label class="ep-option ep-option--checkbox ep-splash-skippable">
+              <input type="checkbox" id="export-splash-skippable" checked>
+              <span data-studio-key="exportPage.splashSkippable">允许点击 / 按键跳过</span>
+            </label>
+          </div>
+
+          <div class="ep-staff-grid">
+            <label class="ep-field">
+              <span data-studio-key="hub.cards.exportHtml.staffPlanning">企划</span>
+              <input type="text" id="export-staff-planning" autocomplete="off">
+            </label>
+            <label class="ep-field">
+              <span data-studio-key="hub.cards.exportHtml.staffArt">美术</span>
+              <input type="text" id="export-staff-art" autocomplete="off">
+            </label>
+            <label class="ep-field">
+              <span data-studio-key="hub.cards.exportHtml.staffMusic">音乐</span>
+              <input type="text" id="export-staff-music" autocomplete="off">
+            </label>
+            <label class="ep-field">
+              <span data-studio-key="hub.cards.exportHtml.staffScript">剧本</span>
+              <input type="text" id="export-staff-script" autocomplete="off">
+            </label>
+            <label class="ep-field ep-field--full">
+              <span data-studio-key="hub.cards.exportHtml.staffProgramming">程序</span>
+              <input type="text" id="export-staff-programming" autocomplete="off">
+            </label>
+          </div>
+        </section>
+
+        <section class="ep-panel">
+          <h2 class="ep-panel-title" data-studio-key="hub.cards.exportHtml.formatLabel">输出格式</h2>
+          <div class="ep-options">
+            <label class="ep-option">
+              <input type="radio" name="export-format" value="folder" checked>
+              <span>
+                <strong data-studio-key="hub.cards.exportHtml.formatFolder">文件夹</strong>
+                <small data-studio-key="hub.cards.exportHtml.formatFolderDesc">便于本地调试与查看文件</small>
+              </span>
+            </label>
+            <label class="ep-option">
+              <input type="radio" name="export-format" value="zip">
+              <span>
+                <strong data-studio-key="hub.cards.exportHtml.formatZip">ZIP 压缩包</strong>
+                <small data-studio-key="hub.cards.exportHtml.formatZipDesc">便于上传与分发</small>
+              </span>
+            </label>
+          </div>
+
+          <h2 class="ep-panel-title ep-panel-title--sub" data-studio-key="exportPage.buildOptions">打包选项</h2>
+          <div class="ep-options ep-options--checks">
+            <label class="ep-option ep-option--checkbox">
+              <input type="checkbox" id="export-minify-js">
+              <span>
+                <strong data-studio-key="hub.cards.exportHtml.minifyJs">压缩 JavaScript</strong>
+                <small data-studio-key="hub.cards.exportHtml.minifyJsDesc">使用 esbuild 压缩运行时脚本（跳过 Spine vendor）</small>
+              </span>
+            </label>
+            <label class="ep-option ep-option--checkbox">
+              <input type="checkbox" id="export-obfuscate-js">
+              <span>
+                <strong data-studio-key="hub.cards.exportHtml.obfuscateJs">混淆章节剧本</strong>
+                <small data-studio-key="hub.cards.exportHtml.obfuscateJsDesc">仅混淆 js/章节名.js，不碰引擎与 vendor</small>
+              </span>
+            </label>
+            <label class="ep-option ep-option--checkbox">
+              <input type="checkbox" id="export-encrypt-scripts">
+              <span>
+                <strong data-studio-key="hub.cards.exportHtml.encryptScripts">加密章节剧本</strong>
+                <small data-studio-key="hub.cards.exportHtml.encryptScriptsDesc">生成 .vnenc 并移除明文 js/json（客户端可解密，非 DRM）</small>
+              </span>
+            </label>
+            <label class="ep-option ep-option--checkbox">
+              <input type="checkbox" id="export-electron-win">
+              <span>
+                <strong data-studio-key="hub.cards.exportHtml.electronWin">Windows 便携版 (.exe)</strong>
+                <small data-studio-key="hub.cards.exportHtml.electronWinDesc">用 Electron 打包，首次构建会下载运行时（仅 Windows）</small>
+              </span>
+            </label>
+            <label class="ep-option ep-option--checkbox">
+              <input type="checkbox" id="export-prune-assets">
+              <span>
+                <strong data-studio-key="hub.cards.exportHtml.pruneAssets">裁剪未引用资源</strong>
+                <small data-studio-key="hub.cards.exportHtml.pruneAssetsDesc">按剧本与配置引用删除多余 assets/、动画、玩法等</small>
+              </span>
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <ol class="ep-progress" id="export-progress" hidden></ol>
+      <p class="ep-status" id="status-line"></p>
+    </main>
+  </div>
+
+  <script src="js/games-registry.js"></script>
+  <script src="js/game-store.js"></script>
+  <script src="js/project-loader.js"></script>
+  <script src="js/locales/locales-bundle.js?v=27"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/resource-core.js"></script>
+  <script src="js/export-page.js?v=6"></script>
+</body>
+</html>

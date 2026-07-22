@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-studio-key="animationEditor.pageTitle">关键帧动画</title>
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/animation-editor.css?v=40">
+  <link rel="stylesheet" href="css/curve-editor.css?v=4">
+</head>
+<body>
+  <div class="ae-app">
+    <header class="ae-header">
+      <div class="ae-header-left">
+        <a href="#" class="ae-back" id="btn-back" data-studio-key="animationEditor.back" data-studio-attr="title" title="返回工作台">‹</a>
+        <div>
+          <div class="ae-title" id="page-title" data-studio-key="animationEditor.pageTitle">关键帧动画</div>
+          <div class="ae-subtitle" id="page-subtitle" data-studio-key="animationEditor.pageSubtitle">请先创建或选择动画</div>
+        </div>
+      </div>
+      <div class="ae-header-center">
+        <div class="ae-transport">
+          <button type="button" class="ae-btn ae-btn-icon" id="btn-go-start" data-studio-key="animationEditor.goStart" data-studio-attr="title" title="回到起点 (Home)">⏮</button>
+          <button type="button" class="ae-btn ae-btn-icon ae-btn-play" id="btn-play-pause" data-studio-key="animationEditor.playPause" data-studio-attr="title" title="播放 / 暂停 (Space)" aria-pressed="false">▶</button>
+        </div>
+        <span class="ae-time-label" id="time-current">0.00s</span>
+        <span class="ae-time-sep">/</span>
+        <label class="ae-duration-control">
+          <input type="number" class="ae-duration-input" id="input-duration" min="0.1" max="3600" step="0.1" value="10">
+          <span>s</span>
+        </label>
+      </div>
+      <div class="ae-header-actions">
+        <button type="button" class="ae-btn ae-btn-icon" id="btn-undo" data-studio-key="animationEditor.undo" data-studio-attr="title" title="撤销 (Ctrl+Z)" disabled>↶</button>
+        <button type="button" class="ae-btn ae-btn-icon" id="btn-redo" data-studio-key="animationEditor.redo" data-studio-attr="title" title="恢复 (Ctrl+Y)" disabled>↷</button>
+        <span class="ae-status" id="status-line" data-studio-key="animationEditor.statusReady">就绪</span>
+        <button type="button" class="ae-btn ae-btn-primary" id="btn-save" data-studio-key="animationEditor.save">保存</button>
+      </div>
+    </header>
+
+    <div class="ae-body">
+      <aside class="ae-sidebar">
+        <div class="ae-sidebar-head">
+          <span class="ae-sidebar-title" data-studio-key="animationEditor.animationList">动画</span>
+          <button type="button" class="ae-btn ae-btn-sm ae-btn-primary" id="btn-new-animation" data-studio-key="animationEditor.newAnimation">新建</button>
+        </div>
+        <ul class="ae-animation-list" id="animation-list"></ul>
+        <p class="ae-sidebar-empty" id="animation-list-empty" data-studio-key="animationEditor.noAnimations">暂无动画</p>
+        <div class="ae-sidebar-actions" id="sidebar-actions" hidden>
+          <button type="button" class="ae-btn ae-btn-sm" id="btn-rename-animation" data-studio-key="animationEditor.rename">重命名</button>
+          <button type="button" class="ae-btn ae-btn-sm ae-btn-danger" id="btn-delete-animation" data-studio-key="animationEditor.delete">删除</button>
+        </div>
+      </aside>
+
+      <div class="ae-workspace">
+        <div class="ae-empty-state" id="empty-state">
+          <p class="ae-empty-title" data-studio-key="animationEditor.emptyTitle">尚未选择动画</p>
+          <p class="ae-empty-desc" data-studio-key="animationEditor.emptyDesc" data-studio-html>每个动画独立保存为 <code>animations/&lt;id&gt;/animation.json</code>。请先新建动画再编辑时间轴。</p>
+          <button type="button" class="ae-btn ae-btn-primary" id="btn-empty-create" data-studio-key="animationEditor.emptyCreate">新建动画</button>
+        </div>
+
+        <main class="ae-main" id="editor-main">
+      <section class="ae-preview-stage">
+        <div class="ae-preview-panel">
+        <div class="ae-layout-resize-handle ae-layout-resize-handle--left" data-resize="sidebar" data-studio-key="animationEditor.resizeSidebar" data-studio-attr="title" title="拖动调整左侧栏宽度" aria-hidden="true"></div>
+        <div class="ae-preview-toolbar">
+          <span class="ae-preview-label" data-studio-key="animationEditor.preview">预览</span>
+          <div class="ae-preview-props" id="preview-props" hidden>
+            <label class="ae-preview-prop" data-curve-prop="x">X <span class="ae-prop-row" id="prop-x-row"><input type="number" id="prop-x" step="1"></span></label>
+            <label class="ae-preview-prop" data-curve-prop="y">Y <span class="ae-prop-row" id="prop-y-row"><input type="number" id="prop-y" step="1"></span></label>
+            <label class="ae-preview-prop" id="label-prop-w" data-curve-prop="w">W <span class="ae-prop-row" id="prop-w-row"><input type="number" id="prop-w" step="1" min="1"></span></label>
+            <label class="ae-preview-prop" id="label-prop-h" data-curve-prop="h">H <span class="ae-prop-row" id="prop-h-row"><input type="number" id="prop-h" step="1" min="1"></span></label>
+            <label class="ae-preview-prop" id="label-prop-opacity" data-curve-prop="opacity"><span data-studio-key="animationEditor.propOpacity">透明度</span> <span class="ae-prop-row ae-opacity-row" id="prop-opacity-row"><span class="ae-prop-popover-anchor"><button type="button" class="ae-prop-popover-trigger" id="btn-opacity-popover" data-studio-key="animationEditor.propOpacityTitle" data-studio-attr="title" title="调整透明度">0%</button><div class="ae-prop-popover" id="opacity-popover" hidden><input type="range" id="prop-opacity" min="0" max="100" step="1" value="0" data-studio-key="animationEditor.propOpacity" data-studio-attr="aria-label" aria-label="透明度"></div></span></span></label>
+            <label class="ae-preview-prop" id="label-prop-rotation"><span data-studio-key="animationEditor.propRotation">旋转</span> <span class="ae-prop-row" id="prop-rotation-row"><span class="ae-prop-popover-anchor"><button type="button" class="ae-prop-popover-trigger" id="btn-rotation-popover" data-studio-key="animationEditor.propRotationTitle" data-studio-attr="title" title="调整旋转">0°</button><div class="ae-prop-popover" id="rotation-popover" hidden><input type="range" id="prop-rotation" min="-180" max="180" step="1" value="0" data-studio-key="animationEditor.propRotation" data-studio-attr="aria-label" aria-label="旋转角度"></div></span></span></label>
+          </div>
+          <span class="ae-preview-size" id="preview-zoom-label" data-studio-key="animationEditor.previewZoomTitle" data-studio-attr="title" title="滚轮缩放；按住右键拖拽平移画面">1920 × 1080 · 100%</span>
+        </div>
+        <div class="ae-preview-viewport" id="preview-viewport">
+          <div class="ae-preview-scaler" id="preview-scaler">
+            <div class="ae-preview-frame" id="preview-frame">
+              <div class="ae-preview-placeholder" id="preview-placeholder">
+                <p data-studio-key="animationEditor.previewPlaceholder">预览区域</p>
+                <small data-studio-key="animationEditor.previewHint">添加 Image 片段后，在此按播放头位置显示</small>
+              </div>
+            </div>
+            <iframe class="ae-preview-frame ae-preview-iframe" id="preview-frame-ui" title="UI 预览" scrolling="no" hidden></iframe>
+          </div>
+        </div>
+        <div class="ae-layout-resize-handle ae-layout-resize-handle--right" data-resize="tools-rail" data-studio-key="animationEditor.resizeTools" data-studio-attr="title" title="拖动调整工具栏宽度" aria-hidden="true"></div>
+        </div>
+
+        <aside class="ae-tools-rail" id="tools-rail" aria-label="编辑工具">
+          <div class="ae-tools-tabbar">
+            <div class="ae-tools-tabs" role="tablist" aria-label="工具类别">
+              <button type="button" class="ae-tools-tab is-active" role="tab" id="tab-tool-layer"
+                data-tool-tab="layer" aria-selected="true" aria-controls="tools-pane-layer" data-studio-key="animationEditor.tabToolLayer">图层</button>
+            </div>
+          </div>
+          <div class="ae-tools-body">
+            <section class="ae-tools-pane is-active" id="tools-pane-layer" role="tabpanel"
+              data-tool-pane="layer" aria-labelledby="tab-tool-layer">
+              <h3 class="ae-tools-pane-title" data-studio-key="animationEditor.layerOrder">图层顺序</h3>
+              <p class="ae-tools-pane-hint" data-studio-key="animationEditor.layerOrderHint">调整选中轨道在时间轴上的叠放顺序</p>
+              <div class="ae-tools-action-grid">
+                <button type="button" class="ae-tools-action" id="btn-layer-front" disabled data-studio-key="animationEditor.layerFront">⤒ 置于顶层</button>
+                <button type="button" class="ae-tools-action" id="btn-layer-up" disabled data-studio-key="animationEditor.layerUp">↑ 上移一层</button>
+                <button type="button" class="ae-tools-action" id="btn-layer-down" disabled data-studio-key="animationEditor.layerDown">↓ 下移一层</button>
+                <button type="button" class="ae-tools-action" id="btn-layer-back" disabled data-studio-key="animationEditor.layerBack">⤓ 置于底层</button>
+              </div>
+            </section>
+          </div>
+        </aside>
+        <div class="ae-layout-resize-handle ae-layout-resize-handle--bottom" data-resize="timeline" data-studio-key="animationEditor.resizeTimeline" data-studio-attr="title" title="拖动调整时间轴高度" aria-hidden="true"></div>
+      </section>
+
+      <section class="ae-timeline-panel">
+        <div class="ae-timeline-toolbar">
+          <div class="ae-timeline-toolbar-left">
+            <span class="ae-timeline-label" data-studio-key="animationEditor.timeline">时间轴</span>
+            <button type="button" class="ae-btn ae-btn-sm ae-btn-primary ae-toolbar-fullscreen" id="btn-add-image-clip" data-studio-key="animationEditor.addImageClip">添加 Image 片段</button>
+            <button type="button" class="ae-btn ae-btn-sm ae-btn-primary ae-toolbar-ui" id="btn-capture-layer-state" hidden data-studio-key="animationEditor.captureLayerState">从图层采样</button>
+            <button type="button" class="ae-btn ae-btn-sm" id="btn-insert-keyframe" data-studio-key="animationEditor.insertKeyframe">插入关键帧</button>
+          </div>
+          <div class="ae-timeline-toolbar-right">
+            <div class="ae-zoom-controls">
+              <button type="button" class="ae-btn ae-btn-icon ae-btn-zoom" id="btn-zoom-out" data-studio-key="animationEditor.zoomOut" data-studio-attr="title" title="缩小时间轴 (−)">−</button>
+              <button type="button" class="ae-btn ae-btn-icon ae-btn-zoom" id="btn-zoom-in" data-studio-key="animationEditor.zoomIn" data-studio-attr="title" title="放大时间轴 (+)">+</button>
+              <button type="button" class="ae-btn ae-btn-sm ae-btn-zoom-fit" id="btn-zoom-fit" data-studio-key="animationEditor.zoomFit" data-studio-attr="title" title="适应窗口">适应</button>
+              <button type="button" class="ae-btn ae-btn-sm ae-btn-zoom-fit" id="btn-zoom-reset" data-studio-key="animationEditor.zoomReset" data-studio-attr="title" title="重置缩放 (80 px/s)">100%</button>
+              <span class="ae-zoom-level" id="zoom-level" title="Ctrl / Alt + 滚轮缩放">100%</span>
+            </div>
+            <span class="ae-timeline-meta" id="timeline-meta">0 条轨道</span>
+          </div>
+        </div>
+        <div class="ae-timeline-body">
+          <div class="ae-timeline-scroll" id="timeline-scroll">
+            <div class="ae-timeline-inner" id="timeline-inner">
+              <div class="ae-playhead-overlay" id="playhead-overlay">
+                <div class="ae-playhead" id="playhead"></div>
+              </div>
+              <div class="ae-ruler-row">
+                <div class="ae-track-gutter ae-track-gutter--ruler"></div>
+                <div class="ae-ruler-wrap">
+                  <div class="ae-ruler" id="timeline-ruler"></div>
+                  <div class="ae-duration-handle" id="duration-handle" data-studio-key="animationEditor.durationHandleTitle" data-studio-attr="title" title="拖拽调整总时长"></div>
+                </div>
+              </div>
+              <div class="ae-tracks-wrap" id="tracks-wrap">
+                <div class="ae-tracks" id="tracks-root"></div>
+                <div class="ae-tracks-empty" id="tracks-empty" data-studio-key="animationEditor.noTracks">暂无轨道 — 点击「添加 Image 片段」开始</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <div class="ae-modal" id="create-animation-modal" hidden>
+    <div class="ae-modal-backdrop" id="create-animation-backdrop"></div>
+    <div class="ae-modal-panel ae-modal-panel--sm" role="dialog" aria-labelledby="create-animation-title">
+      <div class="ae-modal-header">
+        <h2 class="ae-modal-title" id="create-animation-title" data-studio-key="animationEditor.createModalTitle">新建动画</h2>
+        <button type="button" class="ae-modal-close" id="create-animation-close" data-studio-key="animationEditor.modalClose" data-studio-attr="title" title="关闭">×</button>
+      </div>
+      <form class="ae-create-form" id="create-animation-form">
+        <label class="ae-upload-field">
+          <span data-studio-key="animationEditor.createModalName">名称</span>
+          <input type="text" id="input-animation-name" data-studio-key="animationEditor.createModalNamePlaceholder" data-studio-attr="placeholder" placeholder="例如：对话框滑入" required autofocus>
+        </label>
+        <label class="ae-upload-field">
+          <span data-studio-key="animationEditor.createModalType">类型</span>
+          <select id="input-animation-kind">
+            <option value="fullscreen" data-studio-key="animationEditor.createModalTypeFullscreen">全屏动画</option>
+            <option value="sceneCamera" data-studio-key="animationEditor.createModalTypeSceneCamera">场景镜头动画</option>
+            <option value="uiLayer" data-studio-key="animationEditor.createModalTypeUiLayer">UI 图层动画</option>
+          </select>
+        </label>
+        <label class="ae-upload-field" id="field-target-screen" hidden>
+          <span data-studio-key="animationEditor.createModalScreen">所属界面</span>
+          <select id="input-target-screen"></select>
+        </label>
+        <label class="ae-upload-field" id="field-target-layer" hidden>
+          <span data-studio-key="animationEditor.createModalLayer">目标图层</span>
+          <select id="input-target-layer"></select>
+        </label>
+        <div class="ae-create-actions">
+          <button type="button" class="ae-btn" id="create-animation-cancel" data-studio-key="animationEditor.createModalCancel">取消</button>
+          <button type="submit" class="ae-btn ae-btn-primary" data-studio-key="animationEditor.createModalConfirm">创建</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="ae-modal" id="image-picker-modal" hidden>
+    <div class="ae-modal-backdrop" id="image-picker-backdrop"></div>
+    <div class="ae-modal-panel" role="dialog" aria-labelledby="image-picker-title">
+      <div class="ae-modal-header">
+        <h2 class="ae-modal-title" id="image-picker-title" data-studio-key="animationEditor.imagePickerTitle">选择图片</h2>
+        <button type="button" class="ae-modal-close" id="image-picker-close" data-studio-key="animationEditor.modalClose" data-studio-attr="title" title="关闭">×</button>
+      </div>
+      <form class="ae-upload-form" id="image-upload-form">
+        <p class="ae-upload-hint" data-studio-key="animationEditor.imagePickerHint">上传新图片将自动登记到资源表，并在当前播放头位置创建片段。</p>
+        <div class="ae-upload-row">
+          <label class="ae-upload-field">
+            <span data-studio-key="animationEditor.imagePickerName">名称</span>
+            <input type="text" id="image-upload-name" data-studio-key="animationEditor.imagePickerNamePlaceholder" data-studio-attr="placeholder" placeholder="显示名称" required>
+          </label>
+          <label class="ae-upload-field ae-upload-field--file">
+            <span data-studio-key="animationEditor.imagePickerFile">文件</span>
+            <input type="file" id="image-upload-file" accept="image/png,image/jpeg,image/webp,image/gif" required>
+          </label>
+          <button type="submit" class="ae-btn ae-btn-primary" id="btn-image-upload" data-studio-key="animationEditor.imagePickerUpload">上传并添加</button>
+        </div>
+      </form>
+      <div class="ae-image-section">
+        <h3 class="ae-image-section-title" data-studio-key="animationEditor.imagePickerExisting">已有图片</h3>
+        <div class="ae-image-grid" id="image-grid"></div>
+        <p class="ae-image-empty" id="image-grid-empty" hidden data-studio-key="animationEditor.imagePickerEmpty">暂无图片，请先上传或在「资源」面板中添加。</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/games-registry.js"></script>
+  <script src="js/game-store.js"></script>
+  <script src="js/project-loader.js"></script>
+  <script src="js/resource-core.js"></script>
+  <script src="js/ui-core.js"></script>
+  <script src="js/locales/locales-bundle.js?v=5"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/animation-core.js?v=15"></script>
+  <script src="js/curve-eval.js?v=1"></script>
+  <script src="js/animation-segment-viz.js?v=2"></script>
+  <script src="js/curve-editor.js?v=6"></script>
+  <script src="js/animation-interp.js?v=2"></script>
+  <script src="js/animation-timeline.js?v=13"></script>
+  <script src="js/animation-preview.js?v=4"></script>
+  <script src="js/ui-preview-host.js?v=1"></script>
+  <script src="js/animation-ui-preview.js?v=5"></script>
+  <script src="js/animation-scene-camera-preview.js?v=3"></script>
+  <script src="js/animation-ui-timeline.js?v=5"></script>
+  <script src="js/animation-history.js?v=1"></script>
+  <script src="js/animation-playback.js?v=1"></script>
+  <script src="js/animation-preview-interact.js?v=3"></script>
+  <script src="js/animation-layout-resize.js?v=1"></script>
+  <script src="js/animation-editor.js?v=32"></script>
+</body>
+</html>

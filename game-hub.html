@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>游戏工作台</title>
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/hub.css">
+</head>
+<body>
+  <div class="vn-hub">
+    <header class="vn-hub-header">
+      <div class="vn-hub-header-top">
+        <a href="studio.html" class="vn-hub-back" data-studio-key="hub.back">← 游戏列表</a>
+      </div>
+      <div class="vn-hub-hero">
+        <div class="vn-hub-title-wrap">
+          <p class="vn-hub-kicker">Workspace</p>
+          <h1 class="vn-hub-title" id="hub-game-name" data-studio-key="hub.defaultTitle">游戏工作台</h1>
+          <p class="vn-hub-tagline" id="hub-game-tagline"></p>
+        </div>
+        <div class="vn-hub-primary-actions">
+          <a href="#" class="vn-hub-action vn-hub-action--primary" id="link-scripts">
+            <span class="vn-hub-action-icon">≡</span>
+            <span>
+              <strong data-studio-key="hub.cards.scripts.label">剧本管理</strong>
+              <small data-studio-key="hub.cards.scripts.desc">编辑 .script.txt 源文件</small>
+            </span>
+          </a>
+          <a href="#" class="vn-hub-action vn-hub-action--play" id="link-play">
+            <span class="vn-hub-action-icon">▸</span>
+            <span>
+              <strong data-studio-key="hub.cards.play.label">运行游戏</strong>
+              <small data-studio-key="hub.cards.play.desc">打开标题画面并开始</small>
+            </span>
+          </a>
+          <a href="#" class="vn-hub-action" id="link-compile">
+            <span class="vn-hub-action-icon">⚙</span>
+            <span>
+              <strong data-studio-key="hub.cards.compile.label">编译剧本</strong>
+              <small data-studio-key="hub.cards.compile.desc">编译 project.json 剧本列表中的全部剧本</small>
+            </span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="vn-hub-main">
+      <div class="vn-hub-dashboard">
+        <div class="vn-hub-modules">
+          <section class="vn-hub-section">
+            <h2 class="vn-hub-section-title" data-studio-key="hub.sections.development">开发</h2>
+
+            <div class="vn-hub-group">
+              <h3 class="vn-hub-group-title" data-studio-key="hub.groups.text">文本</h3>
+              <div class="vn-hub-grid">
+                <a href="#" class="vn-hub-card" id="link-writing">
+                  <span class="vn-hub-card-icon">✎</span>
+                  <span class="vn-hub-card-label" data-studio-key="hub.cards.writing.label">自由写作</span>
+                  <span class="vn-hub-card-desc" data-studio-key="hub.cards.writing.desc">分区、页面、设定与正文</span>
+                </a>
+                <a href="#" class="vn-hub-card" id="link-flow">
+                  <span class="vn-hub-card-icon">◆</span>
+                  <span class="vn-hub-card-label" data-studio-key="hub.cards.flow.label">剧本导图</span>
+                  <span class="vn-hub-card-desc" data-studio-key="hub.cards.flow.desc">章节节点图与自然过渡</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="vn-hub-group">
+              <h3 class="vn-hub-group-title" data-studio-key="hub.groups.av">视听</h3>
+              <div class="vn-hub-grid">
+                <a href="#" class="vn-hub-card" id="link-resources">
+                  <span class="vn-hub-card-icon">⊞</span>
+                  <span class="vn-hub-card-label" data-studio-key="hub.cards.resources.label">资源</span>
+                  <span class="vn-hub-card-desc" data-studio-key="hub.cards.resources.desc">背景、立绘、图片、BGM、音效上传与登记</span>
+                </a>
+                <a href="#" class="vn-hub-card" id="link-ui">
+                  <span class="vn-hub-card-icon">◐</span>
+                  <span class="vn-hub-card-label" data-studio-key="hub.cards.ui.label">界面</span>
+                  <span class="vn-hub-card-desc" data-studio-key="hub.cards.ui.desc">游戏内主题、对话框与选项样式</span>
+                </a>
+                <a href="#" class="vn-hub-card" id="link-animation">
+                  <span class="vn-hub-card-icon">▣</span>
+                  <span class="vn-hub-card-label" data-studio-key="hub.cards.animation.label">关键帧动画</span>
+                  <span class="vn-hub-card-desc" data-studio-key="hub.cards.animation.desc">图片片段、时间轴与变换关键帧</span>
+                </a>
+                <a href="#" class="vn-hub-card" id="link-screen-effect">
+                  <span class="vn-hub-card-icon">❖</span>
+                  <span class="vn-hub-card-label" data-studio-key="hub.cards.screenEffect.label">画面效果</span>
+                  <span class="vn-hub-card-desc" data-studio-key="hub.cards.screenEffect.desc">调色、屏幕抖动与闪屏遮罩</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="vn-hub-group">
+              <h3 class="vn-hub-group-title" data-studio-key="hub.groups.program">程序</h3>
+              <div class="vn-hub-grid">
+                <a href="#" class="vn-hub-card" id="link-variables">
+                  <span class="vn-hub-card-icon">†</span>
+                  <span class="vn-hub-card-label" data-studio-key="hub.cards.variables.label">变量</span>
+                  <span class="vn-hub-card-desc" data-studio-key="hub.cards.variables.desc">钥匙、布尔、整数、浮点变量声明</span>
+                </a>
+                <a href="#" class="vn-hub-card" id="link-play-ext">
+                  <span class="vn-hub-card-icon">⊕</span>
+                  <span class="vn-hub-card-label" data-studio-key="hub.cards.playExt.label">玩法扩展</span>
+                  <span class="vn-hub-card-desc" data-studio-key="hub.cards.playExt.desc">嵌入 HTML 小游戏与剧本指令</span>
+                </a>
+                <a href="#" class="vn-hub-card" id="link-ai-chat">
+                  <span class="vn-hub-card-icon">✦</span>
+                  <span class="vn-hub-card-label" data-studio-key="hub.cards.aiChat.label">AI 助手</span>
+                  <span class="vn-hub-card-desc" data-studio-key="hub.cards.aiChat.desc">对话式编辑当前游戏项目</span>
+                </a>
+                <a href="#" class="vn-hub-card" id="link-folder-backup">
+                  <span class="vn-hub-card-icon">⧉</span>
+                  <span class="vn-hub-card-label" data-studio-key="hub.cards.folderBackup.label">文件夹备份</span>
+                  <span class="vn-hub-card-desc" data-studio-key="hub.cards.folderBackup.desc">打开 FolderBackup 工具，备份与恢复项目文件夹</span>
+                </a>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <aside class="vn-hub-sidebar">
+          <section class="vn-hub-side-panel">
+            <h2 class="vn-hub-section-title" data-studio-key="hub.sections.runtime">运行</h2>
+            <a href="game.html" class="vn-hub-card vn-hub-card--compact" id="link-direct-play">
+              <span class="vn-hub-card-icon">▹</span>
+              <span class="vn-hub-card-label" data-studio-key="hub.cards.directPlay.label">直接进入游戏</span>
+              <span class="vn-hub-card-desc" data-studio-key="hub.cards.directPlay.desc">跳过标题，调试剧本用</span>
+            </a>
+            <a href="#" class="vn-hub-card vn-hub-card--compact" id="link-export-html">
+              <span class="vn-hub-card-icon">⬇</span>
+              <span class="vn-hub-card-label" data-studio-key="hub.cards.exportHtml.label">打包导出</span>
+              <span class="vn-hub-card-desc" data-studio-key="hub.cards.exportHtml.desc">编译项目，可输出文件夹、ZIP 或 Windows 便携版</span>
+            </a>
+          </section>
+
+          <section class="vn-hub-side-panel vn-hub-info">
+            <h2 class="vn-hub-section-title" data-studio-key="hub.sections.info">项目信息</h2>
+            <dl class="vn-hub-meta" id="hub-meta"></dl>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/locales/locales-bundle.js?v=21"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/script-commands.js?v=2"></script>
+  <script src="js/games-registry.js"></script>
+  <script src="js/game-store.js"></script>
+  <script src="js/project-loader.js"></script>
+  <script src="js/resource-core.js"></script>
+  <script src="js/game-hub.js?v=14"></script>
+  <script src="js/guide-tour.js?v=1"></script>
+</body>
+</html>

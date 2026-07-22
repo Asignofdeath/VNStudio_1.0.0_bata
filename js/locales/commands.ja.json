@@ -1,0 +1,792 @@
+{
+  "version": 1,
+  "locale": "ja",
+  "label": "日本語",
+  "status": "draft",
+  "notes": "日本語 surface 構文。compileType はロケール非依存。フラグ＝ストーリー分岐用キー。",
+
+  "punctuation": {
+    "colons": ["：", ":"],
+    "emDash": "—",
+    "slotPrefix": "@",
+    "choiceOptionPrefix": "-",
+    "choiceCloseLine": "]"
+  },
+
+  "scene": {
+    "label": "シーンブロック",
+    "blockHint": "執筆用注釈ブロック。シーン・時間は任意の常用項目；入力するとタイトルバナーを再生（[背景] とは無関係）。═══ 内に他の「項目：内容」行も自由に追加可。",
+    "border": {
+      "char": "═",
+      "length": 39
+    },
+    "fields": {
+      "scene": {
+        "id": "scene",
+        "tags": ["シーン"],
+        "label": "シーン",
+        "hint": "任意：入力するとシーンタイトルバナーを再生（場所・段落名など）",
+        "example": "シーン：森林公園 — 林間小道"
+      },
+      "time": {
+        "id": "time",
+        "tags": ["時間"],
+        "label": "時間",
+        "optional": true,
+        "hint": "任意：物語内の時間（空欄可）",
+        "example": "時間：午後"
+      }
+    },
+    "insertTemplates": {
+      "scene": "═══════════════════════════════════════\nシーン：\n時間：\nメモ：\n═══════════════════════════════════════\n\n",
+      "newScript": "═══════════════════════════════════════\nシーン：{{scriptName}}\n時間：\n═══════════════════════════════════════\n\n"
+    }
+  },
+
+  "dialogue": {
+    "id": "say",
+    "compileType": "say",
+    "label": "セリフ",
+    "separator": ["：", ":"],
+    "quoteOpen": "「",
+    "quoteClose": "」",
+    "template": "{speaker}：「{text}」",
+    "insertTemplate": "{speaker}：「」",
+    "hint": "キャラクター名とセリフ；任意 — 语音：音声名",
+    "example": "朝倉 葵：「こんにちは。」— 语音：葵_こんにちは",
+    "optionalFields": {
+      "voice": { "labelTag": "voice" }
+    }
+  },
+
+  "choice": {
+    "id": "choice",
+    "compileType": "choice",
+    "label": "選択肢",
+    "openTag": "選択肢",
+    "closeLine": "]",
+    "optionPrefix": "-",
+    "minOptions": 1,
+    "maxOptions": 8,
+    "standaloneBlock": true,
+    "hint": "選択肢ブロック：- で 1～8 個、] を単独行で閉じる",
+    "template": "[選択肢：{prompt}\n{options}\n]",
+    "example": "[選択肢：中に入ってみますか？\n- 入ってみる\n- もう少し待つ\n]",
+    "insertTemplate": "[選択肢：\n- \n]\n"
+  },
+
+  "ifBlock": {
+    "id": "ifBlock",
+    "compileType": "ifBlock",
+    "label": "条件分岐",
+    "openTag": "条件分岐",
+    "closeLine": "]",
+    "branchPrefix": "-",
+    "elifTag": "そうでなければもし",
+    "elseTag": "そうでなければ",
+    "standaloneBlock": true,
+    "hint": "条件分岐ブロック：先頭行に条件、- そうでなければもし / - そうでなければ で分岐、] を単独行で閉じる",
+    "template": "[条件分岐：{expr}\n{branches}\n]",
+    "example": "[条件分岐：スコア >= 30\n朝倉 葵：「達成！」\n- そうでなければもし：スコア >= 10\n朝倉 葵：「あと少し。」\n- そうでなければ\n朝倉 葵：「頑張って。」\n]",
+    "insertTemplate": "[条件分岐：\n- そうでなければもし：\n- そうでなければ\n]\n"
+  },
+
+  "loopBlock": {
+    "id": "loopBlock",
+    "compileType": "loopBlock",
+    "label": "ループ",
+    "openTag": "ループ",
+    "closeLine": "]",
+    "countSuffix": "回",
+    "standaloneBlock": true,
+    "maxIterations": 1000,
+    "hint": "ループブロック：先頭行に while 条件または「N 回」；] を単独行で閉じる；[ループ脱出] で早期終了",
+    "template": "[ループ：{condition}\n{body}\n]",
+    "example": "[ループ：スコア < 30\n[玩法：snake-game — 分数变量：スコア]\n朝倉 葵：「もう一度！」\n]",
+    "insertTemplate": "[ループ：\n]\n"
+  },
+
+  "sublabels": {
+    "expression": {
+      "tags": ["表情"],
+      "label": "表情"
+    },
+    "legacySlots": {
+      "left": "左",
+      "right": "右"
+    },
+    "scoreVar": {
+      "tags": ["分数变量", "スコア変数"],
+      "label": "分数变量"
+    },
+    "extensionArgs": {
+      "tags": ["参数"],
+      "label": "参数"
+    },
+    "voice": {
+      "tags": ["语音", "ボイス"],
+      "label": "语音"
+    },
+    "animationMode": {
+      "tags": ["モード"],
+      "label": "モード"
+    },
+    "effectIntensity": {
+      "tags": ["強度"],
+      "label": "強度"
+    },
+    "effectDuration": {
+      "tags": ["時間", "时长"],
+      "label": "時間"
+    },
+    "effectClear": {
+      "tags": ["オフ", "关闭"],
+      "label": "オフ"
+    },
+    "bgTransition": {
+      "tags": ["転場"],
+      "label": "転場"
+    }
+  },
+
+  "commands": [
+    {
+      "id": "bgm",
+      "compileType": "bgm",
+      "tags": ["BGM"],
+      "label": "BGM",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[BGM：]",
+      "hint": "BGM を再生（説明はプレースホルダログに記録）",
+      "example": "[BGM：やわらかなアコギ]"
+    },
+    {
+      "id": "bgmStop",
+      "compileType": "bgmStop",
+      "tags": ["BGM停止"],
+      "label": "BGM停止",
+      "bracket": true,
+      "hasArg": false,
+      "allowEmptyArg": true,
+      "template": "[BGM停止]",
+      "hint": "現在の BGM を停止",
+      "example": "[BGM停止]"
+    },
+    {
+      "id": "se",
+      "compileType": "se",
+      "tags": ["効果音"],
+      "label": "効果音",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[効果音：]",
+      "hint": "効果音を再生",
+      "example": "[効果音：鳥のさえずり]"
+    },
+    {
+      "id": "seStop",
+      "compileType": "seStop",
+      "tags": ["効果音停止"],
+      "label": "効果音停止",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[効果音停止：]",
+      "hint": "指定した効果音を停止",
+      "example": "[効果音停止：鳥のさえずり]"
+    },
+    {
+      "id": "bg",
+      "compileType": "bg",
+      "tags": ["背景"],
+      "label": "背景",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[背景：]",
+      "hint": "背景画像を切り替え；任意 — 転場名 または 転場名 0.6s",
+      "example": "[背景：林間小道 — 溶解 0.6s]"
+    },
+    {
+      "id": "imageShow",
+      "compileType": "imageShow",
+      "tags": ["画像表示"],
+      "label": "画像表示",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[画像表示：]",
+      "hint": "登録済み画像素材を表示",
+      "example": "[画像表示：装飾枠]"
+    },
+    {
+      "id": "imageHide",
+      "compileType": "imageHide",
+      "tags": ["画像非表示"],
+      "label": "画像非表示",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[画像非表示：]",
+      "hint": "表示中の画像素材を非表示",
+      "example": "[画像非表示：装飾枠]"
+    },
+    {
+      "id": "video",
+      "compileType": "video",
+      "tags": ["動画再生"],
+      "label": "動画再生",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[動画再生：]",
+      "hint": "` — ` 後に 3 つの位置引数（省略可、`-` でスキップ）：@動画レイヤーid、ブロック、ループ",
+      "example": "[動画再生：オープニング — @vid_main true false]",
+      "paramSlots": [
+        { "id": "layer", "type": "videoLayer", "default": "@vid_main" },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "loop", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "videoStop",
+      "compileType": "videoStop",
+      "tags": ["動画停止"],
+      "label": "動画停止",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[動画停止：]",
+      "hint": "レイヤー id（例：vid_main）を指定して停止；空なら全部停止",
+      "example": "[動画停止：vid_main]"
+    },
+    {
+      "id": "animationPlay",
+      "compileType": "animationPlay",
+      "tags": ["アニメ再生"],
+      "label": "アニメ再生",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[アニメ再生：]",
+      "insertTemplate": "[アニメ再生：オープニング — true 3s false false]",
+      "hint": "` — ` 後に 4 つの位置引数（省略可、`-` でスキップ）：ブロック、再生時間(Ns)、ループ（true で時間無視）、最終フレームで停止",
+      "example": "[アニメ再生：オープニング — true 3s false false]",
+      "paramSlots": [
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "animationStop",
+      "compileType": "animationStop",
+      "tags": ["アニメ停止"],
+      "label": "アニメ停止",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[アニメ停止：]",
+      "hint": "指定アニメの再生を強制停止（レイヤーを閉じ、ブロックを解除）",
+      "example": "[アニメ停止：オープニング]"
+    },
+    {
+      "id": "uiAnimationPlay",
+      "compileType": "uiAnimationPlay",
+      "tags": ["UIアニメ再生"],
+      "label": "UIアニメ再生",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[UIアニメ再生：]",
+      "insertTemplate": "[UIアニメ再生：@对话框 ]",
+      "hint": "先に @ でレイヤー名、空白後にそのレイヤーの UI アニメ名；— 以降は [アニメ再生] と同じ",
+      "example": "[UIアニメ再生：@对话框 对话框滑入 — true 0.5s false true]",
+      "paramSlots": [
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "uiAnimationStop",
+      "compileType": "uiAnimationStop",
+      "tags": ["UIアニメ停止"],
+      "label": "UIアニメ停止",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[UIアニメ停止：]",
+      "insertTemplate": "[UIアニメ停止：@对话框 ]",
+      "hint": "指定レイヤーで再生中の UI アニメを停止",
+      "example": "[UIアニメ停止：@对话框 对话框滑入]"
+    },
+    {
+      "id": "sceneCameraPlay",
+      "compileType": "sceneCameraPlay",
+      "tags": ["シーンカメラ再生"],
+      "label": "シーンカメラ再生",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[シーンカメラ再生：]",
+      "insertTemplate": "[シーンカメラ再生：{sceneCamera} — true 3s false false]",
+      "hint": "非 UI シーン層全体にカメラ運動（パン/ズーム）；— 以降は [アニメ再生] と同じ",
+      "example": "[シーンカメラ再生：プッシュイン — true 3s false false]",
+      "paramSlots": [
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "sceneCameraStop",
+      "compileType": "sceneCameraStop",
+      "tags": ["シーンカメラ停止"],
+      "label": "シーンカメラ停止",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[シーンカメラ停止：]",
+      "insertTemplate": "[シーンカメラ停止：{sceneCamera}]",
+      "hint": "再生中のシーンカメラアニメを停止",
+      "example": "[シーンカメラ停止：プッシュイン]"
+    },
+    {
+      "id": "layerHide",
+      "compileType": "layerHide",
+      "tags": ["レイヤー非表示"],
+      "label": "レイヤー非表示",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[レイヤー非表示：]",
+      "hint": "UI エディタ「ゲーム」画面のトップレベルレイヤーを非表示（内部サブレイヤーは不可）",
+      "example": "[レイヤー非表示：对话框]"
+    },
+    {
+      "id": "layerShow",
+      "compileType": "layerShow",
+      "tags": ["レイヤー表示"],
+      "label": "レイヤー表示",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[レイヤー表示：]",
+      "hint": "UI エディタ「ゲーム」画面のトップレベルレイヤーを表示",
+      "example": "[レイヤー表示：对话框]"
+    },
+    {
+      "id": "spriteShow",
+      "compileType": "spriteShow",
+      "tags": ["立绘表示"],
+      "label": "立绘表示",
+      "bracket": true,
+      "structured": true,
+      "template": "[立绘表示：{character} @メイン — {expression}]",
+      "insertTemplate": "[立绘表示：{character} @メイン — {expression}]",
+      "hint": "` — ` 後は位置引数：表情、UIアニメ名（`-` でスキップ）、ブロック、長さ(Ns)、ループ、最終フレーム停止；後ろ4つは [アニメ再生] と同じ",
+      "example": "[立绘表示：朝倉 葵 @メイン — 普通 滑入 true 0.5s false false]",
+      "fields": {
+        "character": { "required": true },
+        "slot": { "prefix": "@", "default": "メイン" }
+      },
+      "paramSlots": [
+        { "id": "expression", "type": "expression", "default": "普通" },
+        { "id": "anim", "type": "uiAnim", "default": null },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "spriteChange",
+      "compileType": "spriteChange",
+      "tags": ["立绘変更", "立绘"],
+      "label": "立绘変更",
+      "bracket": true,
+      "structured": true,
+      "template": "[立绘変更：{character} — {expression}]",
+      "insertTemplate": "[立绘変更：{character} — {expression}]",
+      "hint": "` — ` 後は位置引数：表情、UIアニメ（`-` 可）、ブロック等；[立绘：] は短縮形",
+      "example": "[立绘変更：朝倉 葵 — 驚き]",
+      "fields": {
+        "character": { "required": true }
+      },
+      "paramSlots": [
+        { "id": "expression", "type": "expression", "default": "普通" },
+        { "id": "anim", "type": "uiAnim", "default": null },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "spriteHide",
+      "compileType": "spriteHide",
+      "tags": ["立绘非表示"],
+      "label": "立绘非表示",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[立绘非表示：]",
+      "insertTemplate": "[立绘非表示：{character}]",
+      "hint": "` — ` 後（省略可）：UIアニメ名、ブロック、長さ、ループ、最終フレーム停止",
+      "example": "[立绘非表示：朝倉 葵 — フェードアウト]",
+      "paramSlots": [
+        { "id": "anim", "type": "uiAnim", "default": null },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "wait",
+      "compileType": "wait",
+      "tags": ["待機"],
+      "label": "待機",
+      "bracket": true,
+      "pattern": "[待機{seconds}s]",
+      "template": "[待機1s]",
+      "hint": "指定秒数待つ（ブロッキングステップ）",
+      "example": "[待機2s]"
+    },
+    {
+      "id": "effect",
+      "compileType": "effect",
+      "tags": ["画面効果"],
+      "label": "画面効果",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[画面効果：]",
+      "hint": "screen-effects/ の画面効果プリセットを適用。`— 強度` / `— 時間` は任意。「オフ」で持続効果を解除",
+      "example": "[画面効果：回忆 — 強度0.8 — 時間1]"
+    },
+    {
+      "id": "keySet",
+      "compileType": "keySet",
+      "tags": ["フラグ取得"],
+      "label": "フラグ取得",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[フラグ取得：]",
+      "hint": "ストーリーフラグを取得（分岐条件用）",
+      "example": "[フラグ取得：helped_alice]"
+    },
+    {
+      "id": "keyRemove",
+      "compileType": "keyRemove",
+      "tags": ["フラグ削除"],
+      "label": "フラグ削除",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[フラグ削除：]",
+      "hint": "ストーリーフラグを削除",
+      "example": "[フラグ削除：helped_alice]"
+    },
+    {
+      "id": "loopBreak",
+      "compileType": "loopBreak",
+      "tags": ["ループ脱出"],
+      "label": "ループ脱出",
+      "bracket": true,
+      "hasArg": false,
+      "allowEmptyArg": true,
+      "template": "[ループ脱出]",
+      "hint": "最も近いループブロックから即座に脱出",
+      "example": "[ループ脱出]"
+    },
+    {
+      "id": "varSet",
+      "compileType": "varSet",
+      "tags": ["変数代入"],
+      "label": "変数代入",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[変数代入：]",
+      "hint": "宣言済み bool / int / double 変数へ代入（変数名 = 値 または 変数名 値）",
+      "example": "[変数代入：スコア = 0]"
+    },
+    {
+      "id": "varAdd",
+      "compileType": "varAdd",
+      "tags": ["変数加算"],
+      "label": "変数加算",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[変数加算：]",
+      "hint": "宣言済み int / double 変数に加算（変数名 増分）",
+      "example": "[変数加算：スコア 10]"
+    },
+    {
+      "id": "jumpChapter",
+      "compileType": "jumpChapter",
+      "tags": ["剧本ジャンプ", "シナリオジャンプ"],
+      "label": "剧本ジャンプ",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[剧本ジャンプ：]",
+      "insertTemplate": "[剧本ジャンプ：{chapter}]",
+      "hint": "プロジェクト内の他剧本へジャンプ（選択肢の下に書ける）",
+      "example": "[剧本ジャンプ：第二章]"
+    },
+    {
+      "id": "playEmbedStart",
+      "compileType": "playEmbedStart",
+      "tags": ["玩法开始"],
+      "label": "玩法开始",
+      "bracket": true,
+      "structured": true,
+      "template": "[玩法开始：{playId}]",
+      "insertTemplate": "[玩法开始：snake-game]",
+      "hint": "背景层で玩法を開始（剧本をブロックしない；台词/立绘と並行可）",
+      "example": "[玩法开始：snake-game — 分数变量：贪吃蛇分数]",
+      "fields": {
+        "playId": { "required": true },
+        "scoreVar": { "labelTag": "scoreVar", "optional": true }
+      }
+    },
+    {
+      "id": "playEmbedEnd",
+      "compileType": "playEmbedEnd",
+      "tags": ["玩法结束"],
+      "label": "玩法结束",
+      "bracket": true,
+      "structured": true,
+      "template": "[玩法结束：{playId}]",
+      "insertTemplate": "[玩法结束：snake-game — 分数变量：贪吃蛇分数]",
+      "hint": "玩法を閉じ、直近のスコアを変数へ書き込む",
+      "example": "[玩法结束：snake-game — 分数变量：贪吃蛇分数]",
+      "fields": {
+        "playId": { "required": true },
+        "scoreVar": { "labelTag": "scoreVar", "optional": true }
+      }
+    },
+    {
+      "id": "playEmbed",
+      "compileType": "playEmbed",
+      "tags": ["玩法"],
+      "label": "玩法",
+      "bracket": true,
+      "structured": true,
+      "template": "[玩法：{playId}]",
+      "insertTemplate": "[玩法：snake-game]",
+      "hint": "玩法終了まで剧本をブロック；並行は [玩法开始]/[玩法结束] を使用",
+      "example": "[玩法：snake-game — 分数变量：贪吃蛇分数]",
+      "fields": {
+        "playId": { "required": true },
+        "scoreVar": { "labelTag": "scoreVar", "optional": true }
+      }
+    },
+    {
+      "id": "extensionCall",
+      "compileType": "extensionCall",
+      "tags": ["扩展"],
+      "label": "拡張",
+      "bracket": true,
+      "structured": true,
+      "template": "[扩展：{commandId}]",
+      "insertTemplate": "[扩展：my-command]",
+      "hint": "extensions/manifest.json に登録された拡張指令を呼び出す",
+      "example": "[扩展：my-command — 参数：hello]",
+      "fields": {
+        "commandId": { "required": true },
+        "args": { "labelTag": "extensionArgs", "optional": true }
+      }
+    }
+  ],
+
+  "compiler": {
+    "listSeparator": "、",
+    "positions": {
+      "start": "先頭",
+      "end": "末尾"
+    },
+    "messages": {
+      "sceneBorderWrongLength": "シーン区切り線は {length} 個の「═」である必要があります（{position}）: {line}",
+      "sceneBorderInvalid": "無効なシーン区切り線（{position}）: {line}",
+      "sceneNoteIncomplete": "シーンブロックが不完全です。上下の ═══ 区切りと、ブロック内に少なくとも1行の「項目：内容」が必要です",
+      "sceneBorderCount": "シーンブロックの区切り線は上下2本である必要があります（現在 {count} 本）",
+      "sceneBorderInside": "シーンブロック内部に区切り線は書けません: {line}",
+      "sceneNoteLineInvalid": "シーンブロック内の各行は「項目：内容」形式である必要があります。認識できません: {line}",
+      "sceneNoteEmpty": "シーンブロック内に少なくとも1行の注釈（「項目：内容」）が必要です",
+      "bracketUnclosed": "角括弧指令が閉じていません（] が不足）: {line}",
+      "choiceMustStart": "選択肢は [{openTag}：] で始める必要があります",
+      "choiceMustEnd": "選択肢は ] を単独行で終える必要があります",
+      "choiceOpenParseFail": "選択肢の開始行を解析できません: {line}",
+      "choiceOptionEmpty": "選択肢のテキストを空にできません",
+      "choiceOptionPrefixRequired": "選択肢は {prefix} で始める必要があります。認識できません: {line}",
+      "choiceOptionMin": "選択肢には {prefix} で始まるオプションを少なくとも {min} 個必要です",
+      "choiceOptionMax": "選択肢は最大 {max} 個までです（現在 {count} 個）",
+      "sceneBorderInStep": "シーン区切り線は単独ブロックである必要があります。通常ステップに混在できません: {line}",
+      "sceneBorderInvalidInStep": "無効なシーン区切り線（{length} 個の「═」が必要）: {line}",
+      "choiceStandaloneBlock": "「{openTag}」は単独ブロックである必要があります。[{openTag}：提示語] で始め、] を単独行で終えてください",
+      "choiceInvalidSyntax": "無効な選択肢構文です。[{openTag}：提示語 / {prefix} オプション / {close}] を使用してください",
+      "lineUnrecognized": "認識できない行: {line}",
+      "choiceUnclosed": "選択肢が閉じられていません。] を単独行で終えてください",
+      "ifBlockMustStart": "条件分岐ブロックは [{openTag}：条件] で始める必要があります",
+      "ifBlockMustEnd": "条件分岐ブロックは ] を単独行で終える必要があります",
+      "ifBlockOpenParseFail": "条件分岐ブロックの先頭行を解析できません: {line}",
+      "ifBlockExprRequired": "条件分岐ブロックの先頭行に条件式が必要です",
+      "ifBlockElifExprRequired": "そうでなければもし には条件式が必要です",
+      "ifBlockElseNoExpr": "そうでなければ の後に条件式は書けません",
+      "ifBlockBranchAfterElse": "そうでなければ の後に分岐は書けません",
+      "ifBlockStandaloneBlock": "「{openTag}」は単独ブロックである必要があります。[{openTag}：条件] で始め、] を単独行で終えてください",
+      "ifBlockInvalidSyntax": "無効な条件分岐構文。[{openTag}：条件 / {elifPrefix} 条件 / {elsePrefix} / {close}] を使用してください",
+      "ifBlockUnclosed": "条件分岐ブロックが閉じられていません。] を単独行で終えてください",
+      "ifBlockExprInvalid": "条件式が無効です: {error}",
+      "ifBlockUnknownVar": "条件が未宣言の変数「{name}」を参照しています",
+      "loopBlockMustStart": "ループブロックは [{openTag}：条件または回数] で始める必要があります",
+      "loopBlockMustEnd": "ループブロックは ] を単独行で終える必要があります",
+      "loopBlockOpenParseFail": "ループブロックの先頭行を解析できません: {line}",
+      "loopBlockConditionRequired": "ループ先頭行に条件式、または「N 回」を書いてください",
+      "loopBlockCountInvalid": "ループ回数は正の整数である必要があります（例：3 回）",
+      "loopBlockStandaloneBlock": "「{openTag}」は単独ブロックである必要があります。[{openTag}：条件] または [{openTag}：N 回] で始め、] を単独行で終えてください",
+      "loopBlockInvalidSyntax": "無効なループ構文。[{openTag}：条件 / {openTag}：N 回 / {close}] を使用してください",
+      "loopBlockUnclosed": "ループブロックが閉じられていません。] を単独行で終えてください",
+      "loopBlockExprInvalid": "ループ条件式が無効です: {error}",
+      "loopBlockUnknownVar": "ループ条件が未宣言の変数「{name}」を参照しています",
+      "varAssignParseFail": "変数指令を解析できません: {line}",
+      "varNameUnknown": "変数「{name}」はプロジェクト変数表に未宣言です",
+      "varSetTypeInvalid": "変数「{name}」の型は {type} です。[変数代入] は使用できません",
+      "varAddTypeInvalid": "変数「{name}」の型は {type} です。[変数加算] は int / double のみ対応",
+      "varValueInvalid": "変数「{name}」の値が無効です: {value}",
+      "spriteShowParseFail": "立绘表示を解析できません: {line}",
+      "spriteChangeParseFail": "立绘切替を解析できません: {line}",
+      "attachedUiAnimUnknown": "UI アニメ「{name}」が見つかりません（{known}）",
+      "attachedUiAnimAmbiguous": "UI アニメ「{name}」が複数レイヤーに一致（{layers}）",
+      "waitParseFail": "待機を解析できません: {line}",
+      "argNameEmpty": "{tag}名を空にできません",
+      "jumpChapterUnknown": "剧本「{chapter}」はプロジェクト剧本リストにありません（{known}）",
+      "playEmbedParseFail": "玩法指令を解析できません: {line}",
+      "playEmbedUnknown": "玩法「{playId}」は extensions/manifest.json にありません（{known}）",
+      "extensionCallParseFail": "拡張指令を解析できません: {line}",
+      "extensionCallUnknown": "拡張指令「{commandId}」は extensions/manifest.json にありません（{known}）",
+      "animationPlayUnknown": "アニメ「{name}」は animations/index.json にありません（{known}）",
+      "animationPlayParseFail": "アニメ再生を解析できません: {line}",
+      "animationPlayTokenInvalid": "アニメ引数「{token}」が無効です（位置 {slot}：{expected}）",
+      "videoPlayParseFail": "動画再生を解析できません: {line}",
+      "videoPlayTokenInvalid": "動画引数「{token}」が無効です（{slot}：{expected}）",
+      "animationStopUnknown": "アニメ「{name}」は animations/index.json にありません（{known}）",
+      "uiAnimationPlayUnknown": "UI アニメ「{name}」はレイヤー「{layer}」の一覧にありません（{known}）",
+      "uiAnimationPlayParseFail": "UI アニメ再生を解析できません: {line}",
+      "uiAnimationLayerMismatch": "UI アニメ「{name}」はレイヤー「{layer}」に属しません",
+      "uiAnimationStopUnknown": "UI アニメ「{name}」はレイヤー「{layer}」の一覧にありません（{known}）",
+      "sceneCameraPlayUnknown": "シーンカメラアニメ「{name}」は animations/index.json にありません（{known}）",
+      "sceneCameraPlayParseFail": "シーンカメラ再生を解析できません: {line}",
+      "sceneCameraStopUnknown": "シーンカメラアニメ「{name}」は存在しません（{known}）",
+      "effectUnknown": "画面効果「{name}」は screen-effects/index.json にありません（{known}）",
+      "effectParseFail": "画面効果を解析できません: {line}",
+      "effectParamInvalid": "画面効果パラメータ「{token}」が無効です（{slot}：{expected}）",
+      "effectParamUnknown": "画面効果パラメータを認識できません: {token}",
+      "transitionUnknown": "転場「{name}」は transitions/index.json にありません（{known}）",
+      "bgParamUnknown": "背景パラメータを認識できません: {token}",
+      "bgTransitionEmpty": "転場名を空にできません",
+      "bgDurationInvalid": "背景転場の時間は数字+s（例 0.6s）: {token}",
+      "bgDurationWithoutTransition": "転場名の後に時間を書いてください（例：溶解 0.6s）",
+      "layerUnknown": "レイヤー「{name}」は ui.json ゲーム画面レイヤーにありません（{known}）",
+      "layerNameAmbiguous": "レイヤー名「{name}」が複数に一致します。より具体的な名称を使ってください",
+      "keyNameEmpty": "フラグ名を空にできません",
+      "keyNameInvalid": "フラグ名「{key}」の形式が無効です（英数字、中文、下線、ハイフン）",
+      "keyNameTypeInvalid": "変数「{name}」の型は {type} です。[フラグ取得/削除] は使用できません",
+      "bracketParseFail": "[{tag}] 指令を解析できません: {line}"
+    },
+    "syntax": {
+      "compileErrorLabel": "コンパイルエラー",
+      "compileErrorHint": "この行が構文に合っているか確認してください",
+      "choiceCloseLabel": "選択肢終了",
+      "choiceCloseHint": "選択肢ブロックを終了",
+      "ifBlockCloseLabel": "条件分岐終了",
+      "ifBlockCloseHint": "条件分岐ブロックを終了",
+      "ifBlockElifLabel": "そうでなければもし",
+      "ifBlockElifHintOk": "- そうでなければもし： の後に条件式を書く",
+      "ifBlockElifHintEmpty": "そうでなければもし の条件式を入力",
+      "ifBlockElifExample": "- そうでなければもし：変数 >= 10",
+      "ifBlockElseLabel": "そうでなければ",
+      "ifBlockElseHint": "そうでなければ 分岐。この下にステップを書く",
+      "ifBlockElseExample": "- そうでなければ",
+      "loopBlockCloseLabel": "ループ終了",
+      "loopBlockCloseHint": "ループブロックを終了",
+      "syntaxLabel": "構文",
+      "emptyHint": "空行 = 次のステップ。同じステップ内の指令は連続行に書き、途中に空行を入れない",
+      "sceneBorderLabel": "シーンブロック区切り",
+      "sceneBorderHintOk": "═══ でシーンブロック。シーン/時間を任意入力でタイトルバナー再生；背景とは無関係",
+      "sceneBorderHintWrongLength": "区切り線は {length} 個の「═」である必要があります",
+      "sceneInvalidLabel": "シーン注釈項目",
+      "sceneInvalidHint": "各行を「項目名：内容」と書く。項目名は自由",
+      "sceneNoteItemLabel": "注釈項目",
+      "sceneNoteItemHint": "カスタム注釈項目（タイトルバナーは出ない）",
+      "sceneNoteItemExample": "メモ：葵の初来訪",
+      "choiceOptionLabel": "選択肢",
+      "choiceOptionHintOk": "選択肢テキストは - の後に書く",
+      "choiceOptionHintEmpty": "選択肢テキストを入力",
+      "choiceOptionExample": "- ついていく",
+      "continuationLabel": "続行",
+      "continuationHint": "行頭インデント = 前のセリフ行と結合",
+      "continuationExample": "    公園を一周して、アイスを買う……",
+      "unknownLabel": "不明",
+      "unknownHint": "認識できません。[指令]、セリフ、または ═══ シーンブロック（執筆注釈）を使用",
+      "completionCharacterName": "キャラクター名",
+      "completionDialogue": "セリフ",
+      "completionScriptName": "スクリプト名",
+      "completionLayerName": "UI レイヤー",
+      "completionUiAnimationName": "UI アニメ名",
+      "completionSceneCameraName": "シーンカメラアニメ名",
+      "completionScreenEffectName": "画面効果名",
+      "errorLabelWithLine": "コンパイルエラー · {line} 行目",
+      "errorSuggestSuffix": " → 提案："
+    }
+  },
+
+  "deprecated": [
+    {
+      "tags": ["章ジャンプ", "章节ジャンプ"],
+      "message": "[剧本ジャンプ：剧本名] を使用してください",
+      "useCommand": "jumpChapter"
+    },
+    {
+      "tags": ["キー", "マーク", "钥匙"],
+      "partialMatch": true,
+      "message": "[フラグ取得：名称] または [フラグ削除：名称] を使用してください",
+      "useCommands": ["keySet", "keyRemove"]
+    }
+  ],
+
+  "editor": {
+    "toolbar": {
+      "scene": "シーン",
+      "step": "新規ステップ",
+      "say": "セリフ",
+      "sprite": "立绘",
+      "spriteShow": "立绘表示",
+      "spriteChange": "立绘変更",
+      "spriteHide": "立绘非表示",
+      "bg": "背景",
+      "image": "画像",
+      "imageShow": "画像表示",
+      "imageHide": "画像非表示",
+      "video": "動画",
+      "videoPlay": "動画再生",
+      "videoStop": "動画停止",
+      "animationPlay": "アニメ再生",
+      "animationStop": "アニメ停止",
+      "uiAnimationPlay": "UIアニメ再生",
+      "uiAnimationStop": "UIアニメ停止",
+      "sceneCameraPlay": "シーンカメラ再生",
+      "sceneCameraStop": "シーンカメラ停止",
+      "layerHide": "レイヤー非表示",
+      "layerShow": "レイヤー表示",
+      "bgm": "BGM",
+      "bgmPlay": "BGM 再生",
+      "bgmStop": "BGM 停止",
+      "se": "効果音",
+      "wait": "待機",
+      "effect": "画面効果",
+      "choice": "選択肢",
+      "ifBlock": "条件分岐",
+      "loopBlock": "ループ",
+      "loopBreak": "ループ脱出",
+      "varSet": "変数代入",
+      "varAdd": "変数加算",
+      "keySet": "フラグ取得",
+      "keyRemove": "フラグ削除",
+      "jumpChapter": "剧本ジャンプ",
+      "playEmbedStart": "玩法开始",
+      "playEmbedEnd": "玩法结束",
+      "playEmbed": "玩法",
+      "extensionCall": "扩展"
+    }
+  }
+}

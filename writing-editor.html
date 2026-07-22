@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>自由写作</title>
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/writing-editor.css?v=29">
+</head>
+<body>
+  <div class="we-app we-source-hidden" id="we-app">
+    <header class="we-header">
+      <div class="we-header-left">
+        <a href="#" class="we-back" id="btn-back">‹</a>
+        <span class="we-title" id="page-title" data-studio-key="writingEditor.documentTitle">自由写作</span>
+        <span class="we-subtitle" id="current-chapter"></span>
+      </div>
+      <div class="we-header-mid">
+        <button type="button" class="we-undo-btn" id="btn-undo" disabled title="撤销">↶</button>
+        <button type="button" class="we-redo-btn" id="btn-redo" disabled title="恢复">↷</button>
+      </div>
+      <div class="we-header-actions">
+        <span class="we-wordcount" id="word-count"></span>
+        <button type="button" class="we-btn" id="btn-focus" data-studio-key="writingEditor.header.focus">专注模式</button>
+        <button type="button" class="we-btn" id="btn-save-disk" data-studio-key="writingEditor.header.saveDisk">写入磁盘</button>
+        <button type="button" class="we-btn" id="btn-reload-disk" data-studio-key="writingEditor.header.reloadDisk">重载磁盘</button>
+        <button type="button" class="we-btn" id="btn-export" data-studio-key="writingEditor.header.export">导出</button>
+      </div>
+    </header>
+
+    <div class="we-body">
+      <div class="we-workspace">
+        <div class="we-center">
+          <div class="we-section-bar" id="we-section-bar">
+            <ul class="we-section-tabs" id="book-list"></ul>
+            <div class="we-section-trailing" id="section-trailing">
+              <div class="we-section-overflow" id="section-overflow" hidden>
+                <button
+                  type="button"
+                  class="we-section-more"
+                  id="section-overflow-btn"
+                  aria-expanded="false"
+                  aria-haspopup="menu"
+                  data-studio-key="writingEditor.sidebar.moreSections"
+                  data-studio-attr="title"
+                  title="更多分区"
+                >
+                  <span class="we-section-more-dots" aria-hidden="true">⋯</span>
+                  <span class="we-section-more-chevron" aria-hidden="true">▾</span>
+                </button>
+                <ul class="we-section-overflow-menu" id="section-overflow-menu" role="menu" hidden></ul>
+              </div>
+              <span class="we-section-divider" aria-hidden="true"></span>
+              <button
+                type="button"
+                class="we-section-add"
+                id="btn-new-book"
+                data-studio-key="writingEditor.sidebar.newBook"
+                data-studio-attr="title"
+                title="新建分区"
+              >+</button>
+            </div>
+          </div>
+
+          <main class="we-main" id="we-main">
+            <div class="we-toolbar" id="toolbar">
+              <div class="we-toolbar-group we-format-toolbar">
+                <label class="we-status-label" for="fmt-font-size" data-studio-key="writingEditor.format.fontSize">字号</label>
+                <select id="fmt-font-size" class="we-select we-fmt-select"></select>
+                <label class="we-status-label" for="fmt-color" data-studio-key="writingEditor.format.color">颜色</label>
+                <input type="color" id="fmt-color" class="we-fmt-color" value="#e0ddd6">
+                <button type="button" id="fmt-bold" class="we-fmt-btn" data-studio-key="writingEditor.format.bold" data-studio-attr="title" title="加粗"><b>B</b></button>
+                <button type="button" id="fmt-italic" class="we-fmt-btn" data-studio-key="writingEditor.format.italic" data-studio-attr="title" title="倾斜"><i>I</i></button>
+                <button type="button" id="fmt-strike" class="we-fmt-btn" data-studio-key="writingEditor.format.strike" data-studio-attr="title" title="删除线"><s>S</s></button>
+              </div>
+              <div class="we-toolbar-group we-insert-toolbar">
+                <button type="button" class="we-tbtn we-tbtn-symbol" id="ins-text" data-insert="text" data-studio-key="writingEditor.toolbar.text" data-studio-attr="title" title="插入文本">T</button>
+                <button type="button" class="we-tbtn we-tbtn-symbol" id="ins-image" data-insert="image" data-studio-key="writingEditor.toolbar.image" data-studio-attr="title" title="插入图片">⊡</button>
+                <button type="button" class="we-tbtn we-tbtn-symbol" id="ins-audio" data-insert="audio" data-studio-key="writingEditor.toolbar.audio" data-studio-attr="title" title="插入音频">♪</button>
+                <button type="button" class="we-tbtn we-tbtn-symbol" id="ins-mindmap" data-insert="mindmap" data-studio-key="writingEditor.toolbar.mindmap" data-studio-attr="title" title="插入思维导图">⋮</button>
+                <button type="button" class="we-tbtn we-tbtn-symbol" id="ins-task" data-insert="task" data-studio-key="writingEditor.toolbar.task" data-studio-attr="title" title="插入待办">☑</button>
+                <button type="button" class="we-tbtn we-tbtn-symbol" id="ins-table" data-insert="table" data-studio-key="writingEditor.toolbar.table" data-studio-attr="title" title="插入表格">⊞</button>
+              </div>
+              <div class="we-toolbar-group">
+                <label class="we-status-label" data-studio-key="writingEditor.toolbar.status">状态</label>
+                <select id="sel-status" class="we-select">
+                  <option value="draft" data-studio-key="writingEditor.status.draft">草稿</option>
+                  <option value="revising" data-studio-key="writingEditor.status.revising">修订中</option>
+                  <option value="done" data-studio-key="writingEditor.status.done">完稿</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="we-editor-wrap">
+              <div class="we-editor-pane" id="editor-pane">
+                <div class="we-editor-head" data-studio-key="writingEditor.source.title">源码</div>
+                <textarea class="we-editor" id="editor" spellcheck="false" data-studio-key="writingEditor.editorPlaceholder" data-studio-attr="placeholder" placeholder="在此编写页面正文…"></textarea>
+              </div>
+              <div class="we-preview-pane" id="preview-pane">
+                <div class="we-preview-head">
+                  <span data-studio-key="writingEditor.preview.editTitle">编辑</span>
+                  <div class="we-preview-head-trailing">
+                    <div class="we-search-bar" id="we-search-bar">
+                      <label class="we-search-label" for="we-search-input"></label>
+                      <input type="search" id="we-search-input" class="we-search-input" autocomplete="off" spellcheck="false">
+                      <span class="we-search-count" id="we-search-count"></span>
+                      <button type="button" class="we-search-btn" data-action="prev" title="">‹</button>
+                      <button type="button" class="we-search-btn" data-action="next" title="">›</button>
+                      <button type="button" class="we-search-btn we-search-close" data-action="clear" title="">×</button>
+                    </div>
+                    <button type="button" class="we-btn we-btn-sm" id="btn-toggle-source" data-studio-key="writingEditor.preview.showSource">显示源码</button>
+                  </div>
+                </div>
+                <div class="we-preview" id="preview"></div>
+              </div>
+            </div>
+          </main>
+        </div>
+
+        <aside class="we-page-sidebar" id="we-page-sidebar">
+          <button type="button" class="we-add-page" id="btn-new-chapter" data-studio-key="writingEditor.sidebar.addPage">+ 添加页面</button>
+          <ul class="we-page-list" id="chapter-list"></ul>
+          <div class="we-tasks-panel">
+            <div class="we-sidebar-head">
+              <span data-studio-key="writingEditor.sidebar.tasks">待办</span>
+              <button type="button" class="we-btn-icon" id="btn-new-task" title="新建待办">+</button>
+            </div>
+            <ul class="we-task-list" id="task-list"></ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <footer class="we-statusbar">
+      <span id="status-text" data-studio-key="writingEditor.status.ready">就绪</span>
+    </footer>
+  </div>
+
+  <input type="file" id="file-image" accept="image/*" hidden>
+  <input type="file" id="file-audio" accept="audio/*" hidden>
+
+  <script src="js/games-registry.js?v=3"></script>
+  <script src="js/game-store.js?v=4"></script>
+  <script src="js/project-loader.js?v=5"></script>
+  <script src="js/writing-core.js?v=7"></script>
+  <script src="js/resource-core.js?v=1"></script>
+  <script src="js/save-core.js?v=1"></script>
+  <script src="js/locales/locales-bundle.js?v=28"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/writing-return.js?v=5"></script>
+  <script src="js/writing-shapes.js?v=1"></script>
+  <script src="js/writing-table.js?v=1"></script>
+  <script src="js/writing-embed.js?v=27"></script>
+  <script src="js/writing-format.js?v=3"></script>
+  <script src="js/writing-image-interact.js?v=11"></script>
+  <script src="js/writing-canvas-actions.js?v=12"></script>
+  <script src="js/writing-canvas-zoom.js?v=2"></script>
+  <script src="js/writing-canvas-search.js?v=2"></script>
+  <script src="js/writing-canvas.js?v=15"></script>
+  <script src="js/writing-canvas-drag.js?v=3"></script>
+  <script src="js/writing-mindmap-interact.js?v=8"></script>
+  <script src="js/writing-table-interact.js?v=6"></script>
+  <script src="js/writing-card-interact.js?v=4"></script>
+  <script src="js/writing-editor.js?v=38"></script>
+</body>
+</html>

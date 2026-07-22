@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{GAME_NAME}}</title>
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <div id="game-container">
+    <div id="scene-shake-host" class="scene-shake-host">
+      <div id="scene-stack" class="scene-stack">
+        <div id="bg-layer" class="bg-layer">
+          <div id="play-host" class="play-host" hidden></div>
+          <div id="bg-placeholder" class="bg-placeholder"></div>
+          <p id="bg-label" class="bg-label"></p>
+        </div>
+
+        <div id="animation-layer" class="animation-layer" hidden></div>
+
+        <div id="image-layer" class="image-layer"></div>
+
+        <div id="video-layer" class="video-layer"></div>
+
+        <div id="sprite-layer" class="sprite-layer"></div>
+
+        <div id="scene-banner" class="scene-banner" hidden>
+          <p id="scene-location" class="scene-location"></p>
+          <p id="scene-time" class="scene-time"></p>
+        </div>
+      </div>
+
+      <div id="scene-grade-overlay" class="scene-grade-overlay" hidden></div>
+    </div>
+
+    <canvas id="particle-layer" class="particle-layer" width="1920" height="1080" hidden></canvas>
+
+    <canvas id="postfx-hud-layer" class="postfx-hud-layer" width="1920" height="1080" hidden></canvas>
+
+    <div id="effect-layer" class="effect-layer" hidden></div>
+
+    <div id="audio-log" class="audio-log" aria-live="polite"></div>
+
+    <div id="dialogue-box" class="dialogue-box ui-component-root" hidden></div>
+
+    <div id="choice-box" class="choice-box ui-component-root" hidden></div>
+
+    <div id="game-hud" class="game-hud ui-component-root" hidden></div>
+
+    <nav class="game-toolbar">
+      <a id="btn-writing-return" class="toolbar-btn" href="#" hidden>‹</a>
+      <button id="btn-save" class="toolbar-btn" title="存档">存档</button>
+      <button id="btn-load" class="toolbar-btn" title="读档">读档</button>
+      <button id="btn-settings" class="toolbar-btn" title="设置">设置</button>
+      <button id="btn-history" class="toolbar-btn" title="对话历史">历史</button>
+      <button id="btn-menu" class="toolbar-btn" title="返回标题">菜单</button>
+      <button id="btn-log" class="toolbar-btn" title="显示/隐藏音频日志">日志</button>
+      <button id="btn-fullscreen" class="toolbar-btn" title="全屏">全屏</button>
+    </nav>
+
+    <div id="save-screen" class="save-screen" hidden>
+      <div id="save-overlay" class="ui-component-root"></div>
+      <div id="save-header" class="ui-component-root"></div>
+      <div id="save-slot-grid" class="ui-component-root"></div>
+      <div id="save-slot-template" class="ui-component-root" hidden aria-hidden="true"></div>
+      <div id="save-hint" class="ui-component-root"></div>
+      <div id="save-toast" class="ui-component-root" hidden></div>
+    </div>
+
+    <div id="settings-screen" class="settings-screen" hidden>
+      <div id="settings-overlay" class="ui-component-root"></div>
+      <div id="settings-header" class="ui-component-root"></div>
+      <div id="settings-body" class="ui-component-root"></div>
+    </div>
+
+    <div id="history-screen" class="history-screen" hidden>
+      <div id="history-overlay" class="ui-component-root"></div>
+      <div id="history-header" class="ui-component-root"></div>
+      <div id="history-list" class="ui-component-root"></div>
+      <div id="history-entry-template" class="ui-component-root" hidden aria-hidden="true"></div>
+    </div>
+
+    <div id="overlay" class="overlay">
+      <p id="overlay-text" class="overlay-text">加载中……</p>
+    </div>
+  </div>
+
+  <script src="js/ui-core.js"></script>
+  <script src="js/resource-core.js"></script>
+  <script src="js/vendor/spine-3.8/spine-webgl.js"></script>
+  <script src="js/spine-core.js"></script>
+  <script src="js/spine-runtime.js"></script>
+  <script src="js/animation-core.js"></script>
+  <script src="js/screen-effect-core.js"></script>
+  <script src="js/transition-core.js"></script>
+  <script src="js/screen-effect-particle.js"></script>
+  <script src="js/screen-effect-postfx.js"></script>
+  <script src="js/screen-effect-postfx-hud.js"></script>
+  <script src="js/curve-eval.js"></script>
+  <script src="js/animation-interp.js"></script>
+  <script src="js/animation-runtime.js"></script>
+  <script src="js/screen-effect-runtime.js"></script>
+  <script src="js/transition-runtime.js"></script>
+  <script src="js/ui-layer-animation-runtime.js"></script>
+  <script src="js/scene-camera-animation-runtime.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/layout-renderer.js"></script>
+  <script src="js/game-locale.js"></script>
+  <script src="js/settings-core.js"></script>
+  <script src="js/settings-ui.js"></script>
+  <script src="js/audio-runtime.js"></script>
+  <script src="js/branch-expr.js"></script>
+  <script src="js/branch-core.js"></script>
+  <script src="js/flow-graph-core.js"></script>
+  <script src="js/flow-runtime.js"></script>
+  <script src="js/save-core.js"></script>
+  <script src="js/save-ui.js"></script>
+  <script src="js/dialogue-history-core.js"></script>
+  <script src="js/history-ui.js"></script>
+  <script src="js/extension-core.js"></script>
+  <script src="js/extension-runtime.js"></script>
+  <script src="js/play-core.js"></script>
+  <script src="js/play-ui.js"></script>
+  <script src="js/read-log-core.js"></script>
+  <script src="js/script-locale-core.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="../../js/writing-return.js"></script>
+  <script src="js/export-loader.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

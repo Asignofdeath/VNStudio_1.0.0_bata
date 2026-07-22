@@ -1,0 +1,229 @@
+.ce-modal[hidden] {
+  display: none !important;
+}
+
+.ce-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+}
+
+.ce-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.ce-modal-panel {
+  position: relative;
+  width: min(560px, calc(100vw - 32px));
+  margin: 8vh auto 0;
+  background: #242424;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  color: #e8e8e8;
+}
+
+.ce-modal-header,
+.ce-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid #3a3a3a;
+}
+
+.ce-modal-footer {
+  border-bottom: none;
+  border-top: 1px solid #3a3a3a;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ce-modal-title {
+  font-size: 14px;
+}
+
+.ce-modal-close {
+  border: none;
+  background: transparent;
+  color: #aaa;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.ce-modal-body {
+  padding: 12px 16px 8px;
+}
+
+.ce-meta-row {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #aaa;
+}
+
+.ce-editor-wrap {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 0;
+  align-items: stretch;
+}
+
+.ce-axis-y {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  padding: 12px 0 28px;
+}
+
+.ce-axis-value {
+  display: block;
+  padding: 2px 4px;
+  font-size: 11px;
+  color: #bbb;
+  text-align: center;
+  user-select: none;
+}
+
+.ce-axis-label {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  text-align: center;
+  font-size: 11px;
+  color: #888;
+  margin: 8px auto;
+}
+
+.ce-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #333;
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.ce-axis-x {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0 0 52px;
+  font-size: 11px;
+  color: #888;
+}
+
+.ce-btn {
+  padding: 6px 12px;
+  border: 1px solid #444;
+  border-radius: 4px;
+  background: #2f2f2f;
+  color: #ddd;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.ce-btn-primary {
+  background: #3d6dcc;
+  border-color: #3d6dcc;
+  color: #fff;
+}
+
+.se-curve-thumb-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.se-curve-thumb-wrap[hidden] {
+  display: none !important;
+}
+
+.se-curve-thumb {
+  display: block;
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--se-border, #444);
+  border-radius: 4px;
+  cursor: pointer;
+  background: #1a1a1a;
+  touch-action: manipulation;
+}
+
+.se-curve-thumb:hover {
+  border-color: #3d6dcc;
+}
+
+.se-slider-mode-btn {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--se-border, #444);
+  border-radius: 4px;
+  background: var(--se-surface-2, #2a2a2a);
+  color: var(--se-muted, #999);
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.se-slider-mode-btn:hover {
+  color: #ddd;
+  border-color: #666;
+}
+
+.se-slider-mode-btn[hidden] {
+  display: none !important;
+}
+
+.se-field-row-with-curve input[type="range"][hidden],
+.se-field-row-with-curve .se-field-value[hidden] {
+  display: none !important;
+}
+
+.se-curve-btn[hidden] {
+  display: none !important;
+}
+
+.se-field-row-with-curve {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.se-field-row-with-curve input[type="range"] {
+  flex: 1;
+}
+
+.se-curve-btn {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--se-border, #444);
+  border-radius: 4px;
+  background: var(--se-surface-2, #2a2a2a);
+  color: var(--se-muted, #999);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.se-curve-btn.is-active {
+  color: #6eb6ff;
+  border-color: #3d6dcc;
+}
+
+.se-curve-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.se-module-duration-field {
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--se-border, #333);
+}

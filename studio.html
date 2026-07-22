@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-studio-key="home.documentTitle">Wheel of Fate — VN Studio</title>
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/studio-splash.css">
+</head>
+<body>
+  <script>
+    /* 工作台返回首页：首帧即隐藏 Splash，避免闪一下 */
+    (function () {
+      try {
+        if (sessionStorage.getItem("vn_skip_splash") === "1") {
+          sessionStorage.removeItem("vn_skip_splash");
+          document.documentElement.classList.add("vn-skip-splash");
+        }
+      } catch (e) { /* ignore */ }
+    })();
+  </script>
+  <!-- 启动 Splash：命运之轮（线框符文环，由 studio-splash.js 生成） -->
+  <div id="vn-splash" class="vn-splash" aria-hidden="true">
+    <div class="vn-splash-inner">
+      <div class="vn-splash-wheel-wrap">
+        <svg id="vn-splash-wheel" class="vn-splash-wheel" viewBox="0 0 200 200" aria-hidden="true"></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="vn-studio">
+    <header class="vn-header">
+      <div class="vn-logo">
+        <span class="vn-logo-title" data-studio-key="home.brand.title">Wheel of Fate</span>
+        <span class="vn-logo-subtitle" data-studio-key="home.brand.subtitle">VN Studio</span>
+      </div>
+      <nav class="vn-nav">
+        <a href="#" class="vn-nav-item active" data-tab="games" data-studio-key="home.nav.games">游戏</a>
+        <a href="#" class="vn-nav-item" data-tab="help" data-studio-key="home.nav.help">帮助</a>
+      </nav>
+      <div class="vn-header-actions">
+        <button type="button" class="vn-btn vn-announce-btn" id="btn-ai-settings" data-studio-key="home.aiSettingsButton">AI</button>
+        <button type="button" class="vn-btn vn-announce-btn" id="btn-announcement"
+          data-studio-key="home.announcement.button">公告</button>
+        <select id="studio-locale" class="vn-locale-select" title="界面与剧本指令语言" aria-label="语言"
+          data-studio-key="home.localeSelect.title" data-studio-attr="title">
+          <option value="zh">中文</option>
+          <option value="en">English</option>
+          <option value="ja">日本語</option>
+        </select>
+      </div>
+    </header>
+
+    <main class="vn-main">
+      <!-- 游戏列表 -->
+      <div class="vn-tab-content active" id="tab-games">
+        <div class="vn-page-heading">
+          <div>
+            <p class="vn-kicker" data-studio-key="home.pageKickerLibrary">Library</p>
+            <h1 data-studio-key="home.pageHeadingTitle">视觉小说项目</h1>
+          </div>
+          <button class="vn-btn vn-btn-primary" id="btn-new-game">
+            <span class="vn-icon">+</span>
+            <span data-studio-key="home.toolbar.new">新建</span>
+          </button>
+        </div>
+
+        <div class="vn-workspace">
+          <section class="vn-library-panel">
+            <div class="vn-section-bar">
+              <div>
+                <h2 data-studio-key="home.sectionBarTitle">项目列表</h2>
+                <p data-studio-key="home.sectionBarDesc">选择一个项目后继续编辑或运行预览</p>
+              </div>
+              <span class="vn-count" id="game-count-label" data-studio-key="home.toolbar.gameCount" data-studio-count="{count}">0 个游戏</span>
+            </div>
+            <div class="vn-games-grid" id="games-grid"></div>
+          </section>
+
+          <aside class="vn-inspector">
+            <div class="vn-inspector-empty" id="project-inspector-empty">
+              <p class="vn-kicker" data-studio-key="home.inspectorKickerProject">Project</p>
+              <h2 data-studio-key="home.inspectorEmptyTitle">选择一个项目</h2>
+              <p data-studio-key="home.inspectorEmptyDesc">项目详情、继续编辑和运行入口会显示在这里。</p>
+            </div>
+
+            <div class="vn-inspector-content" id="project-inspector" hidden>
+              <p class="vn-kicker" data-studio-key="home.inspectorKickerCurrent">Current Project</p>
+              <h2 id="inspector-title"></h2>
+              <p class="vn-inspector-tagline" id="inspector-tagline"></p>
+
+              <div class="vn-inspector-actions">
+                <button class="vn-btn vn-btn-edit" id="btn-edit-game">
+                  <span class="vn-icon">◆</span>
+                  <span data-studio-key="home.toolbar.edit">编辑</span>
+                </button>
+                <button class="vn-btn vn-btn-play" id="btn-open-game">
+                  <span class="vn-icon">▸</span>
+                  <span data-studio-key="home.toolbar.open">打开</span>
+                </button>
+              </div>
+
+              <dl class="vn-inspector-meta">
+                <div>
+                  <dt data-studio-key="home.metaScripts">剧本</dt>
+                  <dd id="inspector-script-count"></dd>
+                </div>
+                <div>
+                  <dt data-studio-key="home.metaVersion">版本</dt>
+                  <dd id="inspector-version"></dd>
+                </div>
+                <div>
+                  <dt data-studio-key="home.metaLastEdited">最后编辑</dt>
+                  <dd id="inspector-edited"></dd>
+                </div>
+              </dl>
+
+              <p class="vn-inspector-desc" id="inspector-desc"></p>
+
+              <div class="vn-inspector-tools">
+                <button class="vn-btn vn-btn-secondary" id="btn-rename-game">
+                  <span class="vn-icon">✎</span>
+                  <span data-studio-key="home.toolbar.rename">重命名</span>
+                </button>
+                <button class="vn-btn vn-btn-secondary" id="btn-duplicate-game">
+                  <span class="vn-icon">⎘</span>
+                  <span data-studio-key="home.toolbar.duplicate">复制</span>
+                </button>
+                <button class="vn-btn vn-btn-secondary" id="btn-delete-game">
+                  <span class="vn-icon">✕</span>
+                  <span data-studio-key="home.toolbar.delete">删除</span>
+                </button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- 帮助 -->
+      <div class="vn-tab-content" id="tab-help">
+        <div class="vn-help-content">
+          <h2 data-studio-key="home.help.title">游戏管理</h2>
+          <p data-studio-key="home.help.intro">在此管理你的视觉小说游戏项目，每个卡片代表一整款游戏。</p>
+          <h3 data-studio-key="home.help.quickStart">快速开始</h3>
+          <ul>
+            <li data-studio-key="home.help.step1" data-studio-html>双击 <code>start.bat</code> 启动 Studio（会自动打开浏览器）</li>
+            <li data-studio-key="home.help.step2" data-studio-html>点「新建」→ 填名称 → 确定，即可在 <code>GameProject/</code> 创建完整项目</li>
+            <li data-studio-key="home.help.step3">选中游戏后点「编辑」进入开发工作台</li>
+          </ul>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <span class="vn-studio-version" id="studio-version" aria-hidden="true"></span>
+
+  <!-- AI 设置 -->
+  <div class="vn-modal" id="modal-ai-settings">
+    <div class="vn-modal-content">
+      <div class="vn-modal-header">
+        <h3 data-studio-key="aiSettings.modalTitle">AI 连接设置</h3>
+        <button class="vn-modal-close" type="button">&times;</button>
+      </div>
+      <div class="vn-modal-body">
+        <label for="ai-settings-base-url" data-studio-key="aiSettings.baseUrlLabel">API Base URL</label>
+        <input type="url" id="ai-settings-base-url" placeholder="https://api.openai.com/v1" autocomplete="off">
+        <label for="ai-settings-api-key" data-studio-key="aiSettings.apiKeyLabel">API Key</label>
+        <input type="password" id="ai-settings-api-key" data-studio-key="aiSettings.apiKeyPlaceholder" data-studio-attr="placeholder" placeholder="请输入 API Key" autocomplete="off">
+        <label for="ai-settings-model" data-studio-key="aiSettings.modelLabel">Model</label>
+        <div class="vn-ai-model-row">
+          <select id="ai-settings-model-pick" data-studio-key="aiSettings.modelPickAria" data-studio-attr="aria-label" aria-label="从列表选择模型">
+            <option value="">从列表选择模型…</option>
+          </select>
+          <button type="button" class="vn-btn vn-btn-secondary active" id="btn-ai-settings-fetch-models" data-studio-key="aiSettings.fetchModels">获取列表</button>
+        </div>
+        <input type="text" id="ai-settings-model" data-studio-key="aiSettings.modelPlaceholder" data-studio-attr="placeholder" placeholder="gpt-4o-mini" autocomplete="off">
+        <label for="ai-settings-context-window" data-studio-key="aiSettings.contextWindowLabel">上下文窗口（token）</label>
+        <input type="number" id="ai-settings-context-window" min="1024" max="10000000" step="1" data-studio-key="aiSettings.contextWindowPlaceholder" data-studio-attr="placeholder" placeholder="留空=自动检测" autocomplete="off">
+        <label for="ai-settings-max-tool-steps" data-studio-key="aiSettings.maxToolStepsLabel">工具调用最大步数</label>
+        <input type="number" id="ai-settings-max-tool-steps" min="1" max="100" step="1" placeholder="30" autocomplete="off">
+        <p class="vn-ai-status" id="ai-settings-status" role="status"></p>
+      </div>
+      <div class="vn-modal-footer">
+        <button class="vn-btn vn-btn-secondary active" id="btn-ai-settings-cancel" type="button" data-studio-key="aiSettings.cancel">取消</button>
+        <button class="vn-btn vn-btn-secondary active" id="btn-ai-settings-test" type="button" data-studio-key="aiSettings.testConnection">测试连接</button>
+        <button class="vn-btn vn-btn-primary" id="btn-ai-settings-save" type="button" data-studio-key="aiSettings.save">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新建游戏 -->
+  <div class="vn-modal" id="modal-new-game">
+    <div class="vn-modal-content">
+      <div class="vn-modal-header">
+        <h3 data-studio-key="home.modals.newGame.title">新建游戏</h3>
+        <button class="vn-modal-close" type="button">&times;</button>
+      </div>
+      <div class="vn-modal-body">
+        <label for="new-game-name" data-studio-key="home.modals.newGame.nameLabel">游戏名称</label>
+        <input type="text" id="new-game-name" placeholder="例如：代号A"
+          data-studio-key="home.modals.newGame.namePlaceholder" data-studio-attr="placeholder">
+        <label for="new-game-tagline" data-studio-key="home.modals.newGame.taglineLabel">副标题（可选）</label>
+        <input type="text" id="new-game-tagline" placeholder="例如：何时，逐渐消失的连结？"
+          data-studio-key="home.modals.newGame.taglinePlaceholder" data-studio-attr="placeholder">
+        <label for="new-game-desc" data-studio-key="home.modals.newGame.descLabel">简介（可选）</label>
+        <textarea id="new-game-desc" rows="3" placeholder="简短描述这款游戏"
+          data-studio-key="home.modals.newGame.descPlaceholder" data-studio-attr="placeholder"></textarea>
+      </div>
+      <div class="vn-modal-footer">
+        <button class="vn-btn vn-btn-secondary" id="btn-cancel-new" type="button" data-studio-key="home.modals.cancel">取消</button>
+        <button class="vn-btn vn-btn-primary" id="btn-confirm-new" type="button" data-studio-key="home.modals.confirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 重命名 -->
+  <div class="vn-modal" id="modal-rename-game">
+    <div class="vn-modal-content">
+      <div class="vn-modal-header">
+        <h3 data-studio-key="home.modals.renameGame.title">重命名游戏</h3>
+        <button class="vn-modal-close" type="button">&times;</button>
+      </div>
+      <div class="vn-modal-body">
+        <label for="rename-game-name" data-studio-key="home.modals.renameGame.nameLabel">新名称</label>
+        <input type="text" id="rename-game-name" placeholder="请输入新名称"
+          data-studio-key="home.modals.renameGame.namePlaceholder" data-studio-attr="placeholder">
+      </div>
+      <div class="vn-modal-footer">
+        <button class="vn-btn vn-btn-secondary" id="btn-cancel-rename" type="button" data-studio-key="home.modals.cancel">取消</button>
+        <button class="vn-btn vn-btn-primary" id="btn-confirm-rename" type="button" data-studio-key="home.modals.confirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 公告 -->
+  <div class="vn-modal" id="modal-announcement">
+    <div class="vn-modal-content">
+      <div class="vn-modal-header">
+        <h3 data-studio-key="home.announcement.title">公告</h3>
+        <button class="vn-modal-close" type="button">&times;</button>
+      </div>
+      <div class="vn-modal-body">
+        <p id="announcement-body"></p>
+      </div>
+      <div class="vn-modal-footer">
+        <button class="vn-btn vn-btn-primary" id="btn-dismiss-announcement" type="button"
+          data-studio-key="home.announcement.dismiss">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/locales/locales-bundle.js?v=5"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/script-commands.js?v=2"></script>
+  <script src="js/games-registry.js"></script>
+  <script src="js/game-store.js"></script>
+  <script src="js/project-loader.js"></script>
+  <script src="js/studio-splash.js?v=1"></script>
+  <script src="js/studio-version.js?v=1"></script>
+  <script src="js/ai-settings-ui.js?v=5"></script>
+  <script src="js/studio.js?v=7"></script>
+</body>
+</html>

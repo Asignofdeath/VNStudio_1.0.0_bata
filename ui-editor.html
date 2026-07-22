@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-studio-key="uiEditor.documentTitle">界面</title>
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/ui-editor.css?v=26">
+</head>
+<body>
+  <div class="ue-app">
+    <header class="ue-header">
+      <div class="ue-header-left">
+        <a href="#" class="ue-back" id="btn-back" data-studio-key="uiEditor.back">‹ 工作台</a>
+        <div>
+          <div class="ue-title" id="page-title" data-studio-key="uiEditor.documentTitle">界面</div>
+          <div class="ue-subtitle" id="page-subtitle" data-studio-key="uiEditor.pageSubtitle">拖拽图层调整位置，右侧修改外观</div>
+        </div>
+      </div>
+      <div class="ue-header-actions">
+        <button type="button" class="ue-btn ue-btn-icon" id="btn-undo" data-studio-key="uiEditor.header.undoTitle" data-studio-attr="title" title="撤销 (Ctrl+Z)" disabled>↶</button>
+        <button type="button" class="ue-btn ue-btn-icon" id="btn-redo" data-studio-key="uiEditor.header.redoTitle" data-studio-attr="title" title="恢复 (Ctrl+Y)" disabled>↷</button>
+        <button type="button" class="ue-btn" id="btn-reset" data-studio-key="uiEditor.header.reset">恢复默认</button>
+        <button type="button" class="ue-btn ue-btn-primary" id="btn-save" data-studio-key="uiEditor.header.save">保存</button>
+        <button type="button" class="ue-btn" id="btn-preview" data-studio-key="uiEditor.header.preview">预览游戏</button>
+      </div>
+    </header>
+
+    <main class="ue-main ue-main--3col">
+      <aside class="ue-side ue-side--layers">
+        <div class="ue-side-head ue-side-head--row">
+          <span data-studio-key="uiEditor.side.layers">图层</span>
+          <div class="ue-layer-tools">
+            <button type="button" class="ue-layer-tool-btn" id="btn-layer-new" data-studio-key="uiEditor.layerTools.newTitle" data-studio-attr="title" title="新建图层">+</button>
+            <button type="button" class="ue-layer-tool-btn" id="btn-layer-rename" data-studio-key="uiEditor.layerTools.renameTitle" data-studio-attr="title" title="重命名">✎</button>
+            <button type="button" class="ue-layer-tool-btn" id="btn-layer-delete" data-studio-key="uiEditor.layerTools.deleteTitle" data-studio-attr="title" title="删除">⌫</button>
+          </div>
+        </div>
+        <ul class="ue-layer-list" id="layer-list"></ul>
+        <div class="ue-layer-new-menu" id="layer-new-menu" hidden>
+          <button type="button" class="ue-layer-new-action" data-action="add-sprite-slot" data-studio-key="uiEditor.layerActions.addSpriteSlot">立绘点位</button>
+          <button type="button" class="ue-layer-new-action" data-action="add-sprite-layer" data-studio-key="uiEditor.layerActions.addSpriteLayer">立绘</button>
+          <button type="button" class="ue-layer-new-action" data-action="add-image-layer" data-studio-key="uiEditor.layerActions.addImageLayer">图片</button>
+          <button type="button" class="ue-layer-new-action" data-action="add-video-layer" data-studio-key="uiEditor.layerActions.addVideoLayer">视频</button>
+        </div>
+
+        <div class="ue-side-section">
+          <div class="ue-side-head" data-studio-key="uiEditor.side.palette">配色方案</div>
+          <div class="ue-palette" id="palette-colors"></div>
+          <div class="ue-preset-btns" id="preset-bar">
+            <button type="button" class="ue-btn ue-btn-sm" data-preset="dark" data-studio-key="uiEditor.presets.dark">深色</button>
+            <button type="button" class="ue-btn ue-btn-sm" data-preset="light" data-studio-key="uiEditor.presets.light">浅色</button>
+            <button type="button" class="ue-btn ue-btn-sm" data-preset="paper" data-studio-key="uiEditor.presets.paper">纸质</button>
+          </div>
+        </div>
+
+        <p class="ue-status" id="status-line"></p>
+      </aside>
+
+      <section class="ue-canvas-panel">
+        <div class="ue-canvas-toolbar">
+          <label class="ue-screen-control">
+            <span data-studio-key="uiEditor.canvas.page">页面</span>
+            <select id="sel-screen">
+              <option value="game" data-studio-key="uiEditor.screens.game">游戏内</option>
+              <option value="title" data-studio-key="uiEditor.screens.title">首页</option>
+              <option value="save" data-studio-key="uiEditor.screens.save">存档页</option>
+              <option value="settings" data-studio-key="uiEditor.screens.settings">设置页</option>
+              <option value="history" data-studio-key="uiEditor.screens.history">对话历史</option>
+            </select>
+          </label>
+          <div class="ue-mode-btns" id="mode-btns">
+            <button type="button" class="ue-mode-btn is-active" data-mode="dialogue" data-studio-key="uiEditor.modes.dialogue">对话</button>
+            <button type="button" class="ue-mode-btn" data-mode="choice" data-studio-key="uiEditor.modes.choice">选项</button>
+          </div>
+          <div class="ue-mode-btns" id="save-mode-btns" hidden>
+            <button type="button" class="ue-mode-btn is-active" data-save-mode="save" data-studio-key="uiEditor.modes.save">存档</button>
+            <button type="button" class="ue-mode-btn" data-save-mode="load" data-studio-key="uiEditor.modes.load">读档</button>
+          </div>
+          <span class="ue-canvas-label">1920 × 1080</span>
+          <label class="ue-zoom-control">
+            <span data-studio-key="uiEditor.canvas.zoom">缩放</span>
+            <select id="sel-zoom">
+              <option value="0.5">50%</option>
+              <option value="0.75">75%</option>
+              <option value="1" selected>100%</option>
+              <option value="1.25">125%</option>
+              <option value="1.5">150%</option>
+              <option value="2">200%</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="ue-preview-viewport" id="preview-viewport">
+          <div class="ue-preview-scaler" id="preview-scaler">
+            <iframe class="ue-preview-iframe" id="preview-frame" data-studio-key="uiEditor.canvas.previewTitle" data-studio-attr="title" title="界面预览" scrolling="no"></iframe>
+            <div class="ue-canvas-overlay" id="canvas-overlay"></div>
+          </div>
+        </div>
+
+        <div class="ue-coord-bar" id="coord-bar">
+          <span class="ue-coord-label" data-studio-key="uiEditor.coord.position">位置</span>
+          <label class="ue-coord-field">X <input type="number" id="coord-x" min="0" step="1"></label>
+          <label class="ue-coord-field">Y <input type="number" id="coord-y" min="0" step="1"></label>
+          <label class="ue-coord-field"><span data-studio-key="uiEditor.coord.width">宽</span> <input type="number" id="coord-w" min="40" step="1"></label>
+          <label class="ue-coord-field"><span data-studio-key="uiEditor.coord.height">高</span> <input type="number" id="coord-h" min="40" step="1"></label>
+          <label class="ue-coord-field"><span data-studio-key="uiEditor.coord.rotation">旋转</span> <input type="number" id="coord-r" step="0.1"></label>
+        </div>
+      </section>
+
+      <aside class="ue-side ue-side--props">
+        <div class="ue-side-head" data-studio-key="uiEditor.side.props">属性</div>
+        <div class="ue-prop-scroll" id="prop-content"></div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="ue-ctx-menu" id="ctx-menu" hidden>
+    <div class="ue-ctx-item ue-ctx-item--sub">
+      <span class="ue-ctx-label" data-studio-key="uiEditor.ctxMenu.create">创建</span>
+      <span class="ue-ctx-arrow">›</span>
+      <div class="ue-ctx-submenu">
+        <button type="button" class="ue-ctx-action" data-action="add-sprite-slot" data-studio-key="uiEditor.layerActions.addSpriteSlot">立绘点位</button>
+        <button type="button" class="ue-ctx-action" data-action="add-sprite-layer" data-studio-key="uiEditor.layerActions.addSpriteLayer">立绘</button>
+        <button type="button" class="ue-ctx-action" data-action="add-image-layer" data-studio-key="uiEditor.layerActions.addImageLayer">图片</button>
+        <button type="button" class="ue-ctx-action" data-action="add-video-layer" data-studio-key="uiEditor.layerActions.addVideoLayer">视频</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/games-registry.js"></script>
+  <script src="js/game-store.js"></script>
+  <script src="js/project-loader.js"></script>
+  <script src="js/locales/locales-bundle.js?v=26"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/resource-core.js"></script>
+  <script src="js/vendor/spine-3.8/spine-webgl.js"></script>
+  <script src="js/spine-core.js"></script>
+  <script src="js/spine-runtime.js"></script>
+  <script src="js/ui-core.js?v=5"></script>
+  <script src="js/extension-core.js"></script>
+  <script src="js/writing-return.js?v=5"></script>
+  <script src="js/ui-editor.js?v=42"></script>
+</body>
+</html>

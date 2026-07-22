@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-studio-key="resources.documentTitle">资源</title>
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/resources-panel.css">
+</head>
+<body>
+  <div class="rp-app">
+    <header class="rp-header">
+      <div class="rp-header-left">
+        <a href="#" class="rp-back" id="btn-back" data-studio-key="resources.back">‹ 工作台</a>
+        <div>
+          <div class="rp-title" id="page-title" data-studio-key="resources.documentTitle">资源</div>
+          <div class="rp-subtitle" id="page-subtitle" data-studio-key="resources.pageSubtitle">立绘、图片、BGM、音效</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="rp-main">
+      <p class="rp-hint" id="page-hint"></p>
+
+      <nav class="rp-tabs" id="tab-bar">
+        <button type="button" class="rp-tab" data-tab="sprite" data-studio-key="resources.tabs.sprite">立绘</button>
+        <button type="button" class="rp-tab" data-tab="spine" data-studio-key="resources.tabs.spine">Spine</button>
+        <button type="button" class="rp-tab is-active" data-tab="image" data-studio-key="resources.tabs.image">图片</button>
+        <button type="button" class="rp-tab" data-tab="video" data-studio-key="resources.tabs.video">视频</button>
+        <button type="button" class="rp-tab" data-tab="bgm" data-studio-key="resources.tabs.bgm">BGM</button>
+        <button type="button" class="rp-tab" data-tab="se" data-studio-key="resources.tabs.se">音效</button>
+        <button type="button" class="rp-tab" data-tab="voice" data-studio-key="resources.tabs.voice">语音</button>
+      </nav>
+
+      <form class="rp-upload" id="upload-form">
+        <label class="rp-field" id="field-name">
+          <span data-studio-key="resources.form.displayName">显示名称</span>
+          <input type="text" id="input-name" autocomplete="off" required>
+        </label>
+        <label class="rp-field" id="field-character" hidden>
+          <span data-studio-key="resources.form.character">角色</span>
+          <input type="text" id="input-character" list="character-list" data-studio-key="resources.form.characterPlaceholder" data-studio-attr="placeholder" placeholder="例如 葵" autocomplete="off">
+          <datalist id="character-list"></datalist>
+        </label>
+        <label class="rp-field" id="field-expression" hidden>
+          <span data-studio-key="resources.form.expression">表情</span>
+          <input type="text" id="input-expression" list="expression-list" data-studio-key="resources.form.expressionPlaceholder" data-studio-attr="placeholder" placeholder="例如 普通" autocomplete="off">
+          <datalist id="expression-list"></datalist>
+        </label>
+        <label class="rp-field rp-field-checkbox" id="field-video-loop" hidden>
+          <input type="checkbox" id="input-video-loop">
+          <span data-studio-key="resources.form.videoLoop">循环播放</span>
+        </label>
+        <label class="rp-field" id="field-default-animation" hidden>
+          <span data-studio-key="resources.form.defaultAnimation">默认动画</span>
+          <input type="text" id="input-default-animation" data-studio-key="resources.form.defaultAnimationPlaceholder" data-studio-attr="placeholder" placeholder="例如 idle" autocomplete="off">
+        </label>
+        <div class="rp-field rp-field-block" id="field-spine-expressions" hidden>
+          <div class="rp-field-label" data-studio-key="resources.form.spineExpressions">表情 → Spine 动画</div>
+          <div class="rp-spine-expr-head">
+            <span data-studio-key="resources.form.expression">表情</span>
+            <span data-studio-key="resources.form.spineAnimation">动画名</span>
+            <span data-studio-key="resources.form.loop">循环</span>
+            <span></span>
+          </div>
+          <div id="spine-expr-rows"></div>
+          <button type="button" class="rp-btn rp-btn-ghost" id="btn-add-spine-expr" data-studio-key="resources.form.addSpineExpression">添加映射</button>
+        </div>
+        <label class="rp-field" id="field-file">
+          <span data-studio-key="resources.form.file">文件</span>
+          <input type="file" id="input-file" required>
+        </label>
+        <p class="rp-field-note" id="spine-license-note" hidden data-studio-key="resources.form.spineLicenseNote"></p>
+        <div class="rp-upload-actions">
+          <button type="submit" class="rp-btn rp-btn-primary" id="btn-upload" data-studio-key="resources.form.upload">上传并登记</button>
+        </div>
+      </form>
+
+      <div id="list-host"></div>
+      <p class="rp-status" id="status-line"></p>
+    </main>
+  </div>
+
+  <script src="js/games-registry.js"></script>
+  <script src="js/game-store.js"></script>
+  <script src="js/project-loader.js"></script>
+  <script src="js/locales/locales-bundle.js?v=11"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/resource-core.js"></script>
+  <script src="js/spine-core.js"></script>
+  <script src="js/writing-return.js?v=5"></script>
+  <script src="js/resources-panel.js?v=4"></script>
+</body>
+</html>

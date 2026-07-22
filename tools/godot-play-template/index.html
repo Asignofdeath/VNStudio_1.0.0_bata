@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VN Play — Godot</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f0f1a;
+    }
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #status {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 12px;
+      text-align: center;
+      font: 14px/1.4 system-ui, sans-serif;
+      color: #8a9aaa;
+      pointer-events: none;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div id="status" hidden>加载中…</div>
+
+  <script src="index.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      // 与 play-manifest.json 的 id 一致
+      const EXPECTED_PLAY_ID = "my-godot-game";
+
+      // Godot 导出后若启动失败，可从 Godot 生成的 index.html 复制完整 GODOT_CONFIG（含 fileSizes）
+      const GODOT_CONFIG = {
+        args: [],
+        canvasResizePolicy: 2,
+        emscriptenPoolSize: 8,
+        executable: "index",
+        focusCanvas: true,
+      };
+
+      let session = null;
+      let engineReady = false;
+      let closed = false;
+
+      const statusEl = document.getElementById("status");
+
+      function setStatus(text) {
+        if (!text) {
+          statusEl.hidden = true;
+          statusEl.textContent = "";
+          return;
+        }
+        statusEl.hidden = false;
+        statusEl.textContent = text;
+      }
+
+      function isPlainResult(value) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+        return Object.values(value).every(
+          (v) => v === null || ["number", "boolean", "string"].includes(typeof v),
+        );
+      }
+
+      function filterResult(result) {
+        if (!isPlainResult(result)) return null;
+        if (!session?.resultVars?.length) return result;
+        const allowed = new Set(session.resultVars);
+        const out = {};
+        for (const [key, value] of Object.entries(result)) {
+          if (!allowed.has(key)) continue;
+          if (value === null) continue;
+          out[key] = value;
+        }
+        return Object.keys(out).length ? out : null;
+      }
+
+      function postToParent(type, result) {
+        if (closed || !session) return;
+        const payload = { type, playId: session.playId };
+        if (result) payload.result = result;
+        window.parent.postMessage(payload, "*");
+      }
+
+      window.__vnPlaySession = null;
+
+      window.vnPlayOnEngineReady = function () {
+        if (engineReady) return;
+        engineReady = true;
+        setStatus("");
+        if (session) deliverSessionToGodot(session);
+      };
+
+      window.vnPlayReport = function (result) {
+        const filtered = filterResult(result);
+        if (!filtered) return;
+        postToParent("vn-play-score", filtered);
+      };
+
+      window.vnPlayFinish = function (result) {
+        const filtered = filterResult(result);
+        if (!filtered) return;
+        postToParent("vn-play-end", filtered);
+      };
+
+      function deliverSessionToGodot(data) {
+        window.__vnPlaySession = {
+          playId: data.playId,
+          vars: data.vars || {},
+          resultVars: data.resultVars || [],
+          scoreVar: data.scoreVar || "",
+        };
+        const bind = window.vnPlayBindSession;
+        if (typeof bind !== "function") return;
+        try {
+          bind(JSON.stringify(window.__vnPlaySession));
+        } catch (err) {
+          console.error("[vn-play] bind session failed:", err);
+        }
+      }
+
+      function onPlayInit(data) {
+        if (closed) return;
+        if (EXPECTED_PLAY_ID && data.playId !== EXPECTED_PLAY_ID) return;
+
+        session = {
+          playId: data.playId,
+          vars: data.vars || {},
+          resultVars: Array.isArray(data.resultVars) ? data.resultVars : [],
+          scoreVar: data.scoreVar || "",
+        };
+
+        if (engineReady) deliverSessionToGodot(session);
+      }
+
+      function onPlayClose() {
+        closed = true;
+        session = null;
+        window.__vnPlaySession = null;
+
+        const bind = window.vnPlayBindSession;
+        if (typeof bind === "function") {
+          try {
+            bind("{}");
+          } catch {
+            /* ignore */
+          }
+        }
+
+        try {
+          if (typeof Engine !== "undefined") {
+            const inst = typeof Engine.getInstance === "function" ? Engine.getInstance() : null;
+            inst?.requestQuit?.();
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+
+      window.addEventListener("message", (ev) => {
+        const data = ev.data;
+        if (!data || typeof data !== "object") return;
+        if (data.type === "vn-play-init") onPlayInit(data);
+        if (data.type === "vn-play-close") onPlayClose();
+      });
+
+      function startGodot() {
+        if (typeof Engine === "undefined") {
+          setStatus("Godot 引擎脚本未加载（缺少 index.js）");
+          return;
+        }
+
+        setStatus("加载中…");
+
+        const engine = new Engine(GODOT_CONFIG);
+        engine
+          .startGame({
+            canvas: document.getElementById("canvas"),
+            onExit: function () {
+              /* 由 VnPlayBridge.finish 控制剧本继续，此处不自动上报 */
+            },
+          })
+          .then(function () {
+            window.vnPlayOnEngineReady();
+          })
+          .catch(function (err) {
+            console.error("[vn-play] Godot start failed:", err);
+            setStatus("Godot 启动失败，请检查 .wasm / .pck 与 GODOT_CONFIG");
+          });
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", startGodot);
+      } else {
+        startGodot();
+      }
+    })();
+  </script>
+</body>
+</html>

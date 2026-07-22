@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>剧本导图</title>
+  <link rel="stylesheet" href="css/flow.css">
+</head>
+<body>
+  <div class="flow-app">
+    <header class="flow-header">
+      <div class="flow-header-left">
+        <a href="#" class="flow-back" id="btn-back" data-studio-key="flow.backTitle" data-studio-attr="title" title="返回工作台">‹</a>
+        <span class="flow-title" id="flow-title" data-studio-key="flow.documentTitle">剧本导图</span>
+      </div>
+
+      <div class="flow-header-right">
+        <div class="flow-stats" id="flow-stats">0 个节点 · 0 条连接</div>
+        <button type="button" class="flow-btn" id="btn-fit" data-studio-key="flow.fitCanvas">适应画布</button>
+        <button type="button" class="flow-btn" id="btn-reset-view" data-studio-key="flow.resetView">重置视图</button>
+        <span class="flow-zoom" id="zoom-level">100%</span>
+      </div>
+    </header>
+
+    <div class="flow-body">
+      <aside class="flow-sidebar" id="flow-sidebar">
+        <div class="flow-sidebar-header">
+          <h2 class="flow-sidebar-title" data-studio-key="flow.storyChain.title">故事链</h2>
+          <button
+            type="button"
+            class="flow-sidebar-toggle"
+            id="btn-sidebar-toggle"
+            data-studio-key="flow.storyChain.sidebarCollapse"
+            data-studio-attr="title"
+            title="收起侧栏"
+            aria-expanded="true"
+            aria-controls="flow-sidebar"
+          >‹</button>
+        </div>
+        <div class="flow-sidebar-body" id="flow-sidebar-body">
+        <div class="flow-chain-empty" id="chain-sidebar-empty">
+          <span data-studio-key="flow.storyChain.empty">暂无故事链</span>
+          <small data-studio-key="flow.storyChain.emptyHint">右键节点可创建故事链</small>
+        </div>
+        <div class="flow-chain-list" id="chain-sidebar-list" hidden></div>
+        </div>
+      </aside>
+
+      <div class="flow-main">
+        <div class="flow-canvas-wrap" id="canvas-container">
+          <canvas class="flow-grid-canvas" id="grid-canvas"></canvas>
+          <svg class="flow-connections-layer" id="connections-layer"></svg>
+          <div class="flow-nodes-layer" id="nodes-layer"></div>
+        </div>
+        <p class="flow-canvas-hint" data-studio-key="flow.canvasHint">
+          右键画布添加节点 · 右键节点创建故事链 · 拖动画布平移 · 滚轮缩放 · 双击节点编辑 · 普通连线=自然过渡 · 分支出口=紫色直线（入A/出A 标注） · [跳转剧本] 自动生成 jump 虚线 · Delete 删除选中项
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow-context-menu" id="node-menu" hidden></div>
+
+  <div class="flow-context-menu" id="canvas-menu" hidden>
+    <p class="flow-context-menu-title" data-studio-key="flow.contextMenu.title">添加节点</p>
+    <button type="button" class="flow-context-item" data-add-type="script">
+      <span class="flow-context-dot" style="background:#c47a5a"></span><span data-studio-key="flow.contextMenu.script">剧本节点</span>
+    </button>
+    <button type="button" class="flow-context-item" data-add-type="branch">
+      <span class="flow-context-dot" style="background:#7a6ac4"></span><span data-studio-key="flow.contextMenu.branch">分支节点</span>
+    </button>
+    <button type="button" class="flow-context-item" data-add-type="sticky">
+      <span class="flow-context-dot" style="background:#b8a848"></span><span data-studio-key="flow.contextMenu.sticky">备注节点</span>
+    </button>
+  </div>
+
+  <div class="flow-modal" id="modal-create-chain" hidden>
+    <div class="flow-modal-backdrop" data-chain-modal-close></div>
+    <div class="flow-modal-panel flow-panel flow-panel--compact" role="dialog">
+      <div class="flow-modal-header">
+        <h2 class="flow-modal-title" data-studio-key="flow.storyChain.createTitle">创建故事链</h2>
+        <button type="button" class="flow-modal-close" data-chain-modal-close data-studio-key="flow.modal.close" data-studio-attr="title" title="关闭">×</button>
+      </div>
+      <div class="flow-chain-modal-body">
+        <label for="chain-name-input" data-studio-key="flow.storyChain.createNameLabel">故事链名称</label>
+        <input type="text" id="chain-name-input" data-studio-key="flow.storyChain.createNamePlaceholder" data-studio-attr="placeholder" placeholder="请输入故事链名称">
+        <p class="flow-panel-hint" id="chain-create-preview"></p>
+        <div class="flow-chain-modal-actions">
+          <button type="button" class="flow-btn" data-chain-modal-close data-studio-key="flow.storyChain.createCancel">取消</button>
+          <button type="button" class="flow-btn flow-btn--primary" id="chain-create-confirm" data-studio-key="flow.storyChain.createConfirm">创建</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow-modal" id="modal-delete-chain" hidden>
+    <div class="flow-modal-backdrop" data-chain-modal-close></div>
+    <div class="flow-modal-panel flow-panel flow-panel--compact" role="dialog">
+      <div class="flow-modal-header">
+        <h2 class="flow-modal-title" data-studio-key="flow.storyChain.deleteTitle">删除故事链</h2>
+        <button type="button" class="flow-modal-close" data-chain-modal-close data-studio-key="flow.modal.close" data-studio-attr="title" title="关闭">×</button>
+      </div>
+      <div class="flow-chain-modal-body">
+        <p id="chain-delete-text"></p>
+        <label class="flow-chain-checkbox">
+          <input type="checkbox" id="chain-delete-cascade">
+          <span id="chain-delete-cascade-label"></span>
+        </label>
+        <p class="flow-panel-hint" data-studio-key="flow.storyChain.deleteCascadeHint">系统节点（开始/结束）不会被删除</p>
+        <div class="flow-chain-modal-actions">
+          <button type="button" class="flow-btn" data-chain-modal-close data-studio-key="flow.storyChain.createCancel">取消</button>
+          <button type="button" class="flow-btn flow-btn--danger" id="chain-delete-confirm" data-studio-key="flow.storyChain.deleteConfirmBtn">删除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow-modal" id="modal-rename-chain" hidden>
+    <div class="flow-modal-backdrop" data-chain-modal-close></div>
+    <div class="flow-modal-panel flow-panel flow-panel--compact" role="dialog">
+      <div class="flow-modal-header">
+        <h2 class="flow-modal-title" data-studio-key="flow.storyChain.renameTitle">重命名故事链</h2>
+        <button type="button" class="flow-modal-close" data-chain-modal-close data-studio-key="flow.modal.close" data-studio-attr="title" title="关闭">×</button>
+      </div>
+      <div class="flow-chain-modal-body">
+        <label for="chain-rename-input" data-studio-key="flow.storyChain.createNameLabel">故事链名称</label>
+        <input type="text" id="chain-rename-input" data-studio-key="flow.storyChain.createNamePlaceholder" data-studio-attr="placeholder" placeholder="请输入故事链名称">
+        <div class="flow-chain-modal-actions">
+          <button type="button" class="flow-btn" data-chain-modal-close data-studio-key="flow.storyChain.createCancel">取消</button>
+          <button type="button" class="flow-btn flow-btn--primary" id="chain-rename-confirm" data-studio-key="flow.storyChain.renameConfirm">确定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow-modal" id="edit-modal" hidden>
+    <div class="flow-modal-backdrop" id="modal-backdrop"></div>
+    <div class="flow-modal-panel flow-panel" id="edit-panel" role="dialog" aria-labelledby="panel-heading">
+      <div class="flow-modal-header">
+        <h2 class="flow-modal-title" id="panel-heading" data-studio-key="flow.modal.editNode">编辑节点</h2>
+        <button type="button" class="flow-modal-close" id="panel-close" data-studio-key="flow.modal.close" data-studio-attr="title" title="关闭">×</button>
+      </div>
+      <div id="panel-content"></div>
+    </div>
+  </div>
+
+  <script src="js/games-registry.js"></script>
+  <script src="js/game-store.js"></script>
+  <script src="js/project-loader.js"></script>
+  <script src="js/branch-expr.js?v=1"></script>
+  <script src="js/branch-core.js?v=7"></script>
+  <script src="js/story-chain-core.js?v=1"></script>
+  <script src="js/flow-graph-core.js?v=4"></script>
+  <script src="js/locales/locales-bundle.js?v=30"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/script-commands.js?v=3"></script>
+  <script src="js/compile-core.js?v=12"></script>
+  <script src="js/script-flow-sync.js?v=7"></script>
+  <script src="js/infinite-canvas.js"></script>
+  <script src="js/flow-router.js?v=2"></script>
+  <script src="js/writing-return.js?v=5"></script>
+  <script src="js/flow-editor.js?v=13"></script>
+  <script src="js/flow-tour.js?v=2"></script>
+</body>
+</html>

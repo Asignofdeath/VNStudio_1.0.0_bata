@@ -1,0 +1,792 @@
+{
+  "version": 1,
+  "locale": "en",
+  "label": "English",
+  "status": "draft",
+  "notes": "English surface syntax for script authoring. Internal compile types remain locale-neutral.",
+
+  "punctuation": {
+    "colons": [":"],
+    "emDash": "—",
+    "slotPrefix": "@",
+    "choiceOptionPrefix": "-",
+    "choiceCloseLine": "]"
+  },
+
+  "scene": {
+    "label": "Scene block",
+    "blockHint": "Writer annotation block. Scene and Time are optional common items; when filled, the title banner plays (unrelated to [Background]). You may add other \"Item: content\" lines inside ═══.",
+    "border": {
+      "char": "═",
+      "length": 39
+    },
+    "fields": {
+      "scene": {
+        "id": "scene",
+        "tags": ["Scene"],
+        "label": "Scene",
+        "hint": "Optional: shows the scene title banner when filled (place, segment title, etc.)",
+        "example": "Scene: Forest Park — Woodland Path"
+      },
+      "time": {
+        "id": "time",
+        "tags": ["Time"],
+        "label": "Time",
+        "optional": true,
+        "hint": "Optional: in-story time (may be left empty)",
+        "example": "Time: Afternoon"
+      }
+    },
+    "insertTemplates": {
+      "scene": "═══════════════════════════════════════\nScene:\nTime:\nNotes:\n═══════════════════════════════════════\n\n",
+      "newScript": "═══════════════════════════════════════\nScene: {{scriptName}}\nTime:\n═══════════════════════════════════════\n\n"
+    }
+  },
+
+  "dialogue": {
+    "id": "say",
+    "compileType": "say",
+    "label": "Dialogue",
+    "separator": [":"],
+    "quoteOpen": "\"",
+    "quoteClose": "\"",
+    "template": "{speaker}: \"{text}\"",
+    "insertTemplate": "{speaker}: \"\"",
+    "hint": "Speaker and line; optional — Voice: voice name",
+    "example": "Alice: \"Hello.\" — Voice: Alice_Hello",
+    "optionalFields": {
+      "voice": { "labelTag": "voice" }
+    }
+  },
+
+  "choice": {
+    "id": "choice",
+    "compileType": "choice",
+    "label": "Choice",
+    "openTag": "Choice",
+    "closeLine": "]",
+    "optionPrefix": "-",
+    "minOptions": 1,
+    "maxOptions": 8,
+    "standaloneBlock": true,
+    "hint": "Choice block: 1–8 options prefixed with -, close with ] on its own line",
+    "template": "[Choice: {prompt}\n{options}\n]",
+    "example": "[Choice: Go inside?\n- Go in\n- Wait\n]",
+    "insertTemplate": "[Choice:\n- \n]\n"
+  },
+
+  "ifBlock": {
+    "id": "ifBlock",
+    "compileType": "ifBlock",
+    "label": "If",
+    "openTag": "If",
+    "closeLine": "]",
+    "branchPrefix": "-",
+    "elifTag": "Else If",
+    "elseTag": "Else",
+    "standaloneBlock": true,
+    "hint": "If block: condition on first line, - Else If / - Else for branches, ] on its own line",
+    "template": "[If: {expr}\n{branches}\n]",
+    "example": "[If: score >= 30\nAlice: \"You made it!\"\n- Else If: score >= 10\nAlice: \"Almost.\"\n- Else\nAlice: \"Keep trying.\"\n]",
+    "insertTemplate": "[If:\n- Else If:\n- Else\n]\n"
+  },
+
+  "loopBlock": {
+    "id": "loopBlock",
+    "compileType": "loopBlock",
+    "label": "Loop",
+    "openTag": "Loop",
+    "closeLine": "]",
+    "countSuffix": "times",
+    "standaloneBlock": true,
+    "maxIterations": 1000,
+    "hint": "Loop block: while condition or \"N times\" on the first line; ] on its own line; use [Break Loop] to exit early",
+    "template": "[Loop: {condition}\n{body}\n]",
+    "example": "[Loop: score < 30\n[Play: snake-game — Score Variable: score]\nAlice: \"Try again!\"\n]",
+    "insertTemplate": "[Loop:\n]\n"
+  },
+
+  "sublabels": {
+    "expression": {
+      "tags": ["Expression"],
+      "label": "Expression"
+    },
+    "legacySlots": {
+      "left": "left",
+      "right": "right"
+    },
+    "scoreVar": {
+      "tags": ["Score Var", "Score Variable"],
+      "label": "Score Variable"
+    },
+    "extensionArgs": {
+      "tags": ["Args", "参数"],
+      "label": "Args"
+    },
+    "voice": {
+      "tags": ["Voice"],
+      "label": "Voice"
+    },
+    "animationMode": {
+      "tags": ["Mode"],
+      "label": "Mode"
+    },
+    "effectIntensity": {
+      "tags": ["Intensity"],
+      "label": "Intensity"
+    },
+    "effectDuration": {
+      "tags": ["Duration"],
+      "label": "Duration"
+    },
+    "effectClear": {
+      "tags": ["Off", "Clear"],
+      "label": "Off"
+    },
+    "bgTransition": {
+      "tags": ["Transition"],
+      "label": "Transition"
+    }
+  },
+
+  "commands": [
+    {
+      "id": "bgm",
+      "compileType": "bgm",
+      "tags": ["BGM"],
+      "label": "BGM",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[BGM:]",
+      "hint": "Play background music (description logged for placeholder)",
+      "example": "[BGM: Soft Acoustic Guitar]"
+    },
+    {
+      "id": "bgmStop",
+      "compileType": "bgmStop",
+      "tags": ["Stop BGM", "BGM Stop"],
+      "label": "Stop BGM",
+      "bracket": true,
+      "hasArg": false,
+      "allowEmptyArg": true,
+      "template": "[Stop BGM]",
+      "hint": "Stop the current BGM",
+      "example": "[Stop BGM]"
+    },
+    {
+      "id": "se",
+      "compileType": "se",
+      "tags": ["SE", "Sound Effect"],
+      "label": "Sound Effect",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[SE:]",
+      "hint": "Play a sound effect",
+      "example": "[SE: Birds Chirping]"
+    },
+    {
+      "id": "seStop",
+      "compileType": "seStop",
+      "tags": ["Stop SE"],
+      "label": "Stop SE",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Stop SE:]",
+      "hint": "Stop a specific sound effect",
+      "example": "[Stop SE: Birds Chirping]"
+    },
+    {
+      "id": "bg",
+      "compileType": "bg",
+      "tags": ["Background"],
+      "label": "Background",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Background:]",
+      "hint": "Change the background image; optional — transition name or transition name 0.6s",
+      "example": "[Background: Woodland Path — Dissolve 0.6s]"
+    },
+    {
+      "id": "imageShow",
+      "compileType": "imageShow",
+      "tags": ["Show Image"],
+      "label": "Show Image",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Show Image:]",
+      "hint": "Show a registered image asset",
+      "example": "[Show Image: Decorative Frame]"
+    },
+    {
+      "id": "imageHide",
+      "compileType": "imageHide",
+      "tags": ["Hide Image"],
+      "label": "Hide Image",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Hide Image:]",
+      "hint": "Hide a displayed image asset",
+      "example": "[Hide Image: Decorative Frame]"
+    },
+    {
+      "id": "video",
+      "compileType": "video",
+      "tags": ["Play Video"],
+      "label": "Play Video",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Play Video:]",
+      "hint": "After ` — `, three positional args (omit or use `-`): @videoLayerId, blocking, loop",
+      "example": "[Play Video: Opening — @vid_main true false]",
+      "paramSlots": [
+        { "id": "layer", "type": "videoLayer", "default": "@vid_main" },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "loop", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "videoStop",
+      "compileType": "videoStop",
+      "tags": ["Stop Video"],
+      "label": "Stop Video",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Stop Video:]",
+      "hint": "Stop a video layer by id (e.g. vid_main); empty stops all",
+      "example": "[Stop Video: vid_main]"
+    },
+    {
+      "id": "animationPlay",
+      "compileType": "animationPlay",
+      "tags": ["Play Animation"],
+      "label": "Play Animation",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Play Animation:]",
+      "insertTemplate": "[Play Animation: Opening — true 3s false false]",
+      "hint": "After ` — `, four positional args (omit or use `-`): blocking, duration (Ns), loop (ignores duration when true), hold last frame; true/false or Ns",
+      "example": "[Play Animation: Opening — true 3s false false]",
+      "paramSlots": [
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "animationStop",
+      "compileType": "animationStop",
+      "tags": ["Stop Animation"],
+      "label": "Stop Animation",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Stop Animation:]",
+      "hint": "Force-stop the named animation if it is playing (closes layer and unblocks script)",
+      "example": "[Stop Animation: Opening]"
+    },
+    {
+      "id": "uiAnimationPlay",
+      "compileType": "uiAnimationPlay",
+      "tags": ["Play UI Animation"],
+      "label": "Play UI Animation",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Play UI Animation:]",
+      "insertTemplate": "[Play UI Animation:@Dialogue Box ]",
+      "hint": "Use @layer name, then animation name; — params same as [Play Animation]",
+      "example": "[Play UI Animation:@Dialogue Box Slide In — true 0.5s false true]",
+      "paramSlots": [
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "uiAnimationStop",
+      "compileType": "uiAnimationStop",
+      "tags": ["Stop UI Animation"],
+      "label": "Stop UI Animation",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Stop UI Animation:]",
+      "insertTemplate": "[Stop UI Animation:@Dialogue Box ]",
+      "hint": "Stop a UI animation on the given layer",
+      "example": "[Stop UI Animation:@Dialogue Box Slide In]"
+    },
+    {
+      "id": "sceneCameraPlay",
+      "compileType": "sceneCameraPlay",
+      "tags": ["Play Scene Camera"],
+      "label": "Play Scene Camera",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Play Scene Camera:]",
+      "insertTemplate": "[Play Scene Camera:{sceneCamera} — true 3s false false]",
+      "hint": "Pan/zoom the whole non-UI scene stack; after ` — `, same four args as [Play Animation]",
+      "example": "[Play Scene Camera:Push In — true 3s false false]",
+      "paramSlots": [
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "sceneCameraStop",
+      "compileType": "sceneCameraStop",
+      "tags": ["Stop Scene Camera"],
+      "label": "Stop Scene Camera",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Stop Scene Camera:]",
+      "insertTemplate": "[Stop Scene Camera:{sceneCamera}]",
+      "hint": "Stop a playing scene camera animation",
+      "example": "[Stop Scene Camera:Push In]"
+    },
+    {
+      "id": "layerHide",
+      "compileType": "layerHide",
+      "tags": ["Hide Layer"],
+      "label": "Hide Layer",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Hide Layer:]",
+      "hint": "Hide a top-level game screen layer from the UI editor (e.g. dialogue box); cannot hide internal sub-layers",
+      "example": "[Hide Layer: Dialogue Box]"
+    },
+    {
+      "id": "layerShow",
+      "compileType": "layerShow",
+      "tags": ["Show Layer"],
+      "label": "Show Layer",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Show Layer:]",
+      "hint": "Show a top-level game screen layer from the UI editor",
+      "example": "[Show Layer: Dialogue Box]"
+    },
+    {
+      "id": "spriteShow",
+      "compileType": "spriteShow",
+      "tags": ["Show"],
+      "label": "Show Sprite",
+      "bracket": true,
+      "structured": true,
+      "template": "[Show: {character} @main — {expression}]",
+      "insertTemplate": "[Show: {character} @main — {expression}]",
+      "hint": "After ` — `: expression, UI anim name (use `-` to skip), blocking, duration (Ns), loop, hold last frame; last four match [Play Animation]",
+      "example": "[Show: Alice @main — normal slide-in true 0.5s false false]",
+      "fields": {
+        "character": { "required": true },
+        "slot": { "prefix": "@", "default": "main" }
+      },
+      "paramSlots": [
+        { "id": "expression", "type": "expression", "default": "normal" },
+        { "id": "anim", "type": "uiAnim", "default": null },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "spriteChange",
+      "compileType": "spriteChange",
+      "tags": ["Sprite", "Change Sprite"],
+      "label": "Change Sprite",
+      "bracket": true,
+      "structured": true,
+      "template": "[Sprite: {character} — {expression}]",
+      "insertTemplate": "[Sprite: {character} — {expression}]",
+      "hint": "After ` — `: expression, UI anim (optional `-`), blocking, duration, loop, hold last frame; [Sprite:] is the short form",
+      "example": "[Sprite: Alice — surprised]",
+      "fields": {
+        "character": { "required": true }
+      },
+      "paramSlots": [
+        { "id": "expression", "type": "expression", "default": "normal" },
+        { "id": "anim", "type": "uiAnim", "default": null },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "spriteHide",
+      "compileType": "spriteHide",
+      "tags": ["Hide"],
+      "label": "Hide Sprite",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Hide:]",
+      "insertTemplate": "[Hide: {character}]",
+      "hint": "After ` — ` (optional): UI anim name, blocking, duration, loop, hold last frame",
+      "example": "[Hide: Alice — fade-out]",
+      "paramSlots": [
+        { "id": "anim", "type": "uiAnim", "default": null },
+        { "id": "blocking", "type": "bool", "default": true },
+        { "id": "duration", "type": "duration", "default": null },
+        { "id": "loop", "type": "bool", "default": false },
+        { "id": "holdLastFrame", "type": "bool", "default": false }
+      ]
+    },
+    {
+      "id": "wait",
+      "compileType": "wait",
+      "tags": ["Wait", "Pause"],
+      "label": "Wait",
+      "bracket": true,
+      "pattern": "[Wait {seconds}s]",
+      "template": "[Wait 1s]",
+      "hint": "Wait for seconds (blocking step)",
+      "example": "[Wait 2s]"
+    },
+    {
+      "id": "effect",
+      "compileType": "effect",
+      "tags": ["Effect", "Screen Effect"],
+      "label": "Screen Effect",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Effect:]",
+      "hint": "Apply a screen effect preset from screen-effects/; optional `— Intensity` / `— Duration`; use Off to clear sustained effects",
+      "example": "[Effect: Memory — Intensity0.8 — Duration1]"
+    },
+    {
+      "id": "keySet",
+      "compileType": "keySet",
+      "tags": ["Set Flag", "Obtain Key"],
+      "label": "Set Flag",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Set Flag:]",
+      "hint": "Set a story flag (used by branch conditions)",
+      "example": "[Set Flag: helped_alice]"
+    },
+    {
+      "id": "keyRemove",
+      "compileType": "keyRemove",
+      "tags": ["Clear Flag", "Remove Key"],
+      "label": "Clear Flag",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Clear Flag:]",
+      "hint": "Clear a story flag",
+      "example": "[Clear Flag: helped_alice]"
+    },
+    {
+      "id": "loopBreak",
+      "compileType": "loopBreak",
+      "tags": ["Break Loop"],
+      "label": "Break Loop",
+      "bracket": true,
+      "hasArg": false,
+      "allowEmptyArg": true,
+      "template": "[Break Loop]",
+      "hint": "Exit the nearest enclosing loop block immediately",
+      "example": "[Break Loop]"
+    },
+    {
+      "id": "varSet",
+      "compileType": "varSet",
+      "tags": ["Set Var", "Set Variable"],
+      "label": "Set Variable",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Set Var:]",
+      "hint": "Assign a declared bool / int / double variable (name = value or name value)",
+      "example": "[Set Var: score = 0]"
+    },
+    {
+      "id": "varAdd",
+      "compileType": "varAdd",
+      "tags": ["Add Var", "Add Variable"],
+      "label": "Add Variable",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Add Var:]",
+      "hint": "Add to a declared int / double variable (name delta)",
+      "example": "[Add Var: score 10]"
+    },
+    {
+      "id": "jumpChapter",
+      "compileType": "jumpChapter",
+      "tags": ["Jump", "Jump Script"],
+      "label": "Jump Script",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Jump:]",
+      "insertTemplate": "[Jump: {chapter}]",
+      "hint": "Jump to another script in the project (may appear under a choice option)",
+      "example": "[Jump: Chapter 2]"
+    },
+    {
+      "id": "playEmbedStart",
+      "compileType": "playEmbedStart",
+      "tags": ["Start Minigame", "Play Start"],
+      "label": "Start Minigame",
+      "bracket": true,
+      "structured": true,
+      "template": "[Start Minigame: {playId}]",
+      "insertTemplate": "[Start Minigame: snake-game]",
+      "hint": "Start a minigame in the background layer (non-blocking; dialogue/sprites can run in parallel)",
+      "example": "[Start Minigame: snake-game — Score Variable: snake_score]",
+      "fields": {
+        "playId": { "required": true },
+        "scoreVar": { "labelTag": "scoreVar", "optional": true }
+      }
+    },
+    {
+      "id": "playEmbedEnd",
+      "compileType": "playEmbedEnd",
+      "tags": ["End Minigame", "Play End"],
+      "label": "End Minigame",
+      "bracket": true,
+      "structured": true,
+      "template": "[End Minigame: {playId}]",
+      "insertTemplate": "[End Minigame: snake-game — Score Variable: snake_score]",
+      "hint": "Close the minigame and write the latest score to a variable",
+      "example": "[End Minigame: snake-game — Score Variable: snake_score]",
+      "fields": {
+        "playId": { "required": true },
+        "scoreVar": { "labelTag": "scoreVar", "optional": true }
+      }
+    },
+    {
+      "id": "playEmbed",
+      "compileType": "playEmbed",
+      "tags": ["Minigame", "Play"],
+      "label": "Minigame",
+      "bracket": true,
+      "structured": true,
+      "template": "[Play: {playId}]",
+      "insertTemplate": "[Play: snake-game]",
+      "hint": "Blocking minigame until it ends; for parallel play use Start/End Minigame commands",
+      "example": "[Play: snake-game — Score Variable: snake_score]",
+      "fields": {
+        "playId": { "required": true },
+        "scoreVar": { "labelTag": "scoreVar", "optional": true }
+      }
+    },
+    {
+      "id": "extensionCall",
+      "compileType": "extensionCall",
+      "tags": ["扩展", "Extension"],
+      "label": "Extension",
+      "bracket": true,
+      "structured": true,
+      "template": "[扩展：{commandId}]",
+      "insertTemplate": "[扩展：my-command]",
+      "hint": "Invoke extension command registered in extensions/manifest.json",
+      "example": "[扩展：my-command — 参数：hello]",
+      "fields": {
+        "commandId": { "required": true },
+        "args": { "labelTag": "extensionArgs", "optional": true }
+      }
+    }
+  ],
+
+  "compiler": {
+    "listSeparator": ", ",
+    "positions": {
+      "start": "start",
+      "end": "end"
+    },
+    "messages": {
+      "sceneBorderWrongLength": "Scene border must be exactly {length} \"═\" characters ({position}): {line}",
+      "sceneBorderInvalid": "Invalid scene border ({position}): {line}",
+      "sceneNoteIncomplete": "Incomplete scene block: requires top and bottom border lines plus at least one \"Item: content\" line",
+      "sceneBorderCount": "Scene block must have exactly two border lines, found {count}",
+      "sceneBorderInside": "Scene block must not contain border lines internally: {line}",
+      "sceneNoteLineInvalid": "Each line in a scene block must be \"Item: content\"; unrecognized: {line}",
+      "sceneNoteEmpty": "Scene block must contain at least one annotation line (\"Item: content\")",
+      "bracketUnclosed": "Bracket command not closed (missing ]): {line}",
+      "choiceMustStart": "Choice block must start with [{openTag}:]",
+      "choiceMustEnd": "Choice block must end with ] on its own line",
+      "choiceOpenParseFail": "Cannot parse choice block opener: {line}",
+      "choiceOptionEmpty": "Choice option text cannot be empty",
+      "choiceOptionPrefixRequired": "Choice options must start with {prefix}; unrecognized: {line}",
+      "choiceOptionMin": "Choice block needs at least {min} option(s) starting with {prefix}",
+      "choiceOptionMax": "Choice block allows at most {max} options (currently {count})",
+      "sceneBorderInStep": "Scene border must be its own block, not mixed into a step: {line}",
+      "sceneBorderInvalidInStep": "Invalid scene border (expected {length} \"═\" characters): {line}",
+      "choiceStandaloneBlock": "\"{openTag}\" must be its own block: start with [{openTag}: prompt], end with ] on its own line",
+      "choiceInvalidSyntax": "Invalid choice syntax; use [{openTag}: prompt / {prefix} option / {close}]",
+      "lineUnrecognized": "Unrecognized line: {line}",
+      "choiceUnclosed": "Choice block not closed; end with ] on its own line",
+      "ifBlockMustStart": "If block must start with [{openTag}: condition]",
+      "ifBlockMustEnd": "If block must end with ] on its own line",
+      "ifBlockOpenParseFail": "Cannot parse if block opener: {line}",
+      "ifBlockExprRequired": "If block opener must include a condition expression",
+      "ifBlockElifExprRequired": "Else If branch must include a condition expression",
+      "ifBlockElseNoExpr": "Else branch must not include a condition expression",
+      "ifBlockBranchAfterElse": "No branches allowed after Else",
+      "ifBlockStandaloneBlock": "\"{openTag}\" must be its own block: start with [{openTag}: condition], end with ] on its own line",
+      "ifBlockInvalidSyntax": "Invalid if syntax; use [{openTag}: condition / {elifPrefix} condition / {elsePrefix} / {close}]",
+      "ifBlockUnclosed": "If block not closed; end with ] on its own line",
+      "ifBlockExprInvalid": "Invalid condition expression: {error}",
+      "ifBlockUnknownVar": "Condition references undeclared variable \"{name}\"",
+      "loopBlockMustStart": "Loop block must start with [{openTag}: condition or count]",
+      "loopBlockMustEnd": "Loop block must end with ] on its own line",
+      "loopBlockOpenParseFail": "Cannot parse loop block opener: {line}",
+      "loopBlockConditionRequired": "Loop opener must include a condition expression or \"N times\"",
+      "loopBlockCountInvalid": "Loop count must be a positive integer (e.g. 3 times)",
+      "loopBlockStandaloneBlock": "\"{openTag}\" must be its own block: start with [{openTag}: condition] or [{openTag}: N times], end with ] on its own line",
+      "loopBlockInvalidSyntax": "Invalid loop syntax; use [{openTag}: condition / {openTag}: N times / {close}]",
+      "loopBlockUnclosed": "Loop block not closed; end with ] on its own line",
+      "loopBlockExprInvalid": "Invalid loop condition expression: {error}",
+      "loopBlockUnknownVar": "Loop condition references undeclared variable \"{name}\"",
+      "varAssignParseFail": "Cannot parse variable command: {line}",
+      "varNameUnknown": "Variable \"{name}\" is not declared in the project variable list",
+      "varSetTypeInvalid": "Variable \"{name}\" has type {type}; [Set Var] is not allowed",
+      "varAddTypeInvalid": "Variable \"{name}\" has type {type}; [Add Var] only supports int / double",
+      "varValueInvalid": "Invalid value for variable \"{name}\": {value}",
+      "spriteShowParseFail": "Cannot parse show sprite command: {line}",
+      "spriteChangeParseFail": "Cannot parse change sprite command: {line}",
+      "attachedUiAnimUnknown": "UI animation \"{name}\" not found ({known})",
+      "attachedUiAnimAmbiguous": "UI animation \"{name}\" matches multiple layers ({layers})",
+      "waitParseFail": "Cannot parse wait command: {line}",
+      "argNameEmpty": "{tag} name cannot be empty",
+      "jumpChapterUnknown": "Script \"{chapter}\" is not in the project script list ({known})",
+      "playEmbedParseFail": "Cannot parse minigame command: {line}",
+      "playEmbedUnknown": "Minigame \"{playId}\" is not listed in extensions/manifest.json ({known})",
+      "extensionCallParseFail": "Cannot parse extension command: {line}",
+      "extensionCallUnknown": "Extension command \"{commandId}\" is not listed in extensions/manifest.json ({known})",
+      "animationPlayUnknown": "Animation \"{name}\" is not listed in animations/index.json ({known})",
+      "animationPlayParseFail": "Cannot parse animation play command: {line}",
+      "animationPlayTokenInvalid": "Invalid animation parameter \"{token}\" (slot {slot}: {expected})",
+      "videoPlayParseFail": "Cannot parse video play command: {line}",
+      "videoPlayTokenInvalid": "Invalid video parameter \"{token}\" ({slot}: {expected})",
+      "animationStopUnknown": "Animation \"{name}\" is not listed in animations/index.json ({known})",
+      "uiAnimationPlayUnknown": "UI animation \"{name}\" is not listed for layer \"{layer}\" ({known})",
+      "uiAnimationPlayParseFail": "Cannot parse Play UI Animation: {line}",
+      "uiAnimationLayerMismatch": "UI animation \"{name}\" does not belong to layer \"{layer}\"",
+      "uiAnimationStopUnknown": "UI animation \"{name}\" is not listed for layer \"{layer}\" ({known})",
+      "sceneCameraPlayUnknown": "Scene camera animation \"{name}\" is not listed in animations/index.json ({known})",
+      "sceneCameraPlayParseFail": "Cannot parse Play Scene Camera: {line}",
+      "sceneCameraStopUnknown": "Scene camera animation \"{name}\" does not exist ({known})",
+      "effectUnknown": "Screen effect \"{name}\" is not listed in screen-effects/index.json ({known})",
+      "effectParseFail": "Cannot parse screen effect: {line}",
+      "effectParamInvalid": "Invalid screen effect parameter \"{token}\" ({slot}: {expected})",
+      "effectParamUnknown": "Unrecognized screen effect parameter: {token}",
+      "transitionUnknown": "Transition \"{name}\" is not listed in transitions/index.json ({known})",
+      "bgParamUnknown": "Unrecognized background parameter: {token}",
+      "bgTransitionEmpty": "Transition name cannot be empty",
+      "bgDurationInvalid": "Background transition duration must be a number followed by s, e.g. 0.6s: {token}",
+      "bgDurationWithoutTransition": "Write the transition name before the duration (e.g. Dissolve 0.6s)",
+      "layerUnknown": "Layer \"{name}\" is not in ui.json game screen layers ({known})",
+      "layerNameAmbiguous": "Layer name \"{name}\" matches multiple layers; use a more specific name",
+      "keyNameEmpty": "Flag name cannot be empty",
+      "keyNameInvalid": "Flag name \"{key}\" is invalid (letters, digits, CJK, underscore, hyphen)",
+      "keyNameTypeInvalid": "Variable \"{name}\" has type {type}; [Set/Clear Flag] is not allowed",
+      "bracketParseFail": "Cannot parse [{tag}] command: {line}"
+    },
+    "syntax": {
+      "compileErrorLabel": "Compile error",
+      "compileErrorHint": "Check that this line matches the expected syntax",
+      "choiceCloseLabel": "Choice close",
+      "choiceCloseHint": "End the choice block",
+      "ifBlockCloseLabel": "If block close",
+      "ifBlockCloseHint": "End the if block",
+      "ifBlockElifLabel": "Else If",
+      "ifBlockElifHintOk": "Write condition after - Else If:",
+      "ifBlockElifHintEmpty": "Enter Else If condition",
+      "ifBlockElifExample": "- Else If: var >= 10",
+      "ifBlockElseLabel": "Else",
+      "ifBlockElseHint": "Else branch; write steps below",
+      "ifBlockElseExample": "- Else",
+      "loopBlockCloseLabel": "Loop block close",
+      "loopBlockCloseHint": "End the loop block",
+      "syntaxLabel": "Syntax",
+      "emptyHint": "Blank line = next step. Put multiple commands on consecutive lines within one step; do not leave blank lines between them.",
+      "sceneBorderLabel": "Scene block border",
+      "sceneBorderHintOk": "═══ wraps a scene block. Optionally fill Scene/Time to play the title banner; unrelated to background",
+      "sceneBorderHintWrongLength": "Border must be exactly {length} \"═\" characters",
+      "sceneInvalidLabel": "Scene note item",
+      "sceneInvalidHint": "Write \"Item: content\" per line; item names are free-form",
+      "sceneNoteItemLabel": "Note item",
+      "sceneNoteItemHint": "Custom note item; does not trigger the title banner",
+      "sceneNoteItemExample": "Notes: Aoi's first visit",
+      "choiceOptionLabel": "Choice option",
+      "choiceOptionHintOk": "Write option text after -",
+      "choiceOptionHintEmpty": "Enter option text",
+      "choiceOptionExample": "- Follow along",
+      "continuationLabel": "Continuation",
+      "continuationHint": "Leading indent merges this line with the previous dialogue line",
+      "continuationExample": "    Walk around the park and grab an ice cream…",
+      "unknownLabel": "Unknown",
+      "unknownHint": "Unrecognized. Use [commands], dialogue, or ═══ scene blocks (writer annotations)",
+      "completionCharacterName": "Character",
+      "completionDialogue": "Dialogue",
+      "completionScriptName": "Script name",
+      "completionLayerName": "UI layer",
+      "completionUiAnimationName": "UI animation",
+      "completionSceneCameraName": "Scene camera animation",
+      "completionScreenEffectName": "Screen effect",
+      "errorLabelWithLine": "Compile error · line {line}",
+      "errorSuggestSuffix": " → suggestion: "
+    }
+  },
+
+  "deprecated": [
+    {
+      "tags": ["Jump Chapter"],
+      "message": "Use [Jump: script name] instead",
+      "useCommand": "jumpChapter"
+    },
+    {
+      "tags": ["Key", "Mark"],
+      "partialMatch": true,
+      "message": "Use [Set Flag: name] or [Clear Flag: name]",
+      "useCommands": ["keySet", "keyRemove"]
+    }
+  ],
+
+  "editor": {
+    "toolbar": {
+      "scene": "Scene",
+      "step": "New Step",
+      "say": "Dialogue",
+      "sprite": "Sprite",
+      "spriteShow": "Show Sprite",
+      "spriteChange": "Change Sprite",
+      "spriteHide": "Hide Sprite",
+      "bg": "Background",
+      "image": "Image",
+      "imageShow": "Show Image",
+      "imageHide": "Hide Image",
+      "video": "Video",
+      "videoPlay": "Play Video",
+      "videoStop": "Stop Video",
+      "animationPlay": "Play Animation",
+      "animationStop": "Stop Animation",
+      "uiAnimationPlay": "Play UI Animation",
+      "uiAnimationStop": "Stop UI Animation",
+      "sceneCameraPlay": "Play Scene Camera",
+      "sceneCameraStop": "Stop Scene Camera",
+      "layerHide": "Hide Layer",
+      "layerShow": "Show Layer",
+      "bgm": "BGM",
+      "bgmPlay": "Play BGM",
+      "bgmStop": "Stop BGM",
+      "se": "SE",
+      "wait": "Wait",
+      "effect": "Effect",
+      "choice": "Choice",
+      "ifBlock": "If",
+      "loopBlock": "Loop",
+      "loopBreak": "Break Loop",
+      "varSet": "Set Variable",
+      "varAdd": "Add Variable",
+      "keySet": "Set Flag",
+      "keyRemove": "Clear Flag",
+      "jumpChapter": "Jump",
+      "playEmbedStart": "Start Minigame",
+      "playEmbedEnd": "End Minigame",
+      "playEmbed": "Minigame",
+      "extensionCall": "Extension"
+    }
+  }
+}

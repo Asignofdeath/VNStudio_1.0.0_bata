@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>调试运行</title>
+  <link rel="stylesheet" href="css/debug-player.css">
+</head>
+<body>
+  <div class="dp-app">
+    <header class="dp-header">
+      <span class="dp-title" id="dp-title">调试运行</span>
+      <span class="dp-status" id="dp-status">等待游戏加载…</span>
+    </header>
+    <div class="dp-body">
+      <div class="dp-game-wrap">
+        <iframe id="game-frame" class="dp-game-frame" title="游戏预览"></iframe>
+      </div>
+      <aside class="dp-panel">
+        <div class="dp-panel-head">调试</div>
+        <div class="dp-mode" id="dp-mode-label">跃进至断点区间</div>
+        <div class="dp-meta">
+          <div><span class="dp-label">剧本</span><span id="dp-chapter">—</span></div>
+          <div><span class="dp-label">步骤</span><span id="dp-step">—</span></div>
+          <div><span class="dp-label">源码行</span><span id="dp-lines">—</span></div>
+        </div>
+        <div class="dp-actions">
+          <button type="button" class="dp-btn dp-btn-primary" id="btn-continue" disabled>下一步</button>
+        </div>
+        <div class="dp-state">
+          <div class="dp-state-title">钥匙</div>
+          <pre id="dp-keys" class="dp-dump">{}</pre>
+          <div class="dp-state-title">变量</div>
+          <pre id="dp-vars" class="dp-dump">{}</pre>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <script src="js/script-debug.js?v=5"></script>
+  <script src="js/debug-player.js?v=5"></script>
+</body>
+</html>

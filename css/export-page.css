@@ -1,0 +1,366 @@
+/* 导出页面 — 发行信息与打包选项 */
+
+.ep-app {
+  min-height: 100vh;
+  background: var(--vn-bg);
+  display: flex;
+  flex-direction: column;
+}
+
+.ep-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--vn-border);
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(15, 20, 26, 0.96);
+  backdrop-filter: blur(8px);
+}
+
+.ep-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ep-back {
+  color: var(--vn-muted);
+  text-decoration: none;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.ep-back:hover {
+  color: var(--vn-accent);
+}
+
+.ep-title {
+  font-family: "Noto Serif SC", SimSun, serif;
+  font-size: 20px;
+  color: #fff;
+  letter-spacing: 0.06em;
+}
+
+.ep-subtitle {
+  font-size: 12px;
+  color: var(--vn-muted);
+  margin-top: 2px;
+}
+
+.ep-toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ep-btn {
+  padding: 8px 16px;
+  border: 1px solid var(--vn-border);
+  border-radius: 6px;
+  background: #1e2630;
+  color: var(--vn-text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ep-btn:hover {
+  border-color: var(--vn-accent);
+  color: var(--vn-accent);
+}
+
+.ep-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ep-btn-primary {
+  background: rgba(196, 168, 130, 0.15);
+  border-color: rgba(196, 168, 130, 0.45);
+  color: var(--vn-accent);
+}
+
+.ep-main {
+  flex: 1;
+  padding: 24px;
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.ep-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .ep-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ep-panel {
+  padding: 20px;
+  border: 1px solid var(--vn-border);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.ep-panel-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: #e6edf3;
+  font-weight: 600;
+}
+
+.ep-panel-title--sub {
+  margin-top: 24px;
+}
+
+.ep-panel-desc {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: var(--vn-muted);
+  line-height: 1.5;
+}
+
+.ep-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.ep-launch-hint {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: var(--vn-muted);
+}
+
+.ep-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.ep-icon-preview {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border: 1px solid var(--vn-border);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.ep-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--vn-border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--vn-text);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.ep-icon-btn:hover {
+  border-color: rgba(196, 168, 130, 0.45);
+  background: rgba(196, 168, 130, 0.05);
+}
+
+.ep-splash-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+.ep-field-label {
+  font-size: 12px;
+  color: var(--vn-muted);
+  margin-right: 4px;
+}
+
+.ep-option--inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--vn-text);
+  cursor: pointer;
+}
+
+.ep-splash-video-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.ep-splash-video-name {
+  font-size: 12px;
+  color: var(--vn-muted);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ep-splash-skippable {
+  margin-left: 4px;
+}
+
+.ep-staff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.ep-field--full {
+  grid-column: 1 / -1;
+}
+
+.ep-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--vn-muted);
+}
+
+.ep-field input {
+  padding: 9px 11px;
+  border: 1px solid var(--vn-border);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.15);
+  color: var(--vn-text);
+  font-size: 13px;
+}
+
+.ep-field input:focus {
+  outline: none;
+  border-color: rgba(196, 168, 130, 0.55);
+}
+
+.ep-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ep-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--vn-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.ep-option:hover {
+  border-color: rgba(196, 168, 130, 0.45);
+  background: rgba(196, 168, 130, 0.05);
+}
+
+.ep-option input {
+  margin-top: 3px;
+  accent-color: var(--vn-accent);
+  flex-shrink: 0;
+}
+
+.ep-option strong {
+  display: block;
+  color: #e6edf3;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.ep-option small {
+  display: block;
+  color: var(--vn-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ep-option--checkbox {
+  border-style: dashed;
+}
+
+.ep-status {
+  margin: 20px 0 0;
+  font-size: 13px;
+  color: var(--vn-muted);
+  min-height: 1.4em;
+  white-space: pre-wrap;
+}
+
+.ep-status-ok {
+  color: #8bc49a;
+}
+
+.ep-status-err {
+  color: #e08a8a;
+}
+
+.ep-progress {
+  margin: 16px 0 0;
+  padding: 14px 16px 14px 28px;
+  border: 1px solid var(--vn-border);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.12);
+  list-style: none;
+  counter-reset: ep-step;
+}
+
+.ep-progress[hidden] {
+  display: none;
+}
+
+.ep-progress-item {
+  position: relative;
+  padding: 6px 0 6px 8px;
+  font-size: 13px;
+  color: var(--vn-muted);
+  line-height: 1.45;
+}
+
+.ep-progress-item::before {
+  counter-increment: ep-step;
+  content: counter(ep-step) ".";
+  position: absolute;
+  left: -20px;
+  color: var(--vn-muted);
+}
+
+.ep-progress-item--active {
+  color: #e6edf3;
+  font-weight: 500;
+}
+
+.ep-progress-item--active::before {
+  color: var(--vn-accent);
+}
+
+.ep-progress-item--done {
+  color: #8bc49a;
+}
+
+.ep-progress-item--done::before {
+  content: "✓";
+  color: #8bc49a;
+}

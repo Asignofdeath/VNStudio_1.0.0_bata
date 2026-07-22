@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-studio-key="variables.documentTitle">变量</title>
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/variables-panel.css">
+</head>
+<body>
+  <div class="vp-app">
+    <header class="vp-header">
+      <div class="vp-header-left">
+        <a href="#" class="vp-back" id="btn-back" data-studio-key="variables.back">‹ 工作台</a>
+        <div>
+          <div class="vp-title" id="page-title" data-studio-key="variables.documentTitle">变量</div>
+          <div class="vp-subtitle" id="page-subtitle" data-studio-key="variables.pageSubtitle">钥匙、布尔、整数、浮点</div>
+        </div>
+      </div>
+      <div class="vp-toolbar">
+        <button type="button" class="vp-btn vp-btn-primary" id="btn-add" data-studio-key="variables.addVariable">添加变量</button>
+      </div>
+    </header>
+
+    <main class="vp-main">
+      <p class="vp-hint" data-studio-key="variables.hint" data-studio-html>
+        四种变量类型彼此独立：<strong>钥匙</strong>（Key）用于剧本 <code>[钥匙获得/移除：名称]</code>；
+        <strong>布尔</strong>、<strong>整数</strong>、<strong>浮点</strong> 为常规变量（剧本读写后续支持）。
+        使用前请在本页声明变量。
+      </p>
+      <div id="table-host"></div>
+      <p class="vp-status" id="status-line"></p>
+    </main>
+  </div>
+
+  <div class="vp-modal-overlay" id="add-modal" hidden>
+    <div class="vp-modal" role="dialog" aria-labelledby="add-modal-title">
+      <h2 class="vp-modal-title" id="add-modal-title" data-studio-key="variables.modal.title">添加变量</h2>
+      <label class="vp-field">
+        <span class="vp-field-label" data-studio-key="variables.modal.nameLabel">变量名</span>
+        <input type="text" class="vp-field-input" id="add-name" data-studio-key="variables.modal.namePlaceholder" data-studio-attr="placeholder" placeholder="例如 helped_alice、money" autocomplete="off">
+      </label>
+      <label class="vp-field">
+        <span class="vp-field-label" data-studio-key="variables.modal.typeLabel">类型</span>
+        <select class="vp-field-input" id="add-type">
+          <option value="key">钥匙（Key）</option>
+          <option value="bool">布尔</option>
+          <option value="int">整数</option>
+          <option value="double">浮点</option>
+        </select>
+      </label>
+      <label class="vp-field" id="add-default-wrap">
+        <span class="vp-field-label" id="add-default-label" data-studio-key="variables.modal.initialState">初始状态</span>
+        <select class="vp-field-input" id="add-key-default" hidden>
+          <option value="false">未持有</option>
+          <option value="true">持有</option>
+        </select>
+        <input type="text" class="vp-field-input" id="add-num-default" hidden value="0" autocomplete="off">
+        <select class="vp-field-input" id="add-bool-default" hidden>
+          <option value="false">假</option>
+          <option value="true">真</option>
+        </select>
+      </label>
+      <label class="vp-field">
+        <span class="vp-field-label" data-studio-key="variables.modal.noteLabel">备注（可选）</span>
+        <input type="text" class="vp-field-input" id="add-note" data-studio-key="variables.modal.notePlaceholder" data-studio-attr="placeholder" placeholder="用途说明" autocomplete="off">
+      </label>
+      <p class="vp-modal-err" id="add-modal-err" hidden></p>
+      <div class="vp-modal-actions">
+        <button type="button" class="vp-btn" id="add-cancel" data-studio-key="variables.modal.cancel">取消</button>
+        <button type="button" class="vp-btn vp-btn-primary" id="add-confirm" data-studio-key="variables.modal.create">创建</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/games-registry.js"></script>
+  <script src="js/game-store.js"></script>
+  <script src="js/project-loader.js"></script>
+  <script src="js/locales/locales-bundle.js?v=9"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/variable-core.js?v=2"></script>
+  <script src="js/writing-return.js?v=5"></script>
+  <script src="js/variables-panel.js?v=3"></script>
+</body>
+</html>

@@ -31,6 +31,7 @@
   let animationRuntime = null;
   let uiLayerAnimationRuntime = null;
   let sceneCameraAnimationRuntime = null;
+  let parallaxRuntime = null;
   let screenEffectRuntime = null;
   let masterScriptData = null;
   let scriptLanEntries = null;
@@ -203,6 +204,16 @@
         saveScreen.close();
         if (data.chapterId === chapterId) {
           const applied = VNSave.applyToEngine(data, engine);
+          if (engine.sceneCameraPose && sceneCameraAnimationRuntime) {
+            sceneCameraAnimationRuntime.setPose(engine.sceneCameraPose);
+          } else {
+            sceneCameraAnimationRuntime?.reset();
+          }
+          if (typeof engine.parallaxEnabled === "boolean") {
+            parallaxRuntime?.setEnabled(engine.parallaxEnabled);
+          } else {
+            parallaxRuntime?.setEnabled(true);
+          }
           engine.start(applied.stepIndex);
           return;
         }
@@ -246,8 +257,50 @@
     const locale =
       typeof VNSettings !== "undefined" ? VNSettings.read().locale : undefined;
     const copy = UICore.getHudRuntimeCopy(runtimeUiConfig, locale);
-    setHudRoleText("control-auto-deco-label", copy.auto);
-    setHudRoleText("control-skip-deco-label", copy.skip);
+    const settings =
+      typeof VNSettings !== "undefined"
+        ? VNSettings.read()
+        : { autoMode: false, skipMode: "off" };
+    const autoOn = settings.autoMode === true;
+    const skipMode = settings.skipMode || "off";
+
+    const autoOff = copy.auto || "自动";
+    let autoOnLabel = autoOff;
+    let skipOff = copy.skip || "跳过";
+    let skipOnLabel = skipOff;
+    if (typeof GameLocale !== "undefined") {
+      autoOnLabel = GameLocale.getText("hud.auto.on") || `${autoOff}·开`;
+      if (skipMode === "read") {
+        skipOnLabel = GameLocale.getText("hud.skip.read") || "已读";
+      } else if (skipMode === "all") {
+        skipOnLabel = GameLocale.getText("hud.skip.all") || "全部";
+      } else {
+        skipOnLabel = GameLocale.getText("hud.skip.all") || "全部";
+      }
+    } else {
+      autoOnLabel = `${autoOff}·开`;
+      skipOnLabel = skipMode === "read" ? "已读" : "全部";
+    }
+
+    setHudRoleText("control-auto-off-deco-label", autoOff);
+    setHudRoleText("control-auto-on-deco-label", autoOnLabel);
+    setHudRoleText("control-skip-off-deco-label", skipOff);
+    setHudRoleText("control-skip-on-deco-label", skipOnLabel);
+
+    const autoTitle = autoOn ? autoOnLabel : autoOff;
+    const skipTitle = skipMode === "off" ? skipOff : skipOnLabel;
+    document
+      .querySelectorAll('[data-internal-role="control-auto-hit"]')
+      .forEach((el) => {
+        el.setAttribute("aria-pressed", autoOn ? "true" : "false");
+        el.title = autoTitle;
+      });
+    document
+      .querySelectorAll('[data-internal-role="control-skip-hit"]')
+      .forEach((el) => {
+        el.setAttribute("aria-pressed", skipMode !== "off" ? "true" : "false");
+        el.title = skipTitle;
+      });
   }
 
   function syncGameHudState() {
@@ -257,20 +310,20 @@
         : { autoMode: false, skipMode: "off" };
     const autoOn = settings.autoMode === true;
     const skipOn = settings.skipMode !== "off";
-    document
-      .querySelectorAll('[data-internal-role="control-auto-deco-bg"]')
-      .forEach((el) => el.classList.toggle("is-active", autoOn));
-    document
-      .querySelectorAll('[data-internal-role="control-skip-deco-bg"]')
-      .forEach((el) => el.classList.toggle("is-active", skipOn));
+    const hud = document.getElementById("game-hud");
+    if (typeof UICore !== "undefined" && UICore.applyGameHudToggleVisibility) {
+      UICore.applyGameHudToggleVisibility(hud, { autoOn, skipOn });
+    }
     applyHudLabels();
   }
 
   function toggleAutoMode() {
     if (typeof VNSettings === "undefined") return;
     const cur = VNSettings.read();
-    VNSettings.patch({ autoMode: !cur.autoMode });
+    const next = !cur.autoMode;
+    VNSettings.patch({ autoMode: next });
     syncGameHudState();
+    if (next) engine?.nudgePlaybackMode?.();
   }
 
   function cycleSkipMode() {
@@ -281,6 +334,7 @@
     const next = order[(idx + 1) % order.length];
     VNSettings.patch({ skipMode: next });
     syncGameHudState();
+    if (next !== "off") engine?.nudgePlaybackMode?.();
   }
 
   function initGameHud(uiConfig) {
@@ -340,7 +394,20 @@
 
   function initSceneCameraAnimationRuntime() {
     if (typeof VNSceneCamera === "undefined") return null;
-    return VNSceneCamera.create();
+    return VNSceneCamera.create({
+      onPoseChange(pose) {
+        if (engine) engine.sceneCameraPose = pose ? { ...pose } : null;
+        parallaxRuntime?.syncFromPose(pose);
+      },
+    });
+  }
+
+  function initParallaxRuntime() {
+    if (typeof VNParallax === "undefined") return null;
+    return VNParallax.create({
+      enabled: true,
+      getRoot: () => document.getElementById("scene-stack") || document,
+    });
   }
 
   function initTransitionRuntime() {
@@ -360,6 +427,7 @@
     const gradeOverlay = document.getElementById("scene-grade-overlay");
     const effectLayer = document.getElementById("effect-layer");
     const particleCanvas = document.getElementById("particle-layer");
+    const materialCanvas = document.getElementById("material-layer");
     if (!shakeHost || !sceneStack) return null;
     return VNScreenEffect.create({
       shakeHost,
@@ -367,6 +435,7 @@
       gradeOverlay,
       effectLayer,
       particleCanvas,
+      materialCanvas,
       resolveTextureUrl: (name) => {
         if (!name || typeof ResourceCore === "undefined") return "";
         const hit = ResourceCore.resolveImage(resourceRegistry, name);
@@ -438,17 +507,21 @@
     settingsScreen = SettingsUI.create({
       screenEl: settingsScreenEl,
       uiConfig,
-      onChange: applySettingsToAudio,
+      onChange(settings) {
+        applySettingsToAudio(settings);
+        syncGameHudState();
+      },
       onLocaleChange() {
         if (typeof GameLocale !== "undefined") GameLocale.syncDocumentLang();
         applyToolbarLabels();
-        applyHudLabels();
+        syncGameHudState();
         saveScreen?.refreshLocale?.();
         settingsScreen?.refreshLocale?.();
         historyScreen?.refreshLocale?.();
         reloadScriptLocale();
       },
       onClose() {
+        syncGameHudState();
         if (wasRunningBeforeSettingsUI && !isDebug) {
           engine.start(engine.stepIndex);
         }
@@ -643,6 +716,22 @@
       onSceneCameraStop(cmd) {
         sceneCameraAnimationRuntime?.stop(cmd);
       },
+      async onSceneCameraSnap(cmd) {
+        if (!sceneCameraAnimationRuntime) return;
+        if (cmd?.reset) {
+          sceneCameraAnimationRuntime.reset();
+          return;
+        }
+        await sceneCameraAnimationRuntime.snapToEnd(cmd);
+      },
+      onParallaxSet(cmd) {
+        const enabled = cmd?.enabled !== false;
+        if (engine) engine.parallaxEnabled = enabled;
+        parallaxRuntime?.setEnabled(enabled);
+        if (enabled && sceneCameraAnimationRuntime) {
+          parallaxRuntime?.syncFromPose(sceneCameraAnimationRuntime.getPose());
+        }
+      },
       async onExtensionCall(cmd) {
         if (typeof VNExtension === "undefined") return;
         await VNExtension.executeExtensionCall(cmd, engine);
@@ -760,6 +849,17 @@
     window.VNUiAnimation = uiLayerAnimationRuntime;
     sceneCameraAnimationRuntime = initSceneCameraAnimationRuntime();
     window.VNSceneCamera = sceneCameraAnimationRuntime;
+    parallaxRuntime = initParallaxRuntime();
+    window.VNParallax = parallaxRuntime;
+    if (renderer) {
+      renderer.onBackgroundApplied = () => {
+        if (parallaxRuntime && sceneCameraAnimationRuntime) {
+          parallaxRuntime.syncFromPose(sceneCameraAnimationRuntime.getPose());
+        } else {
+          parallaxRuntime?.refresh();
+        }
+      };
+    }
     applySettingsToAudio(VNSettings.read());
     initGameHud(runtimeUiConfig);
     applyToolbarLabels();
@@ -1253,6 +1353,12 @@
         }
         const applied = VNSave.applyToEngine(saved, engine);
         if (applied.stepIndex > 0) startIndex = applied.stepIndex;
+        if (engine.sceneCameraPose && sceneCameraAnimationRuntime) {
+          sceneCameraAnimationRuntime.setPose(engine.sceneCameraPose);
+        }
+        if (typeof engine.parallaxEnabled === "boolean" && parallaxRuntime) {
+          parallaxRuntime.setEnabled(engine.parallaxEnabled);
+        }
       }
     } else if (flowGraph) {
       applyFlowPositionForChapter(flowGraph, chapterId);

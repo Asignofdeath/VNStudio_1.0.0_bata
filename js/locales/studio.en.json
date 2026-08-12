@@ -1,5 +1,19 @@
 {
   "version": 1,
+  "moduleTabs": {
+    "aria": "Module navigation",
+    "leaveConfirm": "You have unsaved changes. Leave this page anyway?",
+    "scripts": "Script",
+    "writing": "Writing",
+    "flow": "Flow",
+    "resources": "Assets",
+    "ui": "UI",
+    "animation": "Anim",
+    "screenEffect": "FX",
+    "variables": "Vars",
+    "playExt": "Play",
+    "aiChat": "AI"
+  },
   "locale": "en",
   "label": "English",
   "scriptEditor": {
@@ -28,10 +42,12 @@
       "charTitle": "Character",
       "noChar": "(no character)",
       "addChar": "Add character",
+      "removeChar": "Remove character",
       "noCharYet": "(add a character first)",
       "exprTitle": "Expression",
       "noExpr": "(no expression)",
       "addExpr": "Add expression",
+      "removeExpr": "Remove expression",
       "noExprYet": "(add an expression first)"
     },
     "syntaxKind": "Syntax",
@@ -139,6 +155,8 @@
       "promptExprName": "Expression name:",
       "exprNameRequired": "Expression name cannot be empty",
       "exprExists": "That expression already exists",
+      "removeCharConfirm": "Remove character \"{name}\" from the project?\n(Existing script text will not be changed automatically.)",
+      "removeExprConfirm": "Remove expression \"{name}\" from the project?\n(Existing script text will not be changed automatically.)",
       "nameExists": "That name already exists",
       "renameFailed": "Rename failed: {message}",
       "promptRename": "Rename to:",
@@ -340,11 +358,11 @@
       },
       "screenEffect": {
         "label": "Screen Effects",
-        "desc": "Color grading, screen shake, and flash overlays"
+        "desc": "Color grading, stylization, material maps, and particles"
       },
       "playExt": {
         "label": "Minigames",
-        "desc": "Embed HTML / Godot 4.x 2D minigames and script commands"
+        "desc": "Custom play screens, embedded interactions, and script commands"
       },
       "aiChat": {
         "label": "AI Assistant",
@@ -724,7 +742,9 @@
       "image": "Images",
       "bgm": "BGM",
       "se": "SFX",
-      "voice": "Voice"
+      "voice": "Voice",
+      "bgGroup": "BG Groups",
+      "video": "Video"
     },
     "form": {
       "displayName": "Display name",
@@ -741,7 +761,15 @@
       "addSpineExpression": "Add mapping",
       "removeSpineExpression": "Remove",
       "spineLicenseNote": "Before shipping a game with Spine, ensure you comply with Esoteric Software's Spine license.",
-      "upload": "Upload & register"
+      "upload": "Upload & register",
+      "saveBgGroup": "Save BG group",
+      "bgGroupLayers": "Planes (far → near)",
+      "planeId": "Plane ID",
+      "planeImage": "Image name",
+      "planeZ": "Z",
+      "planeDepth": "Depth",
+      "addBgLayer": "Add plane",
+      "removeBgLayer": "Remove plane"
     },
     "tabsMeta": {
       "sprite": {
@@ -754,9 +782,9 @@
       },
       "image": {
         "nameLabel": "Image name",
-        "namePlaceholder": "Must match names in [背景：…] / [图片打开：…] in scripts",
+        "namePlaceholder": "Same as [图片打开：…] or BG group plane refs",
         "fileLabel": "Image file",
-        "hint": "Register an <strong>image name</strong> and upload. Use <code>[背景：名称]</code>, <code>[图片打开：名称]</code> / <code>[图片关闭：名称]</code> in scripts; adjust layout in the UI editor image layer."
+        "hint": "Register an <strong>image name</strong> and upload. Used by <code>[图片打开：名称]</code> or as a plane in a <strong>BG group</strong>."
       },
       "bgm": {
         "nameLabel": "BGM name",
@@ -775,6 +803,18 @@
         "namePlaceholder": "Must match names in dialogue — Voice: …",
         "fileLabel": "Audio file",
         "hint": "Register a <strong>voice name</strong> and upload audio. Bind in dialogue with <code>Speaker: \"…\" — Voice: name</code>. History avatars: import an image whose <strong>name matches the character name</strong>."
+      },
+      "bgGroup": {
+        "nameLabel": "BG group name",
+        "namePlaceholder": "Same as [背景：…] in scripts",
+        "fileLabel": "",
+        "hint": "Register a <strong>BG group</strong>: pick uploaded images as far/mid/near planes. Scripts use <code>[背景：组名]</code>; layout each plane on the Background layer in the UI editor."
+      },
+      "video": {
+        "nameLabel": "Video name",
+        "namePlaceholder": "Same as [视频播放：…]",
+        "fileLabel": "Video file",
+        "hint": "Register a <strong>video name</strong> and upload. Scripts use <code>[视频播放：名称]</code>."
       }
     },
     "empty": {
@@ -783,13 +823,26 @@
       "image": "No images yet. Upload an image and enter a name.",
       "bgm": "No BGM yet.",
       "se": "No SFX yet.",
-      "voice": "No voice clips yet."
+      "voice": "No voice clips yet.",
+      "bgGroup": "No BG groups yet. Upload plane images under Images, then assemble a group here.",
+      "video": "No videos yet."
     },
     "delete": "Delete",
     "editSpine": "Edit mappings",
     "spineCard": {
       "expressions": "{count} expression mappings"
     },
+    "newGroup": "New group",
+    "uploadToGroup": "Upload to group",
+    "ungrouped": "Ungrouped",
+    "moveToGroup": "Move to",
+    "newSubGroup": "Sub-group",
+    "renameGroup": "Rename",
+    "deleteGroup": "Delete group",
+    "groupEmpty": "(empty group)",
+    "groupItemCount": "{count} items",
+    "promptNewGroupName": "Group name",
+    "promptRenameGroupName": "New group name",
     "messages": {
       "gameNotFound": "Game not found. Open from the <a href=\"studio.html\" style=\"color:#c4a882\">game list</a>.",
       "needServerUpload": "Start Wheel of Fate via start.bat to upload resources.",
@@ -808,13 +861,33 @@
       "needServerDelete": "Start Studio via start.bat before deleting.",
       "deleted": "Deleted.",
       "deleteFailed": "Delete failed",
-      "readFileFailed": "Failed to read file"
+      "readFileFailed": "Failed to read file",
+      "deleteBgGroupConfirm": "Delete this BG group entry? Referenced image files are kept.",
+      "noImagesForBgLayer": "(upload images first)",
+      "bgGroupNeedLayers": "Add at least one plane with an image selected.",
+      "bgGroupUnknownImage": "Plane image \"{name}\" is not registered.",
+      "savingBgGroup": "Saving BG group…",
+      "bgGroupSaved": "BG group saved. Compile scripts; adjust layout in the UI editor.",
+      "saveBgGroupFailed": "Failed to save BG group",
+      "bgGroupEditHint": "Loaded BG group; click Save BG group when done.",
+      "groupCreated": "Created group \"{name}\"",
+      "groupRenamed": "Renamed to \"{name}\"",
+      "groupDeleted": "Group deleted",
+      "deleteGroupConfirm": "Delete this group? Items will move to the parent group or Ungrouped.",
+      "groupNameRequired": "Group name is required",
+      "saveGroupsFailed": "Failed to save groups",
+      "itemMoved": "Moved"
+    },
+    "hintBgGroupSave": "After saving, <strong>compile scripts</strong> from the hub; adjust plane layout in the UI editor.",
+    "editBgGroup": "Edit group",
+    "bgGroupCard": {
+      "layers": "{count} planes"
     }
   },
   "play": {
     "documentTitle": "Minigames",
     "pageTitle": "{name} · Minigames",
-    "pageSubtitle": "Embed HTML / Godot 4.x 2D minigames",
+    "pageSubtitle": "Custom play screens (UI editor) and embedded HTML / Godot plays",
     "back": "‹ Hub",
     "hint": "Register plays with <code>type: play</code> in <code>extensions/manifest.json</code>, then use <code>[玩法开始：snake-game]</code> to start without blocking the script, and <code>[玩法结束：…]</code> to collect scores and close. Legacy <code>[玩法：…]</code> still blocks until the minigame ends. Older projects may still use root <code>play-manifest.json</code>.<br><br><strong>Godot 4.x 2D</strong>: export Web to <code>play/&lt;playId&gt;/</code> and use the adapter <code>index.html</code> from <code>tools/godot-play-template/</code> as the manifest entry (not Godot's default HTML). See <code>docs/play-godot-bridge.md</code>.",
     "godotNote": "If a play folder contains Godot Web export files (<code>index.wasm</code>, <code>index.pck</code>, etc.), you must include the copyright notice required by the <a href=\"https://github.com/godotengine/godot/blob/master/LICENSE.txt\" target=\"_blank\" rel=\"noopener\">Godot MIT License</a> when shipping your game. No purchase is required for Godot itself; VN Studio does not provide legal assurance.",
@@ -833,7 +906,7 @@
   "screenEffectEditor": {
     "documentTitle": "{name} · Screen Effects",
     "pageTitle": "Screen Effects",
-    "pageSubtitle": "Color grading, stylization, shake, overlays, and particles",
+    "pageSubtitle": "Color grading, stylization, shake, overlays, material maps, and particles",
     "pageSubtitleEditing": "Editing: {name}",
     "back": "Back to Hub",
     "save": "Save",
@@ -961,11 +1034,17 @@
     "propPanX": "Pan X",
     "propPanY": "Pan Y",
     "propZoom": "Zoom",
+    "propOriginX": "Origin X%",
+    "propOriginY": "Origin Y%",
     "timeline": "Timeline",
     "addImageClip": "Add Image clip",
     "captureLayerState": "Sample from layer",
     "insertKeyframe": "Insert keyframe",
     "insertKeyframeTitle": "Shortcut K",
+    "autoKey": "Auto Key",
+    "autoKeyTitle": "On: insert/update keyframe at playhead when transforming; Off: only update existing keyframes",
+    "autoKeyOn": "Auto Key: On",
+    "autoKeyOff": "Auto Key: Off",
     "zoomOut": "Zoom out (−)",
     "zoomIn": "Zoom in (+)",
     "zoomFit": "Fit window",
@@ -1043,6 +1122,7 @@
       "deleted": "Deleted",
       "deleteFailed": "Delete failed",
       "keyframeInserted": "Keyframe inserted",
+      "autoKeyDisabled": "Auto Key is off: no keyframe at playhead. Insert one or turn Auto Key on.",
       "selectClipFirst": "Select a clip first",
       "playheadOutsideClip": "Playhead is outside the selected clip",
       "keepOneKeyframe": "Keep at least one keyframe",
@@ -1115,7 +1195,8 @@
     "canvas": {
       "page": "Screen",
       "zoom": "Zoom",
-      "previewTitle": "UI preview"
+      "previewTitle": "UI preview",
+      "previewZoomTitle": "Scroll in the preview to zoom finely (~5% per notch); or use the zoom dropdown above"
     },
     "coord": {
       "position": "Position",
@@ -1198,6 +1279,7 @@
       "assetKey": "Asset key",
       "slotId": "Slot ID",
       "showLabelWhenNoSprite": "Show text label when no sprite image",
+      "spriteLayerDepth": "Sprite layer depth",
       "placeholderColor": "Placeholder color",
       "bgFit": "Background fit",
       "gridCols": "Columns",
@@ -1206,13 +1288,17 @@
       "slotsPerPage": "Slots per page",
       "deleteInternal": "Delete internal layer",
       "deleteSlot": "Delete slot",
+      "deleteSpriteLayer": "Delete sprite layer",
+      "unifySpriteSize": "Unify size",
       "deleteImage": "Delete layer",
       "deleteVideo": "Delete video layer",
       "runtimeCopy": "Runtime copy",
       "runtimeCopyLocale": "Copy language",
       "hudPreviewAuto": "Preview AUTO",
       "hudPreviewSkip": "Preview SKIP",
-      "historyMaxEntries": "Max history entries"
+      "historyMaxEntries": "Max history entries",
+      "previewBgGroup": "Preview BG group",
+      "editBgPlane": "Edit plane"
     },
     "layerPrefix": {
       "image": "Image·{name}",
@@ -1301,7 +1387,8 @@
       "none": "(None)",
       "noSpritesInResources": "(Import sprites in Resources panel first)",
       "noImagesInResources": "(Import images in Resources panel first)",
-      "noExpression": "(No expression)"
+      "noExpression": "(No expression)",
+      "noBgGroupsInResources": "(register a BG group in Resources first)"
     },
     "defaults": {
       "slotName": "slot",
@@ -1314,15 +1401,18 @@
       "systemLayer": "System layer: adjust position and appearance; cannot rename or delete.",
       "dialogueBox": "Drag the outer frame to move the dialogue box; click internal sub-layers to adjust individually. Set text display preset below (instant / typewriter).",
       "choiceBox": "Drag the outer frame to move the choice layer; customize overlay, prompt, and option styles via internal layers.",
-      "gameHud": "Drag the outer frame to position the HUD; customize AUTO / SKIP buttons via internal layers. Use the toggles below to preview active states.",
+      "gameHud": "Drag the outer frame to position the HUD. Each button has a shared hit area plus off/on decoration layers (bg + label) you can edit separately. Use the toggles below to preview off/on.",
       "titleComponent": "Drag the outer frame; select sub-layers in the internal layer list below.",
       "saveComponent": "Drag the outer frame; internal layers control styling. Preview shows sample slots.",
       "settingsComponent": "Drag the outer frame; internal layers control styling. Preview shows sample sliders.",
       "titleBgLayer": "Placeholder color and fit below; bind a background image via the Background layer in the layer panel.",
       "spriteSlot": "Drag the anchor to adjust position; select the sprite bounds box to scale/rotate. Use the preview or coord bar for position/size.",
+      "spriteLayerDepth": "Applies to the whole #sprite-layer (all slots share it). 1 = camera speed; >1 nearer/faster pan; <1 farther/slower. Requires parallax on (default).",
       "spriteSlotScript": "Script: <code>[立绘出现：角色 @{slot} — 普通]</code>{legacy}",
+      "spriteLayer": "Select character and expression, then drag in the preview to adjust size (position is editor-only and does not affect game slots), or use the coord bar.",
+      "unifySpriteSize": "Copy this expression's width, height, and fit to other expressions of the same character registered in resources (does not change slot position; x/y/rotation unchanged).",
       "legacyPos": " (legacy: 「{pos}」 in 左/右)",
-      "sysBgImage": "System background layer. Select an image, then drag in the preview or use the coord bar.",
+      "sysBgImage": "System background layer. Pick a BG group, then a plane, and drag in the preview.",
       "sysBgScript": "Script: <code>[背景：{name}]</code>",
       "userImage": "Select an image asset, then drag in the preview or use the coord bar.",
       "userImageScript": "Script: <code>[图片打开：{name}]</code>, <code>[图片关闭：{name}]</code>",
@@ -1332,7 +1422,8 @@
       "paletteOnly": "Use the color palette on the left.",
       "noLayerSelected": "Click a layer in the list to select it; click again to deselect. The preview only adjusts the selected layer.",
       "saveGrid": "Grid sets slots per page (columns × rows). Changes sync to the slot template size.",
-      "historyComponent": "Drag the outer frame; internal layers control entry styling. Preview shows sample dialogue. Select the Avatar sub-layer to adjust frame position, size, fill, and corner radius."
+      "historyComponent": "Drag the outer frame; internal layers control entry styling. Preview shows sample dialogue. Select the Avatar sub-layer to adjust frame position, size, fill, and corner radius.",
+      "sysBgGroup": "System backgrounds use <strong>BG groups</strong> (Resources panel). Plane layouts live in ui.json bgGroupLayout."
     },
     "rename": {
       "imageLayer": "Rename image layer",
@@ -1363,6 +1454,9 @@
       "addedImageLayer": "Added image layer \"{name}\"",
       "addedVideoLayer": "Added video layer \"{name}\"",
       "addedSpriteSlot": "Added sprite slot \"{name}\"",
+      "unifySpriteSizeDone": "Synced size from \"{expr}\" to {count} other expression(s)",
+      "unifySpriteSizeNeedExpr": "Select a character and expression first",
+      "unifySpriteSizeNoOthers": "No other expressions to sync for this character",
       "needServerSave": "Not connected to local server ({origin}). Start via start.bat before saving.",
       "noFolder": "Cannot resolve project folder.",
       "savedOk": "✓ Saved ui.json",

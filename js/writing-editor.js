@@ -2592,6 +2592,10 @@
     applyLabels();
     bindEvents();
     await loadOverview();
+
+    if (typeof StudioModuleTabs !== "undefined") {
+      StudioModuleTabs.setUnsavedChecker(() => !!(state.dirty || state.unsavedOnDisk));
+    }
   }
 
   init().catch((e) => {

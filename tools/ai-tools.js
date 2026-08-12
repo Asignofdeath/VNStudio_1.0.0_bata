@@ -29,6 +29,14 @@ const {
 
   deleteScriptEntry,
 
+  buildScriptLanSkeletonForProject,
+
+  listScriptLanSitesForProject,
+
+  applyScriptLanEntriesForProject,
+
+  readScriptLan,
+
 } = require("./project-core.js");
 
 const { buildProjectSummary } = require("./ai-prompt.js");
@@ -1064,6 +1072,156 @@ const TOOL_DEFINITIONS = [
 
     function: {
 
+      name: "list_script_lan_sites",
+
+      description:
+
+        "列出剧本可译点与现有译文（主本编译 IR 扫描）。翻译文案前先调此 tool。返回 sites[{ref,kind,default,current,line,missing}]；空 current 表示回退主本。只读，不写盘。勿手写 .script.lan.txt。",
+
+      parameters: {
+
+        type: "object",
+
+        properties: {
+
+          scriptName: { type: "string", description: "剧本名（不含 .script.txt）" },
+
+          locale: {
+
+            type: "string",
+
+            description: "目标语言：zh / en / ja / ru",
+
+          },
+
+          onlyMissing: {
+
+            type: "boolean",
+
+            description: "可选。true 时只返回尚未填写译文的条目",
+
+          },
+
+        },
+
+        required: ["scriptName", "locale"],
+
+      },
+
+    },
+
+  },
+
+  {
+
+    type: "function",
+
+    function: {
+
+      name: "ensure_script_lan",
+
+      description:
+
+        "确保译本文件存在：若不存在则从主本生成空 .script.lan.txt 骨架。已存在且 overwrite 非 true 时不覆盖，返回当前可译点摘要。翻译前可先调用。",
+
+      parameters: {
+
+        type: "object",
+
+        properties: {
+
+          scriptName: { type: "string", description: "剧本名（不含 .script.txt）" },
+
+          locale: { type: "string", description: "目标语言：zh / en / ja / ru" },
+
+          overwrite: {
+
+            type: "boolean",
+
+            description: "可选。true 时用空骨架覆盖已有译本（危险，默认 false）",
+
+          },
+
+        },
+
+        required: ["scriptName", "locale"],
+
+      },
+
+    },
+
+  },
+
+  {
+
+    type: "function",
+
+    function: {
+
+      name: "apply_script_lan",
+
+      description:
+
+        "按引用键写入/合并译文到 .script.lan.txt（服务端序列化，勿手写文件格式）。entries 为 [{ref,text}]，空 text=回退主本。未知 ref 会失败且不写盘。单次最多 80 条，大章请分批。默认 merge 保留未提交的已有译文。写后同步 i18n 缓存；结构大改后仍建议 compile_script。",
+
+      parameters: {
+
+        type: "object",
+
+        properties: {
+
+          scriptName: { type: "string", description: "剧本名（不含 .script.txt）" },
+
+          locale: { type: "string", description: "目标语言：zh / en / ja / ru" },
+
+          entries: {
+
+            type: "array",
+
+            description: "译文列表。每项 { ref: \"L12/say\", text: \"Hello.\" }",
+
+            items: {
+
+              type: "object",
+
+              properties: {
+
+                ref: { type: "string", description: "可译点引用，如 L12/say" },
+
+                text: { type: "string", description: "译文；空字符串表示回退主本" },
+
+              },
+
+              required: ["ref"],
+
+            },
+
+          },
+
+          merge: {
+
+            type: "boolean",
+
+            description: "可选。默认 true：与磁盘已有译文合并；false 时仅保留本次 entries（其余可译点置空）",
+
+          },
+
+        },
+
+        required: ["scriptName", "locale", "entries"],
+
+      },
+
+    },
+
+  },
+
+  {
+
+    type: "function",
+
+    function: {
+
       name: "compile_script",
 
       description:
@@ -1203,6 +1361,8 @@ const WRITE_TOOL_NAMES = new Set([
   "compile_all_scripts",
   "patch_script",
   "patch_flow",
+  "ensure_script_lan",
+  "apply_script_lan",
   "restore_ai_write_backup",
 ]);
 
@@ -1970,6 +2130,176 @@ function executeTool(name, args, folder, options = {}) {
         return toolFailure(e.message || String(e), {
 
           opIndex: e.opIndex,
+
+        });
+
+      }
+
+    }
+
+    case "list_script_lan_sites": {
+
+      const scriptName = String(params.scriptName || "").trim();
+
+      const locale = String(params.locale || "").trim();
+
+      if (!scriptName) return toolFailure("缺少 scriptName");
+
+      if (!locale) return toolFailure("缺少 locale");
+
+      try {
+
+        const result = listScriptLanSitesForProject({
+
+          folder: relFolder,
+
+          scriptName,
+
+          locale,
+
+          onlyMissing: params.onlyMissing === true,
+
+        });
+
+        return toolSuccess(result);
+
+      } catch (e) {
+
+        return toolFailure(e.message || String(e));
+
+      }
+
+    }
+
+    case "ensure_script_lan": {
+
+      const scriptName = String(params.scriptName || "").trim();
+
+      const locale = String(params.locale || "").trim();
+
+      if (!scriptName) return toolFailure("缺少 scriptName");
+
+      if (!locale) return toolFailure("缺少 locale");
+
+      const overwrite = params.overwrite === true;
+
+      try {
+
+        const existing = readScriptLan(relFolder, scriptName, locale);
+
+        if (existing.exists && !overwrite) {
+
+          const listed = listScriptLanSitesForProject({
+
+            folder: relFolder,
+
+            scriptName,
+
+            locale,
+
+          });
+
+          return toolSuccess({
+
+            created: false,
+
+            ...listed,
+
+          });
+
+        }
+
+        const relPath = `文本/${scriptName}.${locale}.script.lan.txt`;
+
+        const backup = snapshotForAiWrite(relFolder, relPath, "project", "ensure_script_lan");
+
+        const created = buildScriptLanSkeletonForProject(relFolder, scriptName, locale);
+
+        const listed = listScriptLanSitesForProject({
+
+          folder: relFolder,
+
+          scriptName,
+
+          locale,
+
+        });
+
+        return toolSuccess({
+
+          created: true,
+
+          overwritten: overwrite && existing.exists,
+
+          ...created,
+
+          ...listed,
+
+          path: relPath,
+
+          backupId: backup?.id || null,
+
+        });
+
+      } catch (e) {
+
+        return toolFailure(e.message || String(e));
+
+      }
+
+    }
+
+    case "apply_script_lan": {
+
+      const scriptName = String(params.scriptName || "").trim();
+
+      const locale = String(params.locale || "").trim();
+
+      if (!scriptName) return toolFailure("缺少 scriptName");
+
+      if (!locale) return toolFailure("缺少 locale");
+
+      if (!Array.isArray(params.entries) || !params.entries.length) {
+
+        return toolFailure("缺少 entries");
+
+      }
+
+      const relPath = `文本/${scriptName}.${locale}.script.lan.txt`;
+
+      const backup = snapshotForAiWrite(relFolder, relPath, "project", "apply_script_lan");
+
+      try {
+
+        const result = applyScriptLanEntriesForProject({
+
+          folder: relFolder,
+
+          scriptName,
+
+          locale,
+
+          entries: params.entries,
+
+          merge: params.merge !== false,
+
+          syncI18n: true,
+
+        });
+
+        return toolSuccess({
+
+          ...result,
+
+          backupId: backup?.id || null,
+
+        });
+
+      } catch (e) {
+
+        return toolFailure(e.message || String(e), {
+
+          unknownRefs: e.unknownRefs || undefined,
 
         });
 

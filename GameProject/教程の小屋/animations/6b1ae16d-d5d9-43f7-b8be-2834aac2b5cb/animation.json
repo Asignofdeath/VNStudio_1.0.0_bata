@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "kind": "uiLayer",
+  "targetScreenId": "game",
+  "targetLayerId": "dialogue-box",
+  "duration": 10,
+  "fps": 30,
+  "holdEnd": true,
+  "keyframes": [
+    {
+      "time": 0,
+      "x": 0,
+      "y": 0,
+      "w": 0,
+      "h": 0,
+      "rotation": 0,
+      "opacity": 0
+    }
+  ]
+}

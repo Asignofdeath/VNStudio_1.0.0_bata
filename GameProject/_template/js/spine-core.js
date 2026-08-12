@@ -84,6 +84,7 @@
       defaultAnimation,
       expressions,
       note: trimName(raw.note),
+      groupId: trimName(raw.groupId),
     };
   }
 

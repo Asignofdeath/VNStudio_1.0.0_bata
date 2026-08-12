@@ -152,7 +152,7 @@
     const kfs = Array.isArray(keyframes) ? [...keyframes] : [];
     const fallback = typeof AnimationCore !== "undefined"
       ? AnimationCore.defaultSceneCameraKeyframe()
-      : { time: 0, panX: 0, panY: 0, zoom: 1, rotation: 0 };
+      : { time: 0, panX: 0, panY: 0, zoom: 1, rotation: 0, originX: 50, originY: 50 };
 
     if (!kfs.length) return { ...fallback, time };
     kfs.sort((a, b) => a.time - b.time);
@@ -179,6 +179,20 @@
       panY: sampleSegmentScalar(prev.panY, next.panY, localT, span, prev.segmentCurves?.panY),
       zoom: sampleSegmentScalar(prev.zoom, next.zoom, localT, span, prev.segmentCurves?.zoom),
       rotation,
+      originX: sampleSegmentScalar(
+        prev.originX ?? 50,
+        next.originX ?? 50,
+        localT,
+        span,
+        prev.segmentCurves?.originX,
+      ),
+      originY: sampleSegmentScalar(
+        prev.originY ?? 50,
+        next.originY ?? 50,
+        localT,
+        span,
+        prev.segmentCurves?.originY,
+      ),
     };
   }
 

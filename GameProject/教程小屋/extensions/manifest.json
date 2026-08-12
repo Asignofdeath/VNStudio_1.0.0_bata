@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "extensions": [
+    {
+      "id": "snake-game",
+      "type": "play",
+      "name": "贪吃蛇",
+      "entry": "play/snake-game/index.html",
+      "resultVars": ["贪吃蛇分数"],
+      "uiKit": false
+    },
+    {
+      "id": "demo-panel",
+      "type": "play",
+      "name": "示例玩法屏",
+      "entry": "play/demo-panel/index.html",
+      "resultVars": ["示例分数"]
+    }
+  ]
+}

@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-studio-key="resources.documentTitle">资源</title>
   <link rel="stylesheet" href="css/studio.css">
-  <link rel="stylesheet" href="css/resources-panel.css">
+  <link rel="stylesheet" href="css/resources-panel.css?v=6">
+  <link rel="stylesheet" href="css/studio-module-tabs.css?v=1">
 </head>
 <body>
   <div class="rp-app">
@@ -26,6 +27,7 @@
         <button type="button" class="rp-tab" data-tab="sprite" data-studio-key="resources.tabs.sprite">立绘</button>
         <button type="button" class="rp-tab" data-tab="spine" data-studio-key="resources.tabs.spine">Spine</button>
         <button type="button" class="rp-tab is-active" data-tab="image" data-studio-key="resources.tabs.image">图片</button>
+        <button type="button" class="rp-tab" data-tab="bgGroup" data-studio-key="resources.tabs.bgGroup">背景组</button>
         <button type="button" class="rp-tab" data-tab="video" data-studio-key="resources.tabs.video">视频</button>
         <button type="button" class="rp-tab" data-tab="bgm" data-studio-key="resources.tabs.bgm">BGM</button>
         <button type="button" class="rp-tab" data-tab="se" data-studio-key="resources.tabs.se">音效</button>
@@ -70,11 +72,31 @@
           <span data-studio-key="resources.form.file">文件</span>
           <input type="file" id="input-file" required>
         </label>
+        <div class="rp-field rp-field-block" id="field-bg-group-layers" hidden>
+          <div class="rp-field-label" data-studio-key="resources.form.bgGroupLayers">背景平面（由远到近）</div>
+          <div class="rp-bg-layer-head">
+            <span data-studio-key="resources.form.planeId">平面 ID</span>
+            <span data-studio-key="resources.form.planeImage">图片名称</span>
+            <span data-studio-key="resources.form.planeZ">Z</span>
+            <span data-studio-key="resources.form.planeDepth">Depth</span>
+            <span></span>
+          </div>
+          <div id="bg-group-layer-rows"></div>
+          <button type="button" class="rp-btn rp-btn-ghost" id="btn-add-bg-layer" data-studio-key="resources.form.addBgLayer">添加平面</button>
+        </div>
         <p class="rp-field-note" id="spine-license-note" hidden data-studio-key="resources.form.spineLicenseNote"></p>
         <div class="rp-upload-actions">
           <button type="submit" class="rp-btn rp-btn-primary" id="btn-upload" data-studio-key="resources.form.upload">上传并登记</button>
         </div>
       </form>
+
+      <div class="rp-list-toolbar" id="list-toolbar">
+        <button type="button" class="rp-btn rp-btn-ghost" id="btn-new-group" data-studio-key="resources.newGroup">新建分组</button>
+        <label class="rp-toolbar-field">
+          <span data-studio-key="resources.uploadToGroup">上传到分组</span>
+          <select id="upload-group-select"></select>
+        </label>
+      </div>
 
       <div id="list-host"></div>
       <p class="rp-status" id="status-line"></p>
@@ -84,11 +106,12 @@
   <script src="js/games-registry.js"></script>
   <script src="js/game-store.js"></script>
   <script src="js/project-loader.js"></script>
-  <script src="js/locales/locales-bundle.js?v=11"></script>
+  <script src="js/locales/locales-bundle.js?v=31"></script>
   <script src="js/studio-locale.js?v=2"></script>
-  <script src="js/resource-core.js"></script>
+  <script src="js/studio-module-tabs.js?v=1"></script>
+  <script src="js/resource-core.js?v=2"></script>
   <script src="js/spine-core.js"></script>
   <script src="js/writing-return.js?v=5"></script>
-  <script src="js/resources-panel.js?v=4"></script>
+  <script src="js/resources-panel.js?v=7"></script>
 </body>
 </html>

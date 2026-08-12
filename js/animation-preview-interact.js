@@ -25,6 +25,7 @@
     const getDisplayScale = options.getDisplayScale;
     const getIsPlaying = options.getIsPlaying;
     const onTransformChange = options.onTransformChange;
+    const onTransformBegin = options.onTransformBegin;
     const onAfterDrag = options.onAfterDrag;
 
     let drag = null;
@@ -62,7 +63,7 @@
       return root;
     }
 
-    /** UI 图层动画：叠在 iframe 上方，与 1920×1080 画布对齐 */
+    /** UI 图层动画：叠在 iframe 上方，与 1920×1080 画布对齐并同步 scale */
     function ensureUiOverlayRoot() {
       const scaler = els.previewScaler;
       if (!scaler) return null;
@@ -72,6 +73,11 @@
         root.className = "ae-preview-overlay-ui ae-preview-overlay";
         scaler.appendChild(root);
       }
+      const scale = getDisplayScale?.() || 1;
+      root.style.width = `${AnimationCore.CANVAS_W}px`;
+      root.style.height = `${AnimationCore.CANVAS_H}px`;
+      root.style.transform = `scale(${scale})`;
+      root.style.transformOrigin = "top left";
       return root;
     }
 
@@ -342,6 +348,8 @@
 
     function beginDrag(state) {
       if (drag) endDrag();
+      // 拖拽开始时先确保播放头有关键帧（自动插帧）
+      onTransformBegin?.();
       drag = state;
       document.addEventListener("pointermove", onPointerMove);
       document.addEventListener("pointerup", onPointerUp);

@@ -1,6 +1,9 @@
 /**
  * VNSettings — 游戏设置 schema、持久化、运行时应用
  * 浏览器 + Node 共用（不依赖 HTML/DOM）
+ *
+ * 持久化字段：locale / bgmVolume / seVolume / textSpeed
+ * 会话态字段（不进 localStorage）：autoMode / skipMode
  */
 (function (root, factory) {
   const api = factory();
@@ -29,6 +32,10 @@
   const TEXT_SPEED_MAX = 10;
 
   let _storage = null;
+  let _session = {
+    autoMode: false,
+    skipMode: DEFAULT_SKIP_MODE,
+  };
 
   function defaultStorage() {
     if (_storage) return _storage;
@@ -36,8 +43,20 @@
     return null;
   }
 
+  function defaultSession() {
+    return {
+      autoMode: false,
+      skipMode: DEFAULT_SKIP_MODE,
+    };
+  }
+
+  function resetSession() {
+    _session = defaultSession();
+  }
+
   function setStorageForTest(storage) {
     _storage = storage || null;
+    resetSession();
   }
 
   function clampInt(value, min, max, fallback) {
@@ -56,23 +75,29 @@
     return SKIP_MODES.includes(mode) ? mode : DEFAULT_SKIP_MODE;
   }
 
-  function defaultSettings() {
+  function defaultPersisted() {
     return {
       version: SETTINGS_VERSION,
       locale: DEFAULT_LOCALE,
       bgmVolume: DEFAULT_BGM_VOLUME,
       seVolume: DEFAULT_SE_VOLUME,
       textSpeed: DEFAULT_TEXT_SPEED,
-      autoMode: false,
-      skipMode: DEFAULT_SKIP_MODE,
+    };
+  }
+
+  function defaultSettings() {
+    return {
+      ...defaultPersisted(),
+      ...defaultSession(),
     };
   }
 
   /**
-   * 校验并规范化设置对象。非法旧数据直接抛错（不做迁移）。
+   * 仅校验持久化字段。非法旧数据直接抛错（不做迁移）。
+   * 磁盘上遗留的 autoMode / skipMode 一律忽略。
    */
-  function normalize(raw) {
-    if (raw == null) return defaultSettings();
+  function normalizePersisted(raw) {
+    if (raw == null) return defaultPersisted();
     if (typeof raw !== "object" || Array.isArray(raw)) {
       throw new Error("设置格式无效");
     }
@@ -85,27 +110,58 @@
       bgmVolume: clampInt(raw.bgmVolume, 0, 100, DEFAULT_BGM_VOLUME),
       seVolume: clampInt(raw.seVolume, 0, 100, DEFAULT_SE_VOLUME),
       textSpeed: clampInt(raw.textSpeed, TEXT_SPEED_MIN, TEXT_SPEED_MAX, DEFAULT_TEXT_SPEED),
+    };
+  }
+
+  /**
+   * 校验完整设置（含会话态）。用于 write/patch 入参规范化。
+   */
+  function normalize(raw) {
+    if (raw == null) return defaultSettings();
+    const persisted = normalizePersisted(raw);
+    return {
+      ...persisted,
       autoMode: raw.autoMode === true,
       skipMode: resolveSkipMode(raw.skipMode),
     };
   }
 
-  function read(storage = defaultStorage()) {
-    if (!storage) return defaultSettings();
+  function readPersisted(storage = defaultStorage()) {
+    if (!storage) return defaultPersisted();
     const raw = storage.getItem(STORAGE_KEY);
-    if (!raw) return defaultSettings();
+    if (!raw) return defaultPersisted();
     try {
-      return normalize(JSON.parse(raw));
+      return normalizePersisted(JSON.parse(raw));
     } catch (e) {
       console.warn("[VNSettings] 读取失败，使用默认值:", e.message);
-      return defaultSettings();
+      return defaultPersisted();
     }
+  }
+
+  function read(storage = defaultStorage()) {
+    return {
+      ...readPersisted(storage),
+      autoMode: _session.autoMode === true,
+      skipMode: resolveSkipMode(_session.skipMode),
+    };
   }
 
   function write(settings, storage = defaultStorage()) {
     const data = normalize(settings);
+    _session.autoMode = data.autoMode;
+    _session.skipMode = data.skipMode;
     if (!storage) throw new Error("localStorage 不可用");
-    storage.setItem(STORAGE_KEY, JSON.stringify(data));
+    // 只落盘持久化字段，顺带清掉历史遗留的 autoMode / skipMode
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: data.version,
+        locale: data.locale,
+        bgmVolume: data.bgmVolume,
+        seVolume: data.seVolume,
+        textSpeed: data.textSpeed,
+      }),
+    );
     return data;
   }
 
@@ -170,6 +226,7 @@
     TEXT_SPEED_MAX,
     defaultSettings,
     normalize,
+    normalizePersisted,
     read,
     write,
     patch,
@@ -180,6 +237,7 @@
     isAutoActive,
     resolveSkipMode,
     setStorageForTest,
+    resetSession,
     resolveLocale,
   };
 });

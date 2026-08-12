@@ -301,7 +301,12 @@
       const target = e.target.closest("[data-internal-role]");
       if (!target) return;
       const role = target.dataset.internalRole;
-      if (role === "settings-close-button" || role === "settings-close-label") {
+      // 与 save/history 一致：交互热区为 *-hit；装饰层 pointer-events:none 会穿透到 hit
+      if (
+        role === "settings-close-hit" ||
+        role === "settings-close-deco-label" ||
+        role === "settings-close-deco-bg"
+      ) {
         e.stopPropagation();
         close();
       }

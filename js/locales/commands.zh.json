@@ -322,14 +322,15 @@
       "bracket": true,
       "hasArg": true,
       "template": "[镜头动画播放：]",
-      "insertTemplate": "[镜头动画播放：{sceneCamera} — true 3s false false]",
-      "hint": "对非 UI 场景层整体播放镜头运镜（平移/缩放）；— 后参数同 [动画播放]",
-      "example": "[镜头动画播放：推进镜头 — true 3s false false]",
+      "insertTemplate": "[镜头动画播放：{sceneCamera} — true 3s false false false]",
+      "hint": "对非 UI 场景层整体播放镜头运镜（平移/缩放/锚点）；— 后：阻塞 时长 循环 保持末帧 从当前接戏",
+      "example": "[镜头动画播放：推进镜头 — true 3s false false true]",
       "paramSlots": [
         { "id": "blocking", "type": "bool", "default": true },
         { "id": "duration", "type": "duration", "default": null },
         { "id": "loop", "type": "bool", "default": false },
-        { "id": "holdLastFrame", "type": "bool", "default": false }
+        { "id": "holdLastFrame", "type": "bool", "default": false },
+        { "id": "fromCurrent", "type": "bool", "default": false }
       ]
     },
     {
@@ -343,6 +344,20 @@
       "insertTemplate": "[镜头动画停止：{sceneCamera}]",
       "hint": "停止正在播放的场景镜头动画",
       "example": "[镜头动画停止：推进镜头]"
+    },
+    {
+      "id": "parallaxSet",
+      "compileType": "parallaxSet",
+      "tags": ["视差"],
+      "label": "视差开关",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[视差：]",
+      "insertTemplate": "[视差：开]",
+      "hint": "开关背景组平面与立绘层视差（按 depth 差速平移）；开/关",
+      "example": "[视差：关]",
+      "onValues": ["开", "开启", "on", "true", "1"],
+      "offValues": ["关", "关闭", "off", "false", "0"]
     },
     {
       "id": "layerHide",
@@ -665,6 +680,7 @@
       "sceneCameraPlayUnknown": "镜头动画「{name}」不在 animations/index.json 中（{known}）",
       "sceneCameraPlayParseFail": "无法解析镜头动画播放: {line}",
       "sceneCameraStopUnknown": "镜头动画「{name}」不存在（{known}）",
+      "parallaxSetParseFail": "无法解析视差开关（请写 开/关）: {line}",
       "uiAnimationLayerMismatch": "UI 动画「{name}」不属于图层「{layer}」",
       "uiAnimationStopUnknown": "UI 动画「{name}」不在图层「{layer}」的动画列表中（{known}）",
       "effectUnknown": "画面效果「{name}」不在 screen-effects/index.json 中（{known}）",
@@ -766,6 +782,7 @@
       "uiAnimationStop": "UI动画停止",
       "sceneCameraPlay": "镜头动画播放",
       "sceneCameraStop": "镜头动画停止",
+      "parallaxSet": "视差",
       "layerHide": "图层隐藏",
       "layerShow": "图层显示",
       "bgm": "BGM",

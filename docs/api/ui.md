@@ -15,7 +15,7 @@
 - 组件样式与 `layout.rect`：对话框、选项层、场景横幅
 - **立绘点位** `spriteSlots[]`：锚点位置（只调站位）
 - **立绘素材尺寸** `spriteAssetLayout`：按 `角色/表情` 单独配置显示宽高
-- **背景素材布局** `bgAssetLayout`：按背景名称单独配置位置与缩放
+- **背景素材布局** `bgGroupLayout`：按背景组名 → 平面 id 配置位置与缩放（旧 `bgAssetLayout` 已废弃）
 - **图片素材布局** `imageAssetLayout`：按图片名称单独配置位置与缩放（剧本 `[图片打开：名称]`）
 - **图片图层** `imageLayers[]`：编辑器中绑定资源图片并调整布局
 - 剧本引用点位：`[立绘出现：角色 @主位 — 表情：普通]`（`左`/`右` 仍兼容）
@@ -116,17 +116,19 @@
 
 ### game-hud（游戏 HUD）
 
-全屏 overlay 组件，用于 AUTO / SKIP 等控制按钮。每个按钮由三层内部图层组成：
+全屏 overlay 组件，用于 AUTO / SKIP 等控制按钮。每个按钮由 **共用热区 + 关/开两组装饰** 组成：
 
-| layerKind | role 后缀 | 说明 |
+| layerKind | role 模式 | 说明 |
 |-----------|-----------|------|
-| `logic` | `*-hit` | 点击热区，可独立缩放 |
-| `decoration` | `*-deco-bg` | 按钮背景装饰 |
-| `decoration` | `*-deco-label` | 按钮文字装饰 |
+| `logic` | `control-*-hit` | 点击热区（关/开共用一份） |
+| `decoration` | `control-*-off-deco-bg` / `*-off-deco-label` | 关闭态外观 |
+| `decoration` | `control-*-on-deco-bg` / `*-on-deco-label` | 开启态外观 |
 
-示例：`control-auto-hit`、`control-auto-deco-bg`、`control-auto-deco-label`。
+示例：`control-auto-hit`、`control-auto-off-deco-bg`、`control-auto-on-deco-label`；跳过同理（`control-skip-*`）。
 
-可在界面编辑器中分别拖拽逻辑热区与外观；运行时仅 `*-hit` 参与点击。
+运行时按 `autoMode` / `skipMode` 显隐对应装饰组；编辑器可用「预览自动 / 预览跳过」切换预览。旧版单组 `control-*-deco-*` 会在 `normalizeUi` 时迁移为 off 组并补全 on 组。
+
+可在界面编辑器中分别拖拽逻辑热区与关/开装饰；运行时仅 `*-hit` 参与点击。
 
 ### screens.history（对话历史）
 
@@ -245,6 +247,18 @@
 | `showLabelWhenPlaceholder` | 无立绘资源时是否显示占位文字 |
 | `editor.visible` / `editor.opacity` | 图层可见性与不透明度 |
 
+### spriteLayerDepth（立绘层视差景深）
+
+整层 `#sprite-layer` 共用一个景深系数（默认 `1`），写入 `screens.game.spriteLayerDepth`：
+
+| 值 | 效果 |
+|----|------|
+| `1` | 与镜头同速（无额外差速，等同旧行为） |
+| `>1` | 更近，镜头平移时立绘移动更快 |
+| `<1` | 更远，移动更慢 |
+
+与背景组平面 `depth` 同一套公式；由 `[视差：开/关]` 统一开关。UI 编辑器在立绘点位属性面板可调。
+
 ### spriteAssetLayout（按素材单独调尺寸）
 
 键名为 `角色/表情`（与 `resources.json` 中 `sprites[]` 对应），值示例：
@@ -257,18 +271,27 @@
 
 未配置的素材使用默认 `422×704`。编辑器在立绘点位属性面板选预览立绘后调整尺寸与旋转。
 
-### bgAssetLayout（按背景素材单独调位置与缩放）
+### bgGroupLayout（按背景组平面调位置与缩放）
 
-键名为 `resources.json` 中 `backgrounds[].name`，值示例：
+键名为 `resources.json` 中 `backgroundGroups[].name`，值为该组各平面布局：
+
+```json
+"bgGroupLayout": {
+  "林间小道": {
+    "sky": { "x": -200, "y": -100, "width": 2320, "height": 1280, "fit": "cover", "rotation": 0 },
+    "ground": { "x": 0, "y": 0, "width": 1920, "height": 1080, "fit": "cover", "rotation": 0 }
+  }
+}
+```
 
 | 字段 | 说明 |
 |------|------|
-| `x` / `y` | 背景图左上角在 1920×1080 画布上的坐标（px） |
-| `width` / `height` | 显示区域宽高（px），即缩放结果 |
+| `x` / `y` | 平面左上角在 1920×1080 画布上的坐标（px） |
+| `width` / `height` | 显示区域宽高（px） |
 | `fit` | `contain` / `cover` / `fill` |
 | `rotation` | 旋转角度（度，默认 `0`） |
 
-未单独配置的背景使用 `components.bg-layer.fit` 作为默认适配，并以全屏区域显示。编辑器在背景图层属性面板选预览背景后，在预览窗口拖拽调整位置、缩放与旋转。
+未配置的平面使用全屏 + `bg-layer` 默认 fit。编辑器在背景图层选预览组与平面后拖拽调整。旧 `bgAssetLayout` 已废弃。
 
 ### imageAssetLayout（按图片素材单独调位置与缩放）
 
@@ -336,6 +359,7 @@
 | `getLayerEditor` / `setLayerVisibility` / `setLayerOpacity` | 图层可见性与不透明度 |
 | `setLayerOrder` / `moveLayerInOrder` / `getLayerZIndex` | 图层渲染顺序 |
 | `getLayerRect` / `setLayerRect` | 统一读写组件或点位 rect |
+| `clampRectForLayer` | 按图层钳制；**立绘层 / 立绘点位 / 图片层**不限制在 1920×1080 内（仅保最小尺寸） |
 | `listDraggableLayerIds(ui)` | 可拖拽图层（含各立绘点位） |
 | `buildStylesheet(ui)` | 生成 CSS（含点位定位） |
 

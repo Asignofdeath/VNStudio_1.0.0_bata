@@ -35,6 +35,16 @@
 
 详见 [flow-ir.md](./flow-ir.md)。
 
+## 2c. 翻译某一语言（译本）
+
+1. 确认章名 `scriptName` 与目标 `locale`（`zh` / `en` / `ja` / `ru`）
+2. `ensure_script_lan` — 若尚无 `.script.lan.txt` 则生成空骨架（已存在默认不覆盖）
+3. `list_script_lan_sites` — 取可译点表（可用 `onlyMissing: true`）
+4. **一次或分批** `apply_script_lan`，`entries: [{ ref, text }]`（单次最多 80 条；空 `text` = 回退主本）
+5. 需要完整重编主本产物时再 `compile_script`（仅译文时 apply 已同步 i18n 缓存）
+
+**禁止**手写 / `write_project_file` 编辑 `*.script.lan.txt`；**禁止**用 `patch_script` 当翻译。详见 [script-locale.md](./script-locale.md)。
+
 ## 3. 添加玩法 / 自定义界面
 
 1. 在 `project.json` 声明 `resultVars` 所需变量

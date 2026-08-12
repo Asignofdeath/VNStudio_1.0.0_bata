@@ -23,6 +23,7 @@
     grade: "grade-duration",
     postfx: "postfx-duration",
     overlay: "overlay-duration",
+    material: "material-duration",
     shake: "shake-duration",
   };
 
@@ -45,6 +46,8 @@
     { module: "shake", fieldId: "shake-frequency", path: "frequency", label: "频率" },
     { module: "shake", fieldId: "shake-rotation", path: "rotation", label: "旋转" },
     { module: "overlay", fieldId: "overlay-peakOpacity", path: "peakOpacity", label: "峰值透明度" },
+    { module: "material", fieldId: "material-opacity", path: "opacity", label: "不透明度" },
+    { module: "material", fieldId: "material-scale", path: "scale", label: "缩放" },
   ];
 
   const CURVE_FIELD_LOOKUP = Object.fromEntries(
@@ -239,6 +242,15 @@
     ["overlay-fadeOut", "fadeOut", "number"],
   ];
 
+  const materialFields = [
+    ["material-enabled", "enabled", "checkbox"],
+    ["material-texture", "texture", "select"],
+    ["material-blendMode", "blendMode", "select"],
+    ["material-opacity", "opacity", "range", "material-opacity-val"],
+    ["material-scale", "scale", "range", "material-scale-val"],
+    ["material-fit", "fit", "select"],
+  ];
+
   const START_COLOR_MODE_LABELS = {
     color: "Color",
     randomColor: "RandomColor",
@@ -284,6 +296,16 @@
   let colorOverLifetimeModal = null;
   let sizeOverLifetimeModal = null;
   let rotationOverLifetimeModal = null;
+  let materialLevelsModal = null;
+  let materialLevelsSnapshot = null;
+  let materialLevelsDraft = null;
+  let materialLevelsHist = null;
+  let materialLevelsImage = null;
+  let materialLevelsDrag = null;
+  let materialBlendIfModal = null;
+  let materialBlendIfSnapshot = null;
+  let materialBlendIfDraft = null;
+  let materialBlendIfDrag = null;
 
   /** 主模块分布参数字段：startDelay / startLifetime / startSpeed / startRotation */
   const PARTICLE_DIST_FIELD_KEYS = ["startDelay", "startLifetime", "startSpeed", "startRotation"];
@@ -1539,6 +1561,25 @@
     sel.value = current;
   }
 
+  function populateMaterialTextureOptions(selected = "") {
+    const sel = document.getElementById("material-texture");
+    if (!sel) return;
+    const current = selected || sel.value || "";
+    sel.innerHTML = '<option value="">(未选择)</option>';
+    for (const name of ResourceCore.listImageNames(resources)) {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = name;
+      sel.appendChild(opt);
+    }
+    sel.value = current;
+  }
+
+  function populateTextureSelectOptions() {
+    populateParticleTextureOptions();
+    populateMaterialTextureOptions();
+  }
+
   /** 根据运行环境启用/禁用并行开关，并在 label 上写清行为说明 */
   function updateParticleBloomUi(renderer) {
     const norm = ScreenEffectCore.normalizeParticleRenderer(renderer);
@@ -1592,7 +1633,7 @@
         const data = await ProjectLoader.getResources(folder);
         if (data?.resources) {
           resources = ResourceCore.normalizeRegistry(data.resources);
-          populateParticleTextureOptions();
+          populateTextureSelectOptions();
           return;
         }
       }
@@ -1600,7 +1641,7 @@
         const res = await fetch(`${GameStore.gameRoot(game)}/resources.json`);
         if (res.ok) {
           resources = ResourceCore.normalizeRegistry(await res.json());
-          populateParticleTextureOptions();
+          populateTextureSelectOptions();
           return;
         }
       }
@@ -1608,7 +1649,7 @@
       /* ignore */
     }
     resources = ResourceCore.defaultRegistry();
-    populateParticleTextureOptions();
+    populateTextureSelectOptions();
   }
 
   async function loadUiConfig() {
@@ -1787,13 +1828,18 @@
     applyFieldsToUi(shakeFields, modules.shake);
     syncPostfxToUi(modules.postfx);
     applyFieldsToUi(overlayFields, modules.overlay);
+    populateMaterialTextureOptions(modules.material?.texture);
+    applyFieldsToUi(materialFields, modules.material || ScreenEffectCore.defaultMaterialModule());
     syncParticleToUi(modules.particle);
     setInputValue("grade-duration", modules.grade.duration);
     setInputValue("postfx-duration", modules.postfx.duration);
     setInputValue("overlay-duration", modules.overlay.duration);
+    setInputValue("material-duration", modules.material?.duration ?? 0);
     setInputValue("shake-duration", modules.shake.duration);
     updateCurveFieldPresentation();
     updateParticleInfoFabVisibility();
+    updateMaterialLevelsHint();
+    updateMaterialBlendIfHint();
   }
 
   function setInputValue(id, value) {
@@ -3893,6 +3939,7 @@
     updateGroup(shakeFields, effect.modules.shake);
     updatePostfxValueLabels();
     updateGroup(overlayFields, effect.modules.overlay);
+    updateGroup(materialFields, effect.modules.material);
     updateParticleValueLabels(effect.modules.particle);
   }
 
@@ -3964,7 +4011,7 @@
 
   function formatFieldValue(key, value) {
     if (key === "hueRotate" || key === "warpDirection") return `${Math.round(Number(value) || 0)}°`;
-    if (["brightness", "contrast", "saturate", "decay", "peakOpacity"].includes(key)) {
+    if (["brightness", "contrast", "saturate", "decay", "peakOpacity", "opacity", "scale"].includes(key)) {
       return Number(value).toFixed(2);
     }
     if (["sepia", "grayscale", "vignette", "tintOpacity", "mix", "grain", "scanlineIntensity", "glitchIntensity", "staticSparkle", "threshold", "warpAmount", "warpStyle", "warmLift", "hudOpacity", "fisheyeAmount", "lensRadius", "lensFeather"].includes(key)) {
@@ -3987,6 +4034,7 @@
     effect.modules.shake = readShakeFromUi();
     effect.modules.postfx = readPostfxFromUi();
     effect.modules.overlay = readOverlayFromUi();
+    effect.modules.material = readMaterialFromUi();
     effect.modules.particle = readParticleFromUi();
     effect = ScreenEffectCore.normalizeEffect(effect);
   }
@@ -4083,6 +4131,555 @@
       fadeOut: Number(document.getElementById("overlay-fadeOut")?.value),
       paramCurves: prev.paramCurves,
     });
+  }
+
+  function readMaterialFromUi() {
+    const prev = effect.modules.material;
+    return ScreenEffectCore.normalizeMaterialModule({
+      enabled: document.getElementById("material-enabled")?.checked ?? false,
+      duration: Number(document.getElementById("material-duration")?.value),
+      texture: document.getElementById("material-texture")?.value || "",
+      blendMode: document.getElementById("material-blendMode")?.value,
+      opacity: Number(document.getElementById("material-opacity")?.value),
+      scale: Number(document.getElementById("material-scale")?.value),
+      fit: document.getElementById("material-fit")?.value,
+      levels: prev?.levels,
+      blendIf: prev?.blendIf,
+      paramCurves: prev?.paramCurves,
+    });
+  }
+
+  function updateMaterialLevelsHint() {
+    const hint = document.getElementById("material-levels-hint");
+    if (!hint) return;
+    const levels = ScreenEffectCore.normalizeMaterialLevels(effect.modules.material?.levels);
+    hint.textContent = ScreenEffectCore.isNeutralMaterialLevels(levels) ? "" : "已调整";
+  }
+
+  function updateMaterialBlendIfHint() {
+    const hint = document.getElementById("material-blendIf-hint");
+    if (!hint) return;
+    const bif = ScreenEffectCore.normalizeMaterialBlendIf(effect.modules.material?.blendIf);
+    hint.textContent = ScreenEffectCore.isNeutralMaterialBlendIf(bif) ? "" : "已调整";
+  }
+
+  function ensureMaterialLevelsModal() {
+    if (materialLevelsModal) return materialLevelsModal;
+
+    const modal = document.createElement("div");
+    modal.className = "se-modal";
+    modal.id = "material-levels-modal";
+    modal.hidden = true;
+    modal.innerHTML = `
+      <div class="se-modal-backdrop" data-action="cancel"></div>
+      <div class="se-modal-panel se-levels-panel" role="dialog" aria-labelledby="material-levels-title">
+        <div class="se-modal-header">
+          <h2 class="se-modal-title" id="material-levels-title">色阶</h2>
+          <button type="button" class="se-modal-close" data-action="cancel" title="关闭">×</button>
+        </div>
+        <div class="se-modal-body se-levels-body">
+          <div id="material-levels-empty" class="se-levels-empty" hidden>请先选择一张贴图</div>
+          <div id="material-levels-editor">
+            <div class="se-levels-section">
+              <div class="se-levels-section-title">输入色阶</div>
+              <div class="se-levels-hist-wrap">
+                <canvas class="se-levels-hist" id="material-levels-hist" width="320" height="88"></canvas>
+              </div>
+              <div class="se-levels-track se-levels-track-input" id="material-levels-track-input">
+                <div class="se-levels-thumb se-levels-thumb-black" data-thumb="inBlack"></div>
+                <div class="se-levels-thumb se-levels-thumb-gray" data-thumb="inGamma"></div>
+                <div class="se-levels-thumb se-levels-thumb-white" data-thumb="inWhite"></div>
+              </div>
+              <div class="se-levels-nums">
+                <input type="number" id="levels-inBlack" min="0" max="254" step="1" title="黑场">
+                <input type="number" id="levels-inGamma" min="0.1" max="9.99" step="0.01" title="中间调">
+                <input type="number" id="levels-inWhite" min="1" max="255" step="1" title="白场">
+              </div>
+            </div>
+            <div class="se-levels-divider"></div>
+            <div class="se-levels-section">
+              <div class="se-levels-section-title">输出色阶</div>
+              <div class="se-levels-track se-levels-track-output" id="material-levels-track-output">
+                <div class="se-levels-thumb se-levels-thumb-black" data-thumb="outBlack"></div>
+                <div class="se-levels-thumb se-levels-thumb-white" data-thumb="outWhite"></div>
+              </div>
+              <div class="se-levels-nums se-levels-nums-2">
+                <input type="number" id="levels-outBlack" min="0" max="255" step="1" title="输出黑">
+                <input type="number" id="levels-outWhite" min="0" max="255" step="1" title="输出白">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="se-levels-footer">
+          <button type="button" class="se-btn" id="btn-material-levels-reset">重置</button>
+          <div class="se-levels-footer-right">
+            <button type="button" class="se-btn" data-action="cancel">取消</button>
+            <button type="button" class="se-btn se-btn-primary" data-action="apply">确定</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const cancel = () => closeMaterialLevelsModal(false);
+    const apply = () => closeMaterialLevelsModal(true);
+    modal.querySelectorAll("[data-action='cancel']").forEach((el) => {
+      el.addEventListener("click", cancel);
+    });
+    modal.querySelector("[data-action='apply']")?.addEventListener("click", apply);
+    modal.querySelector("#btn-material-levels-reset")?.addEventListener("click", () => {
+      materialLevelsDraft = ScreenEffectCore.defaultMaterialLevels();
+      syncMaterialLevelsUiFromDraft();
+      pushMaterialLevelsLivePreview();
+    });
+
+    for (const id of ["levels-inBlack", "levels-inGamma", "levels-inWhite", "levels-outBlack", "levels-outWhite"]) {
+      const el = modal.querySelector(`#${id}`);
+      if (!el) continue;
+      el.addEventListener("change", () => {
+        readMaterialLevelsDraftFromInputs();
+        syncMaterialLevelsUiFromDraft();
+        pushMaterialLevelsLivePreview();
+      });
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          el.blur();
+        }
+      });
+    }
+
+    bindMaterialLevelsTrack(modal.querySelector("#material-levels-track-input"), "input");
+    bindMaterialLevelsTrack(modal.querySelector("#material-levels-track-output"), "output");
+
+    materialLevelsModal = { modal };
+    return materialLevelsModal;
+  }
+
+  function bindMaterialLevelsTrack(track, kind) {
+    if (!track) return;
+    const onPointerDown = (e) => {
+      const thumb = e.target.closest?.("[data-thumb]");
+      if (!thumb || !track.contains(thumb)) return;
+      e.preventDefault();
+      const key = thumb.getAttribute("data-thumb");
+      materialLevelsDrag = { track, kind, key };
+      thumb.setPointerCapture?.(e.pointerId);
+      updateMaterialLevelsFromPointer(e.clientX);
+    };
+    track.addEventListener("pointerdown", onPointerDown);
+    track.addEventListener("pointermove", (e) => {
+      if (!materialLevelsDrag || materialLevelsDrag.track !== track) return;
+      updateMaterialLevelsFromPointer(e.clientX);
+    });
+    const end = () => {
+      if (materialLevelsDrag?.track === track) materialLevelsDrag = null;
+    };
+    track.addEventListener("pointerup", end);
+    track.addEventListener("pointercancel", end);
+  }
+
+  function updateMaterialLevelsFromPointer(clientX) {
+    if (!materialLevelsDrag || !materialLevelsDraft) return;
+    const { track, kind, key } = materialLevelsDrag;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const t = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+
+    if (kind === "input") {
+      if (key === "inBlack") {
+        materialLevelsDraft.inBlack = Math.round(t * 255);
+        if (materialLevelsDraft.inBlack >= materialLevelsDraft.inWhite) {
+          materialLevelsDraft.inBlack = Math.max(0, materialLevelsDraft.inWhite - 1);
+        }
+      } else if (key === "inWhite") {
+        materialLevelsDraft.inWhite = Math.round(t * 255);
+        if (materialLevelsDraft.inWhite <= materialLevelsDraft.inBlack) {
+          materialLevelsDraft.inWhite = Math.min(255, materialLevelsDraft.inBlack + 1);
+        }
+      } else if (key === "inGamma") {
+        const blackT = materialLevelsDraft.inBlack / 255;
+        const whiteT = materialLevelsDraft.inWhite / 255;
+        const span = Math.max(1e-6, whiteT - blackT);
+        const local = Math.min(0.99, Math.max(0.01, (t - blackT) / span));
+        materialLevelsDraft.inGamma = ScreenEffectCore.materialInputPosToGamma(local);
+      }
+    } else if (kind === "output") {
+      if (key === "outBlack") materialLevelsDraft.outBlack = Math.round(t * 255);
+      else if (key === "outWhite") materialLevelsDraft.outWhite = Math.round(t * 255);
+    }
+
+    materialLevelsDraft = ScreenEffectCore.normalizeMaterialLevels(materialLevelsDraft);
+    syncMaterialLevelsUiFromDraft();
+    pushMaterialLevelsLivePreview();
+  }
+
+  function readMaterialLevelsDraftFromInputs() {
+    materialLevelsDraft = ScreenEffectCore.normalizeMaterialLevels({
+      inBlack: Number(document.getElementById("levels-inBlack")?.value),
+      inGamma: Number(document.getElementById("levels-inGamma")?.value),
+      inWhite: Number(document.getElementById("levels-inWhite")?.value),
+      outBlack: Number(document.getElementById("levels-outBlack")?.value),
+      outWhite: Number(document.getElementById("levels-outWhite")?.value),
+    });
+  }
+
+  function syncMaterialLevelsUiFromDraft() {
+    const d = ScreenEffectCore.normalizeMaterialLevels(materialLevelsDraft);
+    materialLevelsDraft = d;
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (id === "levels-inGamma") el.value = Number(v).toFixed(2);
+      else el.value = String(Math.round(v));
+    };
+    setVal("levels-inBlack", d.inBlack);
+    setVal("levels-inGamma", d.inGamma);
+    setVal("levels-inWhite", d.inWhite);
+    setVal("levels-outBlack", d.outBlack);
+    setVal("levels-outWhite", d.outWhite);
+    positionMaterialLevelsThumbs(d);
+    drawMaterialLevelsHistogram();
+  }
+
+  function positionMaterialLevelsThumbs(levels) {
+    const d = ScreenEffectCore.normalizeMaterialLevels(levels);
+    const setLeft = (selector, pct) => {
+      const el = document.querySelector(selector);
+      if (el) el.style.left = `${Math.min(100, Math.max(0, pct))}%`;
+    };
+    setLeft('#material-levels-track-input [data-thumb="inBlack"]', (d.inBlack / 255) * 100);
+    setLeft('#material-levels-track-input [data-thumb="inWhite"]', (d.inWhite / 255) * 100);
+    const gammaLocal = ScreenEffectCore.materialGammaToInputPos(d.inGamma);
+    const gammaPct = ((d.inBlack + (d.inWhite - d.inBlack) * gammaLocal) / 255) * 100;
+    setLeft('#material-levels-track-input [data-thumb="inGamma"]', gammaPct);
+    setLeft('#material-levels-track-output [data-thumb="outBlack"]', (d.outBlack / 255) * 100);
+    setLeft('#material-levels-track-output [data-thumb="outWhite"]', (d.outWhite / 255) * 100);
+  }
+
+  function drawMaterialLevelsHistogram() {
+    const canvas = document.getElementById("material-levels-hist");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#252525";
+    ctx.fillRect(0, 0, w, h);
+
+    const hist = materialLevelsHist;
+    if (!hist) return;
+    let max = 1;
+    for (let i = 0; i < 256; i++) if (hist[i] > max) max = hist[i];
+
+    ctx.fillStyle = "#b0b0b0";
+    for (let i = 0; i < 256; i++) {
+      const barH = (hist[i] / max) * (h - 4);
+      const x = (i / 255) * w;
+      const bw = Math.max(1, w / 256);
+      ctx.fillRect(x, h - barH, bw, barH);
+    }
+
+    // 输入色阶参考线
+    const d = ScreenEffectCore.normalizeMaterialLevels(materialLevelsDraft);
+    ctx.strokeStyle = "rgba(76,139,245,0.55)";
+    ctx.lineWidth = 1;
+    const xBlack = (d.inBlack / 255) * w;
+    const xWhite = (d.inWhite / 255) * w;
+    const gammaLocal = ScreenEffectCore.materialGammaToInputPos(d.inGamma);
+    const xGamma = ((d.inBlack + (d.inWhite - d.inBlack) * gammaLocal) / 255) * w;
+    ctx.beginPath();
+    ctx.moveTo(xBlack + 0.5, 0);
+    ctx.lineTo(xBlack + 0.5, h);
+    ctx.moveTo(xWhite + 0.5, 0);
+    ctx.lineTo(xWhite + 0.5, h);
+    ctx.moveTo(xGamma + 0.5, 0);
+    ctx.lineTo(xGamma + 0.5, h);
+    ctx.stroke();
+  }
+
+  function pushMaterialLevelsLivePreview() {
+    if (!effect.modules.material) return;
+    effect.modules.material.levels = ScreenEffectCore.normalizeMaterialLevels(materialLevelsDraft);
+    effect = ScreenEffectCore.normalizeEffect(effect);
+    renderPreview();
+  }
+
+  function closeMaterialLevelsModal(apply) {
+    const ui = materialLevelsModal;
+    if (!ui) return;
+    if (apply) {
+      effect.modules.material.levels = ScreenEffectCore.normalizeMaterialLevels(materialLevelsDraft);
+      effect = ScreenEffectCore.normalizeEffect(effect);
+      updateMaterialLevelsHint();
+      markDirty();
+      renderPreview();
+    } else if (materialLevelsSnapshot) {
+      effect.modules.material.levels = ScreenEffectCore.normalizeMaterialLevels(materialLevelsSnapshot);
+      effect = ScreenEffectCore.normalizeEffect(effect);
+      renderPreview();
+    }
+    materialLevelsSnapshot = null;
+    materialLevelsDraft = null;
+    materialLevelsHist = null;
+    materialLevelsImage = null;
+    materialLevelsDrag = null;
+    ui.modal.hidden = true;
+  }
+
+  async function openMaterialLevelsModal() {
+    syncEffectFromInspector();
+    const ui = ensureMaterialLevelsModal();
+    const mat = ScreenEffectCore.normalizeMaterialModule(effect.modules.material);
+    materialLevelsSnapshot = { ...mat.levels };
+    materialLevelsDraft = { ...mat.levels };
+
+    const emptyEl = document.getElementById("material-levels-empty");
+    const editorEl = document.getElementById("material-levels-editor");
+    const hasTexture = !!mat.texture;
+    if (emptyEl) emptyEl.hidden = hasTexture;
+    if (editorEl) editorEl.hidden = !hasTexture;
+
+    ui.modal.hidden = false;
+    syncMaterialLevelsUiFromDraft();
+
+    if (!hasTexture) return;
+
+    const hit = ResourceCore.resolveImage(resources, mat.texture);
+    const url = hit?.file ? assetUrl(hit.file) : "";
+    if (!url) {
+      materialLevelsHist = null;
+      drawMaterialLevelsHistogram();
+      return;
+    }
+
+    try {
+      const image = await loadImageElement(url);
+      materialLevelsImage = image;
+      materialLevelsHist = ScreenEffectCore.computeGrayscaleHistogram(image);
+      drawMaterialLevelsHistogram();
+    } catch (_) {
+      materialLevelsHist = null;
+      drawMaterialLevelsHistogram();
+    }
+  }
+
+  function loadImageElement(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("image load failed"));
+      img.src = url;
+    });
+  }
+
+  function ensureMaterialBlendIfModal() {
+    if (materialBlendIfModal) return materialBlendIfModal;
+
+    const modal = document.createElement("div");
+    modal.className = "se-modal";
+    modal.id = "material-blendIf-modal";
+    modal.hidden = true;
+    modal.innerHTML = `
+      <div class="se-modal-backdrop" data-action="cancel"></div>
+      <div class="se-modal-panel se-levels-panel" role="dialog" aria-labelledby="material-blendIf-title">
+        <div class="se-modal-header">
+          <h2 class="se-modal-title" id="material-blendIf-title">混合颜色带 · 本图层</h2>
+          <button type="button" class="se-modal-close" data-action="cancel" title="关闭">×</button>
+        </div>
+        <div class="se-modal-body se-levels-body">
+          <p class="se-blendif-hint">按贴图自身明暗决定参与混合的像素。左右三角可拆开形成羽化过渡。</p>
+          <canvas class="se-blendif-curve" id="material-blendIf-curve" width="320" height="48"></canvas>
+          <div class="se-levels-track se-levels-track-output" id="material-blendIf-track">
+            <div class="se-levels-thumb se-levels-thumb-black" data-thumb="thisBlackMin" title="阴影外"></div>
+            <div class="se-levels-thumb se-levels-thumb-black" data-thumb="thisBlackMax" title="阴影内" style="opacity:0.75"></div>
+            <div class="se-levels-thumb se-levels-thumb-white" data-thumb="thisWhiteMin" title="高光内" style="opacity:0.75"></div>
+            <div class="se-levels-thumb se-levels-thumb-white" data-thumb="thisWhiteMax" title="高光外"></div>
+          </div>
+          <div class="se-blendif-nums">
+            <label>黑场外<input type="number" id="blendIf-thisBlackMin" min="0" max="255" step="1"></label>
+            <label>黑场内<input type="number" id="blendIf-thisBlackMax" min="0" max="255" step="1"></label>
+            <label>白场内<input type="number" id="blendIf-thisWhiteMin" min="0" max="255" step="1"></label>
+            <label>白场外<input type="number" id="blendIf-thisWhiteMax" min="0" max="255" step="1"></label>
+          </div>
+        </div>
+        <div class="se-levels-footer">
+          <button type="button" class="se-btn" id="btn-material-blendIf-reset">重置</button>
+          <div class="se-levels-footer-right">
+            <button type="button" class="se-btn" data-action="cancel">取消</button>
+            <button type="button" class="se-btn se-btn-primary" data-action="apply">确定</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const cancel = () => closeMaterialBlendIfModal(false);
+    const apply = () => closeMaterialBlendIfModal(true);
+    modal.querySelectorAll("[data-action='cancel']").forEach((el) => {
+      el.addEventListener("click", cancel);
+    });
+    modal.querySelector("[data-action='apply']")?.addEventListener("click", apply);
+    modal.querySelector("#btn-material-blendIf-reset")?.addEventListener("click", () => {
+      materialBlendIfDraft = ScreenEffectCore.defaultMaterialBlendIf();
+      syncMaterialBlendIfUiFromDraft();
+      pushMaterialBlendIfLivePreview();
+    });
+
+    for (const id of [
+      "blendIf-thisBlackMin",
+      "blendIf-thisBlackMax",
+      "blendIf-thisWhiteMin",
+      "blendIf-thisWhiteMax",
+    ]) {
+      const el = modal.querySelector(`#${id}`);
+      if (!el) continue;
+      el.addEventListener("change", () => {
+        readMaterialBlendIfDraftFromInputs();
+        syncMaterialBlendIfUiFromDraft();
+        pushMaterialBlendIfLivePreview();
+      });
+    }
+
+    const track = modal.querySelector("#material-blendIf-track");
+    if (track) {
+      track.addEventListener("pointerdown", (e) => {
+        const thumb = e.target.closest?.("[data-thumb]");
+        if (!thumb || !track.contains(thumb)) return;
+        e.preventDefault();
+        materialBlendIfDrag = thumb.getAttribute("data-thumb");
+        thumb.setPointerCapture?.(e.pointerId);
+        updateMaterialBlendIfFromPointer(e.clientX, track);
+      });
+      track.addEventListener("pointermove", (e) => {
+        if (!materialBlendIfDrag) return;
+        updateMaterialBlendIfFromPointer(e.clientX, track);
+      });
+      const end = () => {
+        materialBlendIfDrag = null;
+      };
+      track.addEventListener("pointerup", end);
+      track.addEventListener("pointercancel", end);
+    }
+
+    materialBlendIfModal = { modal };
+    return materialBlendIfModal;
+  }
+
+  function updateMaterialBlendIfFromPointer(clientX, track) {
+    if (!materialBlendIfDrag || !materialBlendIfDraft) return;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const v = Math.round(Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * 255);
+    materialBlendIfDraft = {
+      ...materialBlendIfDraft,
+      [materialBlendIfDrag]: v,
+    };
+    materialBlendIfDraft = ScreenEffectCore.normalizeMaterialBlendIf(materialBlendIfDraft);
+    syncMaterialBlendIfUiFromDraft();
+    pushMaterialBlendIfLivePreview();
+  }
+
+  function readMaterialBlendIfDraftFromInputs() {
+    materialBlendIfDraft = ScreenEffectCore.normalizeMaterialBlendIf({
+      thisBlackMin: Number(document.getElementById("blendIf-thisBlackMin")?.value),
+      thisBlackMax: Number(document.getElementById("blendIf-thisBlackMax")?.value),
+      thisWhiteMin: Number(document.getElementById("blendIf-thisWhiteMin")?.value),
+      thisWhiteMax: Number(document.getElementById("blendIf-thisWhiteMax")?.value),
+    });
+  }
+
+  function syncMaterialBlendIfUiFromDraft() {
+    const d = ScreenEffectCore.normalizeMaterialBlendIf(materialBlendIfDraft);
+    materialBlendIfDraft = d;
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = String(Math.round(v));
+    };
+    setVal("blendIf-thisBlackMin", d.thisBlackMin);
+    setVal("blendIf-thisBlackMax", d.thisBlackMax);
+    setVal("blendIf-thisWhiteMin", d.thisWhiteMin);
+    setVal("blendIf-thisWhiteMax", d.thisWhiteMax);
+    const setLeft = (key, pct) => {
+      const el = document.querySelector(`#material-blendIf-track [data-thumb="${key}"]`);
+      if (el) el.style.left = `${Math.min(100, Math.max(0, pct))}%`;
+    };
+    setLeft("thisBlackMin", (d.thisBlackMin / 255) * 100);
+    setLeft("thisBlackMax", (d.thisBlackMax / 255) * 100);
+    setLeft("thisWhiteMin", (d.thisWhiteMin / 255) * 100);
+    setLeft("thisWhiteMax", (d.thisWhiteMax / 255) * 100);
+    drawMaterialBlendIfCurve(d);
+  }
+
+  function drawMaterialBlendIfCurve(blendIf) {
+    const canvas = document.getElementById("material-blendIf-curve");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#1e1e1e";
+    ctx.fillRect(0, 0, w, h);
+
+    // 底色渐变
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, "#000");
+    grad.addColorStop(1, "#fff");
+    ctx.fillStyle = grad;
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(0, h - 10, w, 10);
+    ctx.globalAlpha = 1;
+
+    ctx.beginPath();
+    ctx.strokeStyle = "#4c8bf5";
+    ctx.lineWidth = 2;
+    for (let x = 0; x < w; x++) {
+      const luma = (x / (w - 1)) * 255;
+      const f = ScreenEffectCore.materialBlendIfFactor(luma, blendIf);
+      const y = h - 4 - f * (h - 12);
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  function pushMaterialBlendIfLivePreview() {
+    if (!effect.modules.material) return;
+    effect.modules.material.blendIf = ScreenEffectCore.normalizeMaterialBlendIf(materialBlendIfDraft);
+    effect = ScreenEffectCore.normalizeEffect(effect);
+    renderPreview();
+  }
+
+  function closeMaterialBlendIfModal(apply) {
+    const ui = materialBlendIfModal;
+    if (!ui) return;
+    if (apply) {
+      effect.modules.material.blendIf = ScreenEffectCore.normalizeMaterialBlendIf(materialBlendIfDraft);
+      effect = ScreenEffectCore.normalizeEffect(effect);
+      updateMaterialBlendIfHint();
+      markDirty();
+      renderPreview();
+    } else if (materialBlendIfSnapshot) {
+      effect.modules.material.blendIf = ScreenEffectCore.normalizeMaterialBlendIf(materialBlendIfSnapshot);
+      effect = ScreenEffectCore.normalizeEffect(effect);
+      renderPreview();
+    }
+    materialBlendIfSnapshot = null;
+    materialBlendIfDraft = null;
+    materialBlendIfDrag = null;
+    ui.modal.hidden = true;
+  }
+
+  function openMaterialBlendIfModal() {
+    syncEffectFromInspector();
+    const ui = ensureMaterialBlendIfModal();
+    const mat = ScreenEffectCore.normalizeMaterialModule(effect.modules.material);
+    materialBlendIfSnapshot = { ...mat.blendIf };
+    materialBlendIfDraft = { ...mat.blendIf };
+    ui.modal.hidden = false;
+    syncMaterialBlendIfUiFromDraft();
   }
 
   function readParticleFromUi() {
@@ -4309,7 +4906,7 @@
   }
 
   function bindFieldListeners() {
-    const allFields = [...gradeFields, ...shakeFields, ...postfxFields, ...overlayFields];
+    const allFields = [...gradeFields, ...shakeFields, ...postfxFields, ...overlayFields, ...materialFields];
     for (const field of allFields) {
       const [id, , type] = field;
       const el = document.getElementById(id);
@@ -4325,7 +4922,8 @@
         markDirty();
         renderPreview();
       };
-      el.addEventListener(type === "checkbox" ? "change" : "input", handler);
+      const useChange = type === "checkbox" || type === "select" || el.tagName === "SELECT";
+      el.addEventListener(useChange ? "change" : "input", handler);
     }
 
     for (const [moduleKind, inputId] of Object.entries(MODULE_DURATION_INPUTS)) {
@@ -4524,6 +5122,12 @@
     els.createTransitionForm?.addEventListener("submit", handleCreateTransition);
     els.btnTransitionPreviewPlay?.addEventListener("click", playTransitionPreview);
     els.btnTransitionPreviewReset?.addEventListener("click", resetTransitionPreviewToFirst);
+    document.getElementById("btn-material-levels")?.addEventListener("click", () => {
+      openMaterialLevelsModal();
+    });
+    document.getElementById("btn-material-blendIf")?.addEventListener("click", () => {
+      openMaterialBlendIfModal();
+    });
     els.transitionPreviewFrom?.addEventListener("change", onTransitionBgPickChange);
     els.transitionPreviewTo?.addEventListener("change", onTransitionBgPickChange);
 
@@ -4643,6 +5247,10 @@
     } else {
       await selectEffect(initialEffectId, { skipIndexSave: true, silent: true });
       if (!activeEffectId) setEditorEnabled(false);
+    }
+
+    if (typeof StudioModuleTabs !== "undefined") {
+      StudioModuleTabs.setUnsavedChecker(() => !!dirty);
     }
   }
 

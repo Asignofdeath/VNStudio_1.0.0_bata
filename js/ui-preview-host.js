@@ -170,6 +170,11 @@
     for (const prop of MOTION_PROPS) {
       el.style.removeProperty(prop);
     }
+    el.querySelectorAll?.(".ui-sprite__img, .ui-image__img, img").forEach((img) => {
+      img.style.removeProperty("object-fit");
+      img.style.removeProperty("width");
+      img.style.removeProperty("height");
+    });
   }
 
   function applyLayerMotion(el, sampled) {
@@ -186,16 +191,28 @@
         : 1 - sampled.opacity;
     el.style.setProperty("opacity", String(cssOpacity), "important");
     el.style.setProperty("transform", `rotate(${sampled.rotation}deg)`, "important");
+    // 单轴改 w/h 时用 fill 拉伸内容，避免 contain 只拉大框、图不动
+    el.querySelectorAll(".ui-sprite__img, .ui-image__img, img").forEach((img) => {
+      img.style.setProperty("width", "100%", "important");
+      img.style.setProperty("height", "100%", "important");
+      img.style.setProperty("object-fit", "fill", "important");
+    });
   }
 
-  /** 场景镜头：对 #scene-stack 整体施加平移/缩放 */
+  /** 场景镜头：对 #scene-stack 整体施加平移/缩放/旋转 */
   function applySceneCameraMotion(stackEl, sampled) {
     if (!stackEl || !sampled) return;
+    if (typeof AnimationCore !== "undefined" && AnimationCore.applySceneCameraPoseToElement) {
+      AnimationCore.applySceneCameraPoseToElement(stackEl, sampled);
+      return;
+    }
     const panX = Number(sampled.panX) || 0;
     const panY = Number(sampled.panY) || 0;
     const zoom = Number(sampled.zoom) || 1;
     const rotation = Number(sampled.rotation) || 0;
-    stackEl.style.setProperty("transform-origin", "center center", "important");
+    const originX = sampled.originX != null ? Number(sampled.originX) : 50;
+    const originY = sampled.originY != null ? Number(sampled.originY) : 50;
+    stackEl.style.setProperty("transform-origin", `${originX}% ${originY}%`, "important");
     stackEl.style.setProperty(
       "transform",
       `translate(${panX}px, ${panY}px) scale(${zoom}) rotate(${rotation}deg)`,
@@ -217,16 +234,13 @@
 
   function getPreviewSprite(registry, ui, screenId) {
     const preview = UICore.getEditorPreview(ui);
+    // 仅使用界面编辑器明确选中的预览角色/表情；勿回退资源表首项
     if (preview.character && preview.expression) {
       return {
         character: preview.character,
         expression: preview.expression,
         entry: resolveRegistrySprite(registry, preview.character, preview.expression),
       };
-    }
-    const first = registry?.sprites?.[0];
-    if (first) {
-      return { character: first.character, expression: first.expression, entry: first };
     }
     return { character: "", expression: "", entry: null };
   }
@@ -393,14 +407,23 @@
     }
   }
 
-  function applySpriteLayers(doc, ui, registry, assetUrl) {
+  function applySpriteLayers(doc, ui, registry, assetUrl, options = {}) {
     const container = doc.getElementById("sprite-layer");
     if (!container || typeof UICore === "undefined") return;
+
+    const visibleLayerIds = Array.isArray(options.visibleLayerIds)
+      ? options.visibleLayerIds
+      : null;
 
     // 保留脚本立绘 .sprite；清掉编辑器用的 .ui-sprite 后重建
     container.querySelectorAll(".ui-sprite").forEach((el) => el.remove());
 
     for (const layer of UICore.getSpriteLayers(ui)) {
+      const layerKey = UICore.spriteLayerLayerId(layer.id);
+      // 有显隐白名单时，非列表内立绘不挂载（如对话框 UI 动画勿出立绘）
+      if (visibleLayerIds && visibleLayerIds.length && !visibleLayerIds.includes(layerKey)) {
+        continue;
+      }
       const wrap = doc.createElement("div");
       wrap.className = "ui-sprite";
       wrap.dataset.spriteId = layer.id;
@@ -431,12 +454,21 @@
     }
   }
 
-  function applyImageLayers(doc, ui, screenId, imageResolver) {
+  function applyImageLayers(doc, ui, screenId, imageResolver, options = {}) {
     let container = doc.getElementById("image-layer");
     if (!container) return;
     container.innerHTML = "";
 
+    const visibleLayerIds = Array.isArray(options.visibleLayerIds)
+      ? options.visibleLayerIds
+      : null;
+
     for (const layer of UICore.getImageLayers(ui, screenId)) {
+      const layerKey = UICore.imageLayerLayerId(layer.id);
+      if (UICore.isSystemBackgroundImageLayerId?.(layerKey)) continue;
+      if (visibleLayerIds && visibleLayerIds.length && !visibleLayerIds.includes(layerKey)) {
+        continue;
+      }
       const assetName = String(layer.assetName || "").trim();
       if (!assetName) continue;
       const url = imageResolver?.(assetName) || layer.file || "";
@@ -462,13 +494,28 @@
   }
 
   function clearBackgroundImages(doc) {
-    doc.getElementById("bg-placeholder")?.querySelectorAll(".bg-image").forEach((el) => el.remove());
+    doc
+      .getElementById("bg-placeholder")
+      ?.querySelectorAll(".bg-image, .bg-group, .se-preview-bg-error")
+      .forEach((el) => el.remove());
+  }
+
+  function resolveBackgroundGroup(name, options = {}) {
+    const trimmed = String(name || "").trim();
+    if (!trimmed || !options.registry) return null;
+    if (typeof ResourceCore !== "undefined" && ResourceCore.resolveBackground) {
+      return ResourceCore.resolveBackground(options.registry, trimmed);
+    }
+    return null;
   }
 
   function resolveBackgroundAssetUrl(name, options = {}) {
     const trimmed = String(name || "").trim();
     if (!trimmed) return "";
-
+    const group = resolveBackgroundGroup(trimmed, options);
+    if (group?.layers?.[0]?.assetFile && options.assetUrl) {
+      return toAbsoluteAssetUrl(options.assetUrl(group.layers[0].assetFile));
+    }
     let url = options.imageResolver?.(trimmed) || "";
     if (!url && options.registry && options.assetUrl) {
       const hit = resolveRegistryImage(options.registry, trimmed);
@@ -497,19 +544,8 @@
 
   function applyPreviewSceneBackground(doc, ui, scene, options = {}) {
     const name = resolveEffectivePreviewBackground(scene, ui);
-    const container = doc.getElementById("game-container");
-
-    if (!name) {
-      container?.classList.remove("se-preview-has-bg");
-      clearBackgroundImages(doc);
-      const placeholder = doc.getElementById("bg-placeholder");
-      if (placeholder) placeholder.style.removeProperty("background");
-      return { ok: true, message: "" };
-    }
-
-    container?.classList.add("se-preview-has-bg");
-    clearSystemBackgroundImageLayer(doc);
-    return applyBackgroundAsset(doc, ui, name, options);
+    // 背景组走 .bg-group / .bg-plane；勿再用已弃用的 .bg-image（game.css 里 display:none）
+    return applySystemBackgroundPreview(doc, name, options);
   }
 
   function applySystemBackgroundPreview(doc, backgroundName, options = {}) {
@@ -560,43 +596,44 @@
     if (label) label.hidden = true;
     imageLayer?.querySelectorAll(`.ui-image[data-image-id="${SYSTEM_BG_ID}"]`).forEach((el) => el.remove());
 
-    const url = resolveBackgroundAssetUrl(name, options);
-    if (!url) {
+    const group = resolveBackgroundGroup(name, options);
+    if (!group?.layers?.length) {
       if (placeholder) placeholder.style.setProperty("background", "#142018", "important");
       const err = doc.createElement("div");
       err.className = "se-preview-bg-error";
-      err.textContent = `未找到资源：${name}`;
+      err.textContent = `未找到背景组：${name}`;
       err.style.cssText = ERROR_STYLE;
       placeholder?.appendChild(err);
-      return { ok: false, message: `未找到资源：${name}` };
+      return { ok: false, message: `未找到背景组：${name}` };
     }
 
     if (!placeholder) {
       return { ok: false, message: "预览缺少 bg-layer" };
     }
 
-    const img = doc.createElement("img");
-    img.className = "bg-image";
-    img.dataset.bgAsset = name;
-    img.alt = name;
     placeholder.style.setProperty("background", "#0a0e12", "important");
-    placeholder.appendChild(img);
+    const host = doc.createElement("div");
+    host.className = "bg-group";
+    host.dataset.bgGroup = name;
+    for (const layer of group.layers) {
+      const plane = doc.createElement("div");
+      plane.className = "bg-plane";
+      plane.dataset.planeId = layer.id;
+      plane.dataset.bgGroup = name;
+      plane.dataset.depth = String(layer.depth ?? 1);
+      const img = doc.createElement("img");
+      img.className = "bg-plane__img";
+      img.alt = layer.assetName || layer.id;
+      img.src = toAbsoluteAssetUrl(
+        options.assetUrl ? options.assetUrl(layer.assetFile) : layer.assetFile,
+      );
+      plane.appendChild(img);
+      host.appendChild(plane);
+    }
+    placeholder.appendChild(host);
 
-    img.addEventListener("load", () => {
-      container?.classList.add("se-preview-has-bg");
-      options.onStatus?.("");
-    }, { once: true });
-    img.addEventListener("error", () => {
-      img.remove();
-      const err = doc.createElement("div");
-      err.className = "se-preview-bg-error";
-      err.textContent = `背景加载失败：${name}`;
-      err.style.cssText = ERROR_STYLE;
-      placeholder.appendChild(err);
-      options.onStatus?.(`背景加载失败：${name}`);
-    }, { once: true });
-
-    img.src = url;
+    container?.classList.add("se-preview-has-bg");
+    options.onStatus?.("");
     return { ok: true, message: "" };
   }
 
@@ -721,12 +758,9 @@
   function applyGameHudState(doc) {
     const hud = doc.getElementById("game-hud");
     if (!hud) return;
-    hud.querySelectorAll('[data-internal-role="control-auto-deco-bg"]').forEach((el) => {
-      el.classList.remove("is-active");
-    });
-    hud.querySelectorAll('[data-internal-role="control-skip-deco-bg"]').forEach((el) => {
-      el.classList.remove("is-active");
-    });
+    if (typeof UICore !== "undefined" && UICore.applyGameHudToggleVisibility) {
+      UICore.applyGameHudToggleVisibility(hud, { autoOn: false, skipOn: false });
+    }
   }
 
   /**
@@ -793,11 +827,22 @@
       }
 
       if (showChoice) applyChoiceSamples(doc, ui, screenId);
-      doc.getElementById("bg-placeholder")?.querySelectorAll(".bg-image").forEach((el) => el.remove());
-      applyImageLayers(doc, ui, screenId, imageResolver);
-      if (assetUrl) applySpritePreview(doc, ui, screenId, registry, assetUrl);
+      clearBackgroundImages(doc);
+      const layerPreviewOpts = { visibleLayerIds, targetLayerId };
+      applyImageLayers(doc, ui, screenId, imageResolver, layerPreviewOpts);
+      // 点位预览图：仅在无明确目标、或目标就是点位时填充（对话框 UI 动画勿出立绘）
+      const wantSlotPreview =
+        !targetLayerId || targetLayerId.startsWith("sprite-slot:");
+      if (assetUrl && wantSlotPreview) {
+        applySpritePreview(doc, ui, screenId, registry, assetUrl);
+      } else {
+        const slotLayer = doc.getElementById("sprite-layer");
+        if (slotLayer) {
+          slotLayer.querySelectorAll(".sprite").forEach((el) => el.remove());
+        }
+      }
       // 在 slot 预览之后挂载立绘图层，避免被 innerHTML 清空
-      applySpriteLayers(doc, ui, registry, assetUrl);
+      applySpriteLayers(doc, ui, registry, assetUrl, layerPreviewOpts);
     } else if (UICore.screenUsesSaveRuntime(screenId)) {
       applySaveSamples(doc, ui, screenId);
     } else if (UICore.screenUsesSettingsRuntime(screenId)) {
@@ -805,7 +850,7 @@
     } else if (UICore.screenUsesHistoryRuntime(screenId)) {
       applyHistorySamples(doc, ui);
     } else {
-      applyImageLayers(doc, ui, screenId, imageResolver);
+      applyImageLayers(doc, ui, screenId, imageResolver, { visibleLayerIds, targetLayerId });
     }
 
     const layerIds = UICore.screenUsesGameRuntime(screenId)

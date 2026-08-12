@@ -61,7 +61,10 @@
         .bg-compositor[hidden] { display:none !important; }
         .bg-slot { position:absolute; inset:0; overflow:hidden; }
         .bg-slot--to { z-index:2; }
-        .bg-slot .bg-image { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+        .bg-slot .bg-image { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+        .bg-slot .bg-group { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+        .bg-slot .bg-plane { position:absolute; left:0; top:0; width:100%; height:100%; overflow:hidden; }
+        .bg-slot .bg-plane__img { width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
       `;
       doc.head.appendChild(style);
     }
@@ -104,15 +107,60 @@
       };
     }
 
+    function resolveBgGroup(name) {
+      const trimmed = String(name || "").trim();
+      if (!trimmed || typeof ResourceCore === "undefined") return null;
+      return ResourceCore.resolveBackground(getRegistry?.(), trimmed);
+    }
+
+    function assetSrc(file) {
+      if (!file) return "";
+      const raw = getAssetUrl ? String(getAssetUrl(file) || "").trim() : String(file);
+      if (!raw) return "";
+      if (typeof UiPreviewHost !== "undefined" && UiPreviewHost.toAbsoluteAssetUrl) {
+        return UiPreviewHost.toAbsoluteAssetUrl(raw);
+      }
+      return raw;
+    }
+
+    function mountBgGroupInto(hostParent, groupName, layers) {
+      const doc = hostParent.ownerDocument;
+      const host = doc.createElement("div");
+      host.className = "bg-group";
+      host.dataset.bgGroup = groupName || "";
+      const sorted = [...(layers || [])].sort((a, b) => (a.z || 0) - (b.z || 0));
+      for (const layer of sorted) {
+        const plane = doc.createElement("div");
+        plane.className = "bg-plane";
+        plane.dataset.planeId = layer.id;
+        if (groupName) plane.dataset.bgGroup = groupName;
+        plane.dataset.depth = String(layer.depth ?? 1);
+        const src = assetSrc(layer.assetFile);
+        if (src) {
+          const img = doc.createElement("img");
+          img.className = "bg-plane__img";
+          img.alt = layer.assetName || layer.id || "";
+          img.src = src;
+          plane.appendChild(img);
+        }
+        host.appendChild(plane);
+      }
+      hostParent.appendChild(host);
+    }
+
     function applyVisualToSlot(slot, state) {
       if (!slot) return;
       slot.innerHTML = "";
-      slot.style.background = state.kind === "image" ? "#0a0e12" : state.color || "#1e2830";
+      slot.style.background = state.kind === "color" ? (state.color || "#1e2830") : "#0a0e12";
       slot.style.opacity = "1";
       slot.style.clipPath = "none";
       slot.style.webkitClipPath = "none";
       slot.style.maskImage = "none";
       slot.style.webkitMaskImage = "none";
+      if (state.kind === "bgGroup" && state.layers?.length) {
+        mountBgGroupInto(slot, state.desc, state.layers);
+        return;
+      }
       if (state.kind === "image" && state.assetFile) {
         const img = slot.ownerDocument.createElement("img");
         img.className = "bg-image";
@@ -125,6 +173,10 @@
 
     function buildBgState(doc, ui, index) {
       const name = sampleBgNames[index];
+      const group = resolveBgGroup(name);
+      if (group?.layers?.length) {
+        return { desc: group.name || name, kind: "bgGroup", layers: group.layers };
+      }
       const file = name && getImageResolver ? String(getImageResolver(name) || "").trim() : "";
       if (file) return { desc: name, assetFile: file, kind: "image" };
       return {
@@ -217,36 +269,23 @@
       const name = sampleBgNames[index];
       const placeholder = doc.getElementById("bg-placeholder");
       const label = doc.getElementById("bg-label");
-      const imageLayer = doc.getElementById("image-layer");
       const opts = previewOptions();
 
-      // 使用 bg-placeholder + data-bg-asset，套用 ui.json 注入的 bgAssetLayout 样式
+      if (name && typeof UiPreviewHost !== "undefined" && UiPreviewHost.applySystemBackgroundPreview) {
+        const result = UiPreviewHost.applySystemBackgroundPreview(doc, name, opts);
+        if (result?.ok) return;
+      }
+
+      // 组解析失败时退回纯色底，避免误插已隐藏的 .bg-image
       if (typeof UiPreviewHost !== "undefined") {
         UiPreviewHost.clearBackgroundImages?.(doc);
       } else {
-        placeholder?.querySelectorAll(".bg-image").forEach((el) => el.remove());
-      }
-      imageLayer?.querySelectorAll(`.ui-image[data-image-id="${typeof UICore !== "undefined" ? UICore.SYSTEM_BG_IMAGE_ID : "img_bg"}"]`)
-        .forEach((el) => { el.hidden = true; });
-
-      if (name) {
-        const url = getImageResolver ? String(getImageResolver(name) || "").trim() : "";
-        if (url && placeholder) {
-          const img = doc.createElement("img");
-          img.className = "bg-image";
-          img.dataset.bgAsset = name;
-          img.alt = name;
-          img.src = url;
-          placeholder.style.setProperty("background", "#0a0e12", "important");
-          placeholder.appendChild(img);
-          if (label) label.hidden = true;
-          return;
-        }
+        placeholder?.querySelectorAll(".bg-image, .bg-group").forEach((el) => el.remove());
       }
 
       if (label) {
         label.hidden = false;
-        label.textContent = name || "";
+        label.textContent = name ? `${name}（未找到背景组）` : "";
       }
       if (placeholder) {
         placeholder.style.background = FALLBACK_COLORS[index % FALLBACK_COLORS.length];

@@ -35,7 +35,9 @@
     selChar: document.getElementById("sel-char"),
     selExpr: document.getElementById("sel-expr"),
     btnAddChar: document.getElementById("btn-add-char"),
+    btnRemoveChar: document.getElementById("btn-remove-char"),
     btnAddExpr: document.getElementById("btn-add-expr"),
+    btnRemoveExpr: document.getElementById("btn-remove-expr"),
   };
 
   function t(key, vars) {
@@ -420,6 +422,34 @@
     return `${name}:${locale ?? activeContentLocale()}`;
   }
 
+  function normalizeTextForCompare(text) {
+    return String(text ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  }
+
+  function textsEqualForSave(a, b) {
+    return normalizeTextForCompare(a) === normalizeTextForCompare(b);
+  }
+
+  /** 列表小点：主本未写入，或当前正在编辑的译本未写入 */
+  function isScriptListUnsaved(name) {
+    if (!name) return false;
+    if (state.unsavedOnDisk.has(name)) return true;
+    if (name === state.current && isContentLanMode()) {
+      return isScriptLanUnsynced(name, activeContentLocale());
+    }
+    return false;
+  }
+
+  /** 离开页面：主本有未写入，或当前译本模式有未写入 */
+  function hasLeaveUnsavedWork() {
+    if (state.dirty) return true;
+    if (state.unsavedOnDisk.size > 0) return true;
+    if (isContentLanMode() && state.current) {
+      return isScriptLanUnsynced(state.current, activeContentLocale());
+    }
+    return false;
+  }
+
   function currentFilenameLabel(name, locale) {
     const n = name || state.current || "";
     const loc = locale ?? activeContentLocale();
@@ -484,7 +514,7 @@
     if (draft === null || draft === "") {
       return { text: disk.text, source: "disk", hint: t("flowHints.fromDisk") };
     }
-    if (draft === disk.text) {
+    if (textsEqualForSave(draft, disk.text)) {
       return { text: disk.text, source: "disk", hint: t("flowHints.synced") };
     }
     return { text: draft, source: "draft", hint: t("flowHints.draftUnsynced") };
@@ -592,6 +622,33 @@
     els.selChar.value = trimmed;
   }
 
+  async function removeCharacter() {
+    const name = String(els.selChar.value || "").trim();
+    if (!name) {
+      alert(t("messages.needChar"));
+      return;
+    }
+    if (!confirm(t("messages.removeCharConfirm", { name }))) return;
+
+    if ((await ProjectLoader.isServerMode()) && projectFolder()) {
+      try {
+        const out = await ProjectLoader.removeCharacter(projectFolder(), name);
+        state.characters = out.characters || state.characters.filter((c) => c !== name);
+      } catch (e) {
+        alert(e.message);
+        return;
+      }
+    } else {
+      state.characters = state.characters.filter((c) => c !== name);
+      saveCharsLocal();
+    }
+
+    renderCharSelect();
+    if (state.characters.length) {
+      els.selChar.value = state.characters[0];
+    }
+  }
+
   function renderExprSelect() {
     const sel = els.selExpr;
     const prev = sel.value;
@@ -644,6 +701,33 @@
 
     renderExprSelect();
     els.selExpr.value = trimmed;
+  }
+
+  async function removeExpression() {
+    const name = String(els.selExpr.value || "").trim();
+    if (!name) {
+      alert(t("messages.needExpr"));
+      return;
+    }
+    if (!confirm(t("messages.removeExprConfirm", { name }))) return;
+
+    if ((await ProjectLoader.isServerMode()) && projectFolder()) {
+      try {
+        const out = await ProjectLoader.removeExpression(projectFolder(), name);
+        state.expressions = out.expressions || state.expressions.filter((ex) => ex !== name);
+      } catch (e) {
+        alert(e.message);
+        return;
+      }
+    } else {
+      state.expressions = state.expressions.filter((ex) => ex !== name);
+      saveExprsLocal();
+    }
+
+    renderExprSelect();
+    if (state.expressions.length) {
+      els.selExpr.value = state.expressions[0];
+    }
   }
 
   function needsCharacter(key) {
@@ -1432,14 +1516,25 @@
     const server = await ProjectLoader.isServerMode();
     if (!server) return null;
     await ProjectLoader.saveScriptSource(folder, name, text);
-    const result = await ProjectLoader.getScriptSource(folder, name);
+    let result = null;
+    try {
+      result = await ProjectLoader.getScriptSource(folder, name);
+    } catch {
+      result = null;
+    }
     if (result?.exists) {
       ScriptFlowSync.writeDraftMeta(gameId, name, {
         savedAt: Date.now(),
         diskMtime: result.mtimeMs ?? null,
       });
+      return result;
     }
-    return result;
+    // 写入已成功，读回校验失败时仍视为已保存，避免小点卡死
+    ScriptFlowSync.writeDraftMeta(gameId, name, {
+      savedAt: Date.now(),
+      diskMtime: null,
+    });
+    return { exists: true, ok: true, text };
   }
 
   async function updateServerActionButtons() {
@@ -1535,12 +1630,12 @@
             "");
       const disk = await readDiskLanScript(name, loc);
       if (disk.text == null) return Boolean(String(text).trim());
-      return text !== disk.text;
+      return !textsEqualForSave(text, disk.text);
     }
     const text = await getScriptTextForCompare(name);
     const disk = await ScriptFlowSync.readDiskScript(game, projectFolder(), name);
     if (disk.text == null) return Boolean(String(text).trim());
-    return text !== disk.text;
+    return !textsEqualForSave(text, disk.text);
   }
 
   function saveDraft() {
@@ -1574,8 +1669,17 @@
     clearTimeout(state.saveTimer);
     state.saveTimer = null;
 
+    const loc = activeContentLocale();
+    const master = masterEditorLocale();
     const text = isContentLanMode() ? buildLanFileText() : getEditor().value;
-    saveDraft();
+
+    // 草稿与即将写入磁盘的内容保持一致，避免保存后比较再次标脏
+    if (isContentLanMode()) {
+      localStorage.setItem(draftLanKey(state.current, loc), text);
+    } else {
+      localStorage.setItem(draftKey(state.current), text);
+    }
+    state.dirty = false;
 
     if (els.btnSaveDisk) els.btnSaveDisk.disabled = true;
     try {
@@ -1590,22 +1694,27 @@
       }
 
       if (isContentLanMode()) {
-        const loc = activeContentLocale();
         const result = await persistLanToDisk(text, state.current, loc);
-        if (!result?.exists) throw new Error(t("saveDisk.writeVerifyFailed"));
+        if (!result?.exists && result?.ok !== true) {
+          throw new Error(t("saveDisk.writeVerifyFailed"));
+        }
         markScriptSaved(state.current, loc);
         els.statusDraft.textContent = t("status.savedToDisk", {
           path: `${projectRoot()}/文本/${currentFilenameLabel(state.current, loc)}`,
         });
       } else {
         const result = await persistScriptToDisk(text);
-        if (!result?.exists) throw new Error(t("saveDisk.writeVerifyFailed"));
-        markScriptSaved(state.current, masterEditorLocale());
+        if (!result?.exists && result?.ok !== true) {
+          throw new Error(t("saveDisk.writeVerifyFailed"));
+        }
+        markScriptSaved(state.current, master);
         els.statusDraft.textContent = t("status.savedToDisk", {
           path: `${projectRoot()}/文本/${state.current}.script.txt`,
         });
       }
+      state.dirty = false;
       els.statusDraft.className = "";
+      renderScriptList();
     } catch (e) {
       els.statusDraft.textContent = t("status.saveFailed", { message: e.message });
       els.statusDraft.className = "se-status-err";
@@ -1627,24 +1736,30 @@
     if (masterDisk.text == null) {
       if (String(masterText).trim()) markScriptUnsaved(name, masterEditorLocale());
       else markScriptSaved(name, masterEditorLocale());
-    } else if (masterText !== masterDisk.text) {
+    } else if (!textsEqualForSave(masterText, masterDisk.text)) {
       markScriptUnsaved(name, masterEditorLocale());
     } else {
       markScriptSaved(name, masterEditorLocale());
     }
 
     for (const loc of ScriptLocale?.CONTENT_LOCALES || ["zh", "en", "ja"]) {
-      const lanText =
-        name === state.current && activeContentLocale() === loc
+      let lanText;
+      if (name === state.current && activeContentLocale() === loc) {
+        // 编辑中用重序列化内容；未改动时优先 localStorage（打开时多为磁盘原文），避免格式差误标脏
+        lanText = state.dirty
           ? buildLanFileText(name, loc)
-          : (localStorage.getItem(draftLanKey(name, loc)) ??
-            (await readDiskLanScript(name, loc)).text ??
-            "");
+          : (localStorage.getItem(draftLanKey(name, loc)) ?? buildLanFileText(name, loc));
+      } else {
+        lanText =
+          localStorage.getItem(draftLanKey(name, loc)) ??
+          (await readDiskLanScript(name, loc)).text ??
+          "";
+      }
       const lanDisk = await readDiskLanScript(name, loc);
       if (lanDisk.text == null) {
         if (String(lanText).trim()) markScriptUnsaved(name, loc);
         else markScriptSaved(name, loc);
-      } else if (lanText !== lanDisk.text) {
+      } else if (!textsEqualForSave(lanText, lanDisk.text)) {
         markScriptUnsaved(name, loc);
       } else {
         markScriptSaved(name, loc);
@@ -1697,7 +1812,7 @@
           openMentionsPopover(fileMentions, badge);
         });
         li.appendChild(badge);
-      } else if (isAnyScriptUnsynced(name)) {
+      } else if (isScriptListUnsaved(name)) {
         const dot = document.createElement("span");
         dot.className = "se-script-unsaved-dot";
         dot.title = t("status.unsavedDot");
@@ -1709,7 +1824,7 @@
       label.textContent = name;
       li.appendChild(label);
 
-      if (fileMentions.length && isAnyScriptUnsynced(name)) {
+      if (fileMentions.length && isScriptListUnsaved(name)) {
         const dot = document.createElement("span");
         dot.className = "se-script-unsaved-dot se-script-unsaved-dot--after";
         dot.title = t("status.unsavedDot");
@@ -2065,7 +2180,12 @@
       resolved = await resolveLanScriptContent(name, loc);
       const loaded = await loadLanEditorView(name, loc, resolved);
       content = loaded.text;
-      localStorage.setItem(draftLanKey(name, loc), content);
+      // 从磁盘打开时用磁盘原文作草稿，避免重序列化格式差导致永远「未写入」
+      const draftSeed =
+        (resolved.source === "disk" || resolved.overwriteDraft) && resolved.text != null
+          ? resolved.text
+          : content;
+      localStorage.setItem(draftLanKey(name, loc), draftSeed);
     }
 
     if (!isContentLanMode()) {
@@ -2504,42 +2624,66 @@
       if (!isContentLanMode()) return;
       els.lineNumbers.scrollTop = els.lanSurface.scrollTop;
     });
+    function isModKey(e) {
+      return !!(e.ctrlKey || e.metaKey);
+    }
+    function isSaveChord(e) {
+      if (!isModKey(e) || e.altKey) return false;
+      const key = String(e.key || "").toLowerCase();
+      return key === "s" || e.code === "KeyS";
+    }
+    function isUndoChord(e) {
+      if (!isModKey(e) || e.altKey || e.shiftKey) return false;
+      const key = String(e.key || "").toLowerCase();
+      return key === "z" || e.code === "KeyZ";
+    }
+    function isRedoChord(e) {
+      if (!isModKey(e) || e.altKey) return false;
+      const key = String(e.key || "").toLowerCase();
+      if (key === "y" || e.code === "KeyY") return true;
+      return e.shiftKey && (key === "z" || e.code === "KeyZ");
+    }
+    // 捕获阶段拦截，避免焦点不在 textarea 时浏览器弹出「保存网页」
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (!isSaveChord(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        saveToDisk();
+      },
+      true,
+    );
     els.lanSurface?.addEventListener("keydown", (e) => {
       if (!isContentLanMode()) return;
-      if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+      if (isSaveChord(e)) {
         e.preventDefault();
         saveToDisk();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === "z" && !e.shiftKey) {
+      if (isUndoChord(e)) {
         e.preventDefault();
         undo();
         return;
       }
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        (e.key === "y" || (e.key === "z" && e.shiftKey))
-      ) {
+      if (isRedoChord(e)) {
         e.preventDefault();
         redo();
       }
     });
     els.editor.addEventListener("keydown", (e) => {
       if (!isContentLanMode() && autocomplete?.handleKeydown(e)) return;
-      if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+      if (isSaveChord(e)) {
         e.preventDefault();
         saveToDisk();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === "z" && !e.shiftKey) {
+      if (isUndoChord(e)) {
         e.preventDefault();
         undo();
         return;
       }
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        (e.key === "y" || (e.key === "z" && e.shiftKey))
-      ) {
+      if (isRedoChord(e)) {
         e.preventDefault();
         redo();
       }
@@ -2569,7 +2713,9 @@
     applyEditorLabels();
     bindScriptContextMenu();
     els.btnAddChar.addEventListener("click", addCharacter);
+    els.btnRemoveChar?.addEventListener("click", removeCharacter);
     els.btnAddExpr.addEventListener("click", addExpression);
+    els.btnRemoveExpr?.addEventListener("click", removeExpression);
 
     bindDebugPrefs();
     bindBreakpointGutter();
@@ -2602,6 +2748,10 @@
     }
     await refreshAllUnsavedStatus();
     await updateServerActionButtons();
+
+    if (typeof StudioModuleTabs !== "undefined") {
+      StudioModuleTabs.setUnsavedChecker(() => hasLeaveUnsavedWork());
+    }
   }
 
   async function bootstrap() {

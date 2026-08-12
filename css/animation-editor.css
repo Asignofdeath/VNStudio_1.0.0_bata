@@ -213,6 +213,16 @@ html, body {
   font-size: 12px;
 }
 
+.ae-btn-toggle.is-active {
+  border-color: var(--ae-accent);
+  color: var(--ae-accent);
+  background: rgba(196, 168, 130, 0.14);
+}
+
+.ae-btn-toggle.is-active:hover {
+  background: rgba(196, 168, 130, 0.22);
+}
+
 .ae-main {
   flex: 1;
   min-height: 0;
@@ -764,7 +774,8 @@ html, body {
 .ae-preview-overlay-ui {
   width: 1920px;
   height: 1080px;
-  overflow: hidden;
+  /* visible：角外旋转热区不被裁掉 */
+  overflow: visible;
   pointer-events: none;
   z-index: 30;
 }
@@ -840,7 +851,7 @@ html, body {
 .ae-preview-overlay {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
   z-index: 20;
 }
@@ -857,9 +868,9 @@ html, body {
 .ae-transform-box .ae-handle {
   display: block;
   position: absolute;
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
   background: #fff;
   border: 2px solid var(--ae-accent);
   border-radius: 2px;
@@ -876,20 +887,20 @@ html, body {
 .ae-handle-sw { left: 0; top: 100%; cursor: nesw-resize; }
 .ae-handle-w  { left: 0; top: 50%; cursor: ew-resize; }
 
-/* 旋转热区在角外侧，不遮挡角上的等比缩放点 */
+/* 旋转热区在角外侧；叠层 overflow:visible 才能点到 */
 .ae-rotate-zone {
   display: block;
   position: absolute;
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   z-index: 5;
   cursor: grab;
 }
 
-.ae-rotate-zone-nw { left: -30px; top: -30px; }
-.ae-rotate-zone-ne { left: calc(100% + 10px); top: -30px; }
-.ae-rotate-zone-se { left: calc(100% + 10px); top: calc(100% + 10px); }
-.ae-rotate-zone-sw { left: -30px; top: calc(100% + 10px); }
+.ae-rotate-zone-nw { left: -32px; top: -32px; }
+.ae-rotate-zone-ne { left: calc(100% + 4px); top: -32px; }
+.ae-rotate-zone-se { left: calc(100% + 4px); top: calc(100% + 4px); }
+.ae-rotate-zone-sw { left: -32px; top: calc(100% + 4px); }
 
 body.ae-is-dragging,
 body.ae-is-resizing,

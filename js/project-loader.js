@@ -218,6 +218,26 @@
     return result.data;
   }
 
+  async function removeCharacter(folder, name) {
+    const result = await fetchJson("/api/characters/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folder, name }),
+    });
+    if (result.error) throw new Error(result.error);
+    return result.data;
+  }
+
+  async function removeExpression(folder, name) {
+    const result = await fetchJson("/api/expressions/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folder, name }),
+    });
+    if (result.error) throw new Error(result.error);
+    return result.data;
+  }
+
   async function syncFlowJumps(folder) {
     if (await isServerMode()) {
       const result = await fetchJson("/api/flow/sync-jumps", {
@@ -391,11 +411,11 @@
     try {
       const res = await fetch(`${GAMEPROJECT}/${encodeURIComponent(folder)}/resources.json`);
       if (!res.ok) {
-        return { resources: { version: 1, sprites: [], images: [], videos: [], audio: [] } };
+        return { resources: { version: 1, sprites: [], images: [], videos: [], audio: [], backgroundGroups: [] } };
       }
       return { resources: await res.json() };
     } catch {
-      return { resources: { version: 1, sprites: [], images: [], videos: [], audio: [] } };
+      return { resources: { version: 1, sprites: [], images: [], videos: [], audio: [], backgroundGroups: [] } };
     }
   }
 
@@ -960,6 +980,8 @@
     readFileAsBase64,
     addCharacter,
     addExpression,
+    removeCharacter,
+    removeExpression,
     getFlow,
     saveFlow,
     syncFlowJumps,

@@ -126,7 +126,8 @@
       const pxPerSec = getPxPerSec?.() ?? AnimationTimeline.DEFAULT_PX_PER_SEC;
       const time = getCurrentTime?.() ?? 0;
       if (els.playhead) {
-        els.playhead.style.left = `${120 + time * pxPerSec}px`;
+        // 与全屏时间轴一致：overlay 已 left=gutter，此处只写 time*px，勿再加 120
+        els.playhead.style.left = `${timeToPx(time, pxPerSec)}px`;
       }
     }
 

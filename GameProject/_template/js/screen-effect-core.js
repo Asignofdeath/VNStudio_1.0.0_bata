@@ -15,7 +15,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  const EFFECT_VERSION = 2;
+  const EFFECT_VERSION = 3;
 
   function getCurveEval() {
     if (typeof CurveEval !== "undefined") return CurveEval;
@@ -37,6 +37,7 @@
   const MODULE_GRADE = "grade";
   const MODULE_SHAKE = "shake";
   const MODULE_OVERLAY = "overlay";
+  const MODULE_MATERIAL = "material";
   const MODULE_PARTICLE = "particle";
   const MODULE_POSTFX = "postfx";
 
@@ -90,11 +91,81 @@
   const PARTICLE_BLEND_NORMAL = "normal";
   const PARTICLE_BLEND_ADDITIVE = "additive";
 
+  const MATERIAL_BLEND_NORMAL = "normal";
+  const MATERIAL_BLEND_MULTIPLY = "multiply";
+  const MATERIAL_BLEND_SCREEN = "screen";
+  const MATERIAL_BLEND_OVERLAY = "overlay";
+  const MATERIAL_BLEND_SOFT_LIGHT = "soft-light";
+  const MATERIAL_BLEND_ADDITIVE = "additive";
+  const MATERIAL_BLEND_IDS = [
+    MATERIAL_BLEND_NORMAL,
+    MATERIAL_BLEND_MULTIPLY,
+    MATERIAL_BLEND_SCREEN,
+    MATERIAL_BLEND_OVERLAY,
+    MATERIAL_BLEND_SOFT_LIGHT,
+    MATERIAL_BLEND_ADDITIVE,
+  ];
+
+  const MATERIAL_FIT_COVER = "cover";
+  const MATERIAL_FIT_CONTAIN = "contain";
+  const MATERIAL_FIT_STRETCH = "stretch";
+  const MATERIAL_FIT_IDS = [MATERIAL_FIT_COVER, MATERIAL_FIT_CONTAIN, MATERIAL_FIT_STRETCH];
+
+  /** 小数 EmissionRate 的发射模式：固定间隔 / 随机 */
+  const EMISSION_MODE_EXACTING = "exacting";
+  const EMISSION_MODE_RANDOM = "random";
+
+  const DISTRIBUTION_MODE_CONSTANT = "constant";
+  const DISTRIBUTION_MODE_RANDOM_CONSTANT = "randomConstant";
+  const DISTRIBUTION_MODE_CURVE = "curve";
+  const DISTRIBUTION_MODE_RANDOM_CURVE = "randomCurve";
+  const DISTRIBUTION_CURVE_DURATION = 1;
+
+  /** StartColor 四种模式 */
+  const START_COLOR_MODE_COLOR = "color";
+  const START_COLOR_MODE_RANDOM_COLOR = "randomColor";
+  const START_COLOR_MODE_GRADIENT = "gradient";
+  const START_COLOR_MODE_RANDOM_GRADIENT = "randomGradient";
+
+  /** 粒子轴向模式（startSize 专用） */
+  const START_SIZE_AXIS_ALL_IN_ONE = "allInOne";
+  const START_SIZE_AXIS_SEPARATE = "separateAxes";
+
+  /** UV Animation 图集播放模式 */
+  const UV_ANIMATION_WHOLE_SHEET = "wholeSheet";
+  const UV_ANIMATION_SINGLE_ROW = "singleRow";
+
+  /** 粒子主模块分布参数字段 */
+  const PARTICLE_DIST_SPECS = {
+    startDelay: { min: 0, max: 60, defaultConst: 0, defaultMin: 0, defaultMax: 0 },
+    startLifetime: { min: 0.05, max: 20, defaultConst: 3, defaultMin: 3, defaultMax: 8 },
+    startSpeed: { min: 0, max: 200, defaultConst: 40, defaultMin: 40, defaultMax: 40 },
+    startSize: { min: 0.5, max: 80, defaultConst: 6, defaultMin: 4, defaultMax: 8 },
+    startSizeX: { min: 0.5, max: 80, defaultConst: 6, defaultMin: 4, defaultMax: 8 },
+    startSizeY: { min: 0.5, max: 80, defaultConst: 6, defaultMin: 4, defaultMax: 8 },
+    startRotation: { min: -360, max: 360, defaultConst: 0, defaultMin: 0, defaultMax: 0 },
+    forceX: { min: -500, max: 500, defaultConst: 0, defaultMin: 0, defaultMax: 0 },
+    forceY: { min: -500, max: 500, defaultConst: 0, defaultMin: 0, defaultMax: 0 },
+    /** UV 帧进度（0 = 首帧，1 = 末帧） */
+    frameOverTime: { min: 0, max: 1, defaultConst: 0, defaultMin: 0, defaultMax: 1 },
+    /** UV 起始帧偏移（归一化 0..1） */
+    startFrame: { min: 0, max: 1, defaultConst: 0, defaultMin: 0, defaultMax: 0 },
+  };
+
+  const LIFETIME_MODE_CONSTANT = DISTRIBUTION_MODE_CONSTANT;
+  const LIFETIME_MODE_RANDOM_CONSTANT = DISTRIBUTION_MODE_RANDOM_CONSTANT;
+  const LIFETIME_MODE_CURVE = DISTRIBUTION_MODE_CURVE;
+  const LIFETIME_MODE_RANDOM_CURVE = DISTRIBUTION_MODE_RANDOM_CURVE;
+  const LIFETIME_CURVE_DURATION = DISTRIBUTION_CURVE_DURATION;
+  const LIFETIME_VALUE_MIN = PARTICLE_DIST_SPECS.startLifetime.min;
+  const LIFETIME_VALUE_MAX = PARTICLE_DIST_SPECS.startLifetime.max;
+
   const MODULE_KIND_LABELS = {
     [MODULE_GRADE]: "调色",
     [MODULE_SHAKE]: "抖动",
     [MODULE_OVERLAY]: "遮罩",
-    [MODULE_PARTICLE]: "粒子",
+    [MODULE_MATERIAL]: "材质贴图",
+    [MODULE_PARTICLE]: "Particles",
     [MODULE_POSTFX]: "风格化",
   };
 
@@ -182,6 +253,20 @@
     return fallback;
   }
 
+  function hexToRgb(hex) {
+    const normalized = normalizeHexColor(hex, "#000000").slice(1);
+    return {
+      r: parseInt(normalized.slice(0, 2), 16),
+      g: parseInt(normalized.slice(2, 4), 16),
+      b: parseInt(normalized.slice(4, 6), 16),
+    };
+  }
+
+  function rgbToHex(r, g, b) {
+    const clamp = (n) => Math.min(255, Math.max(0, Math.round(n)));
+    return `#${[clamp(r), clamp(g), clamp(b)].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+  }
+
   const CURVE_PARAM_BOUNDS = {
     grade: {
       brightness: { min: 0, max: 2, neutral: NEUTRAL_GRADE_PARAMS.brightness },
@@ -223,6 +308,10 @@
     overlay: {
       peakOpacity: { min: 0, max: 1, neutral: 1 },
     },
+    material: {
+      opacity: { min: 0, max: 1, neutral: 1 },
+      scale: { min: 0.1, max: 8, neutral: 1 },
+    },
   };
 
   function defaultGradeModule() {
@@ -261,6 +350,41 @@
     };
   }
 
+  function defaultMaterialModule() {
+    return {
+      enabled: false,
+      duration: 0,
+      texture: "",
+      blendMode: MATERIAL_BLEND_MULTIPLY,
+      opacity: 1,
+      scale: 1,
+      fit: MATERIAL_FIT_COVER,
+      levels: defaultMaterialLevels(),
+      blendIf: defaultMaterialBlendIf(),
+      paramCurves: {},
+    };
+  }
+
+  function defaultMaterialLevels() {
+    return {
+      inBlack: 0,
+      inGamma: 1,
+      inWhite: 255,
+      outBlack: 0,
+      outWhite: 255,
+    };
+  }
+
+  /** 本图层混合颜色带（PS Blend If · This Layer） */
+  function defaultMaterialBlendIf() {
+    return {
+      thisBlackMin: 0,
+      thisBlackMax: 0,
+      thisWhiteMin: 255,
+      thisWhiteMax: 255,
+    };
+  }
+
   function defaultPostfxModule() {
     return {
       enabled: false,
@@ -283,6 +407,101 @@
     ];
   }
 
+  /** StartColor 渐变默认：两端同色，用于 Gradient / RandomGradient */
+  function defaultStartColorGradientStops() {
+    return [
+      { t: 0, color: "#ffffff", alpha: 1 },
+      { t: 1, color: "#ffffff", alpha: 1 },
+    ];
+  }
+
+  function defaultParticleColorSlot(color = "#ffffff", alpha = 1) {
+    return {
+      color: normalizeHexColor(color, "#ffffff"),
+      alpha: clampNumber(alpha, 0, 1, 1),
+    };
+  }
+
+  function defaultParticleStartColor() {
+    return {
+      mode: START_COLOR_MODE_COLOR,
+      color: defaultParticleColorSlot("#ffffff", 1),
+      colorMin: defaultParticleColorSlot("#ffffff", 0.6),
+      colorMax: defaultParticleColorSlot("#ffffff", 1),
+      gradient: defaultStartColorGradientStops(),
+      gradientMin: defaultStartColorGradientStops(),
+      gradientMax: defaultStartColorGradientStops(),
+    };
+  }
+
+  function normalizeStartColorMode(mode) {
+    const allowed = [
+      START_COLOR_MODE_COLOR,
+      START_COLOR_MODE_RANDOM_COLOR,
+      START_COLOR_MODE_GRADIENT,
+      START_COLOR_MODE_RANDOM_GRADIENT,
+    ];
+    return allowed.includes(mode) ? mode : START_COLOR_MODE_COLOR;
+  }
+
+  function normalizeParticleColorSlot(src, fallback) {
+    const defaults = fallback || defaultParticleColorSlot();
+    const input = src && typeof src === "object" ? src : {};
+    return {
+      color: normalizeHexColor(input.color, defaults.color),
+      alpha: clampNumber(input.alpha, 0, 1, defaults.alpha),
+    };
+  }
+
+  function normalizeParticleStartColor(src, fallback) {
+    const defaults = fallback || defaultParticleStartColor();
+    const input = src && typeof src === "object" ? src : {};
+    return {
+      mode: normalizeStartColorMode(input.mode ?? defaults.mode),
+      color: normalizeParticleColorSlot(input.color, defaults.color),
+      colorMin: normalizeParticleColorSlot(input.colorMin, defaults.colorMin),
+      colorMax: normalizeParticleColorSlot(input.colorMax, defaults.colorMax),
+      gradient: normalizeColorStops(input.gradient ?? defaults.gradient),
+      gradientMin: normalizeColorStops(input.gradientMin ?? defaults.gradientMin),
+      gradientMax: normalizeColorStops(input.gradientMax ?? defaults.gradientMax),
+    };
+  }
+
+  function lerpParticleColorSlot(a, b, t) {
+    const slotA = normalizeParticleColorSlot(a);
+    const slotB = normalizeParticleColorSlot(b);
+    const mix = clampNumber(t, 0, 1, 0);
+    const ar = hexToRgb(slotA.color);
+    const br = hexToRgb(slotB.color);
+    return {
+      color: rgbToHex(
+        lerp(ar.r, br.r, mix),
+        lerp(ar.g, br.g, mix),
+        lerp(ar.b, br.b, mix),
+      ),
+      alpha: lerp(slotA.alpha, slotB.alpha, mix),
+    };
+  }
+
+  /** 采样粒子初始颜色（生成时调用一次） */
+  function sampleStartColor(startColor) {
+    const cfg = normalizeParticleStartColor(startColor);
+    if (cfg.mode === START_COLOR_MODE_COLOR) {
+      return { ...cfg.color };
+    }
+    if (cfg.mode === START_COLOR_MODE_RANDOM_COLOR) {
+      return lerpParticleColorSlot(cfg.colorMin, cfg.colorMax, Math.random());
+    }
+    if (cfg.mode === START_COLOR_MODE_GRADIENT) {
+      const sampled = evaluateColorStops(cfg.gradient, Math.random());
+      return { color: sampled.color, alpha: sampled.alpha };
+    }
+    const t = Math.random();
+    const minSample = evaluateColorStops(cfg.gradientMin, t);
+    const maxSample = evaluateColorStops(cfg.gradientMax, t);
+    return lerpParticleColorSlot(minSample, maxSample, Math.random());
+  }
+
   function defaultSizeCurve() {
     return [
       { t: 0, v: 1 },
@@ -290,27 +509,89 @@
     ];
   }
 
-  function defaultParticleModule() {
+  /** Rotation over lifetime 默认曲线：全生命周期无额外旋转偏移（单位：度） */
+  function defaultRotationCurve() {
+    return [
+      { t: 0, v: 0 },
+      { t: 1, v: 0 },
+    ];
+  }
+
+  function defaultParticleTransform() {
     return {
-      enabled: false,
-      main: {
-        duration: 0,
-        looping: true,
-        maxParticles: 500,
-        startLifetime: defaultMinMax(3),
-        startSpeed: defaultMinMax(40),
-        startSize: { min: 4, max: 8 },
-        startColor: "#ffffff",
-        startAlpha: { min: 0.6, max: 1 },
-        gravity: { x: 0, y: 0 },
+      position: { x: CANVAS_W / 2, y: 0 },
+      rotation: 0,
+      scale: { x: 1, y: 1 },
+    };
+  }
+
+  function normalizeParticleTransform(src, fallback) {
+    const defaults = fallback || defaultParticleTransform();
+    return {
+      position: normalizeVec2(src?.position, defaults.position.x, defaults.position.y),
+      rotation: clampNumber(src?.rotation, -360, 360, defaults.rotation),
+      scale: {
+        x: clampNumber(src?.scale?.x, 0.01, 100, defaults.scale.x),
+        y: clampNumber(src?.scale?.y, 0.01, 100, defaults.scale.y),
       },
-      emission: {
-        rateOverTime: 40,
-        bursts: [],
-      },
+    };
+  }
+
+  /** 将发射器局部坐标变换到画布世界坐标 */
+  function applyParticleTransformPoint(localX, localY, transform) {
+    const t = normalizeParticleTransform(transform);
+    const sx = localX * t.scale.x;
+    const sy = localY * t.scale.y;
+    const rad = (t.rotation * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    return {
+      x: sx * cos - sy * sin + t.position.x,
+      y: sx * sin + sy * cos + t.position.y,
+    };
+  }
+
+  /** 将局部速度方向/大小变换到世界空间 */
+  function applyParticleTransformVector(vx, vy, transform) {
+    const t = normalizeParticleTransform(transform);
+    const sx = vx * t.scale.x;
+    const sy = vy * t.scale.y;
+    const rad = (t.rotation * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    return {
+      vx: sx * cos - sy * sin,
+      vy: sx * sin + sy * cos,
+    };
+  }
+
+  function defaultParticleEmitterMain() {
+    return {
+      duration: 0,
+      looping: true,
+      startDelay: defaultParticleDistribution("startDelay"),
+      startLifetime: defaultParticleDistribution("startLifetime"),
+      startSpeed: defaultParticleDistribution("startSpeed"),
+      startSize: defaultParticleStartSize(),
+      startRotation: defaultParticleDistribution("startRotation"),
+      startColor: defaultParticleStartColor(),
+      maxParticles: 500,
+      gravity: { x: 0, y: 0 },
+    };
+  }
+
+  function defaultParticleEmitter(overrides = {}) {
+    const index = Number(overrides.index) || 1;
+    return {
+      id: overrides.id || newId(),
+      name: overrides.name || `Emitter ${index}`,
+      enabled: overrides.enabled !== false,
+      transform: defaultParticleTransform(),
+      main: defaultParticleEmitterMain(),
+      emission: defaultParticleEmission(),
       shape: {
         type: PARTICLE_SHAPE_RECT,
-        position: { x: CANVAS_W / 2, y: 0 },
+        position: { x: 0, y: 0 },
         size: { w: CANVAS_W, h: 0 },
         radius: 100,
         angle: 90,
@@ -320,6 +601,131 @@
         enabled: false,
         linear: { x: 0, y: 0 },
       },
+      forceOverLifetime: defaultForceOverLifetime(),
+      noise: defaultParticleNoise(),
+    };
+  }
+
+  /** Force over lifetime 默认值：X/Y 各为分布，按粒子寿命采样为加速度 */
+  function defaultForceOverLifetime() {
+    return {
+      enabled: false,
+      x: defaultParticleDistribution("forceX"),
+      y: defaultParticleDistribution("forceY"),
+    };
+  }
+
+  function normalizeForceOverLifetime(src, fallback) {
+    const defaults = fallback || defaultForceOverLifetime();
+    const input = src && typeof src === "object" ? src : {};
+    return {
+      enabled: !!input.enabled,
+      x: normalizeParticleDistribution(input.x, "forceX"),
+      y: normalizeParticleDistribution(input.y, "forceY"),
+    };
+  }
+
+  /** Noise 模块默认值：基于位置的湍流扰动粒子速度 */
+  function defaultParticleNoise() {
+    return {
+      enabled: false,
+      strength: 15,
+      frequency: 0.02,
+      scrollSpeed: 1,
+    };
+  }
+
+  function normalizeParticleNoise(src, fallback) {
+    const defaults = fallback || defaultParticleNoise();
+    const input = src && typeof src === "object" ? src : {};
+    return {
+      enabled: !!input.enabled,
+      strength: clampNumber(input.strength, 0, 500, defaults.strength),
+      frequency: clampNumber(input.frequency, 0.0001, 1, defaults.frequency),
+      scrollSpeed: clampNumber(input.scrollSpeed, 0, 50, defaults.scrollSpeed),
+    };
+  }
+
+  function normalizeParticleEmitterMain(src, fallback) {
+    const defaults = fallback || defaultParticleEmitterMain();
+    const main = src && typeof src === "object" ? src : {};
+    return {
+      duration: clampNumber(main.duration, 0, 600, defaults.duration),
+      looping: main.looping !== false,
+      startDelay: normalizeParticleDistribution(main.startDelay, "startDelay"),
+      startLifetime: normalizeParticleDistribution(main.startLifetime, "startLifetime"),
+      startSpeed: normalizeParticleDistribution(main.startSpeed, "startSpeed"),
+      startSize: normalizeParticleStartSize(main.startSize, defaults.startSize),
+      startRotation: normalizeParticleDistribution(main.startRotation, "startRotation"),
+      startColor: normalizeParticleStartColor(main.startColor, defaults.startColor),
+      maxParticles: Math.round(clampNumber(main.maxParticles, 1, 5000, defaults.maxParticles)),
+      gravity: normalizeVec2(main.gravity, defaults.gravity.x, defaults.gravity.y),
+    };
+  }
+
+  function normalizeParticleEmitter(src, index = 1) {
+    const defaults = defaultParticleEmitter({ index });
+    const input = src && typeof src === "object" ? src : {};
+    const main = input.main && typeof input.main === "object" ? input.main : {};
+    const emission = input.emission && typeof input.emission === "object" ? input.emission : {};
+    const shape = input.shape && typeof input.shape === "object" ? input.shape : {};
+    const velocity = input.velocityOverLifetime && typeof input.velocityOverLifetime === "object"
+      ? input.velocityOverLifetime
+      : {};
+
+    return {
+      id: String(input.id || defaults.id).trim() || defaults.id,
+      name: String(input.name || defaults.name).trim() || defaults.name,
+      enabled: input.enabled !== false,
+      transform: normalizeParticleTransform(input.transform, defaults.transform),
+      main: normalizeParticleEmitterMain(main, defaults.main),
+      emission: normalizeParticleEmission(emission, defaults.emission),
+      shape: {
+        type: normalizeParticleShapeType(shape.type),
+        position: normalizeVec2(shape.position, defaults.shape.position.x, defaults.shape.position.y),
+        size: {
+          w: clampNumber(shape.size?.w, 0, CANVAS_W * 2, defaults.shape.size.w),
+          h: clampNumber(shape.size?.h, 0, CANVAS_H * 2, defaults.shape.size.h),
+        },
+        radius: clampNumber(shape.radius, 0, CANVAS_W, defaults.shape.radius),
+        angle: clampNumber(shape.angle, -360, 360, defaults.shape.angle),
+        arc: clampNumber(shape.arc, 0, 360, defaults.shape.arc),
+      },
+      velocityOverLifetime: {
+        enabled: !!velocity.enabled,
+        linear: normalizeVec2(velocity.linear, 0, 0),
+      },
+      forceOverLifetime: normalizeForceOverLifetime(input.forceOverLifetime, defaults.forceOverLifetime),
+      noise: normalizeParticleNoise(input.noise, defaults.noise),
+    };
+  }
+
+  function normalizeParticleEmitters(src) {
+    // emitters 数组顺序 = 绘制层级：靠前项在后景，靠后项在前景
+    if (!Array.isArray(src) || !src.length) {
+      return [defaultParticleEmitter({ index: 1 })];
+    }
+    return src.map((item, index) => normalizeParticleEmitter(item, index + 1));
+  }
+
+  function getActiveParticleEmitter(module, emitterId) {
+    const normalized = normalizeParticleModule(module);
+    const id = String(emitterId || normalized.activeEmitterId || "").trim();
+    return normalized.emitters.find((item) => item.id === id) || normalized.emitters[0] || null;
+  }
+
+  function getParticlePoolCapacity(module) {
+    const normalized = normalizeParticleModule(module);
+    const total = normalized.emitters.reduce((sum, emitter) => sum + emitter.main.maxParticles, 0);
+    return Math.max(1, total);
+  }
+
+  function defaultParticleModule() {
+    const emitter = defaultParticleEmitter({ index: 1 });
+    return {
+      enabled: false,
+      activeEmitterId: emitter.id,
+      emitters: [emitter],
       colorOverLifetime: {
         enabled: true,
         stops: defaultColorStops(),
@@ -328,10 +734,13 @@
         enabled: false,
         curve: defaultSizeCurve(),
       },
-      renderer: {
-        texture: "",
-        blendMode: PARTICLE_BLEND_NORMAL,
+      rotationOverLifetime: {
+        enabled: false,
+        curve: defaultRotationCurve(),
       },
+      uvAnimation: defaultUvAnimation(),
+      trails: defaultTrails(),
+      renderer: defaultParticleRenderer(),
     };
   }
 
@@ -340,6 +749,7 @@
       grade: defaultGradeModule(),
       shake: defaultShakeModule(),
       overlay: defaultOverlayModule(),
+      material: defaultMaterialModule(),
       particle: defaultParticleModule(),
       postfx: defaultPostfxModule(),
     };
@@ -479,6 +889,286 @@
       hold: clampNumber(src?.hold, 0, 60, 0),
       paramCurves: normalizeParamCurves(src?.paramCurves, MODULE_OVERLAY, duration),
     };
+  }
+
+  function normalizeMaterialBlendMode(value) {
+    const raw = String(value || MATERIAL_BLEND_MULTIPLY).trim();
+    return MATERIAL_BLEND_IDS.includes(raw) ? raw : MATERIAL_BLEND_MULTIPLY;
+  }
+
+  function normalizeMaterialFit(value) {
+    const raw = String(value || MATERIAL_FIT_COVER).trim();
+    return MATERIAL_FIT_IDS.includes(raw) ? raw : MATERIAL_FIT_COVER;
+  }
+
+  function normalizeMaterialLevels(src) {
+    const defaults = defaultMaterialLevels();
+    let inBlack = Math.round(clampNumber(src?.inBlack, 0, 254, defaults.inBlack));
+    let inWhite = Math.round(clampNumber(src?.inWhite, 1, 255, defaults.inWhite));
+    if (inWhite <= inBlack) inWhite = Math.min(255, inBlack + 1);
+    return {
+      inBlack,
+      inGamma: clampNumber(src?.inGamma, 0.1, 9.99, defaults.inGamma),
+      inWhite,
+      outBlack: Math.round(clampNumber(src?.outBlack, 0, 255, defaults.outBlack)),
+      outWhite: Math.round(clampNumber(src?.outWhite, 0, 255, defaults.outWhite)),
+    };
+  }
+
+  function isNeutralMaterialLevels(levels) {
+    const n = normalizeMaterialLevels(levels);
+    return n.inBlack === 0
+      && n.inWhite === 255
+      && Math.abs(n.inGamma - 1) < 1e-4
+      && n.outBlack === 0
+      && n.outWhite === 255;
+  }
+
+  function materialLevelsCacheKey(levels) {
+    const n = normalizeMaterialLevels(levels);
+    return `${n.inBlack},${n.inGamma.toFixed(3)},${n.inWhite},${n.outBlack},${n.outWhite}`;
+  }
+
+  function normalizeMaterialBlendIf(src) {
+    const defaults = defaultMaterialBlendIf();
+    let thisBlackMin = Math.round(clampNumber(src?.thisBlackMin, 0, 255, defaults.thisBlackMin));
+    let thisBlackMax = Math.round(clampNumber(src?.thisBlackMax, 0, 255, defaults.thisBlackMax));
+    let thisWhiteMin = Math.round(clampNumber(src?.thisWhiteMin, 0, 255, defaults.thisWhiteMin));
+    let thisWhiteMax = Math.round(clampNumber(src?.thisWhiteMax, 0, 255, defaults.thisWhiteMax));
+    if (thisBlackMax < thisBlackMin) thisBlackMax = thisBlackMin;
+    if (thisWhiteMax < thisWhiteMin) thisWhiteMax = thisWhiteMin;
+    if (thisWhiteMin < thisBlackMax) {
+      const mid = Math.round((thisBlackMax + thisWhiteMin) / 2);
+      thisBlackMax = mid;
+      thisWhiteMin = mid;
+    }
+    return { thisBlackMin, thisBlackMax, thisWhiteMin, thisWhiteMax };
+  }
+
+  function isNeutralMaterialBlendIf(blendIf) {
+    const n = normalizeMaterialBlendIf(blendIf);
+    return n.thisBlackMin === 0
+      && n.thisBlackMax === 0
+      && n.thisWhiteMin === 255
+      && n.thisWhiteMax === 255;
+  }
+
+  function materialBlendIfCacheKey(blendIf) {
+    const n = normalizeMaterialBlendIf(blendIf);
+    return `${n.thisBlackMin},${n.thisBlackMax},${n.thisWhiteMin},${n.thisWhiteMax}`;
+  }
+
+  /** 按本图层亮度返回混合权重 0..1（与 PS This Layer 一致） */
+  function materialBlendIfFactor(luma, blendIf) {
+    const cfg = normalizeMaterialBlendIf(blendIf);
+    const v = luma < 0 ? 0 : luma > 255 ? 255 : luma;
+    if (v < cfg.thisBlackMin) return 0;
+    if (v < cfg.thisBlackMax) {
+      return (v - cfg.thisBlackMin) / Math.max(1e-6, cfg.thisBlackMax - cfg.thisBlackMin);
+    }
+    if (v <= cfg.thisWhiteMin) return 1;
+    if (v < cfg.thisWhiteMax) {
+      return (cfg.thisWhiteMax - v) / Math.max(1e-6, cfg.thisWhiteMax - cfg.thisWhiteMin);
+    }
+    return 0;
+  }
+
+  /** 输入中间调滑块位置（黑白之间 0..1）↔ 伽马；与 PS 一致：伽马↑滑块← */
+  function materialGammaToInputPos(gamma) {
+    const g = clampNumber(gamma, 0.1, 9.99, 1);
+    return Math.min(0.99, Math.max(0.01, Math.pow(0.5, g)));
+  }
+
+  function materialInputPosToGamma(pos) {
+    const t = clampNumber(pos, 0.01, 0.99, 0.5);
+    const g = Math.log(t) / Math.log(0.5);
+    return clampNumber(g, 0.1, 9.99, 1);
+  }
+
+  function buildMaterialLevelsLut(levels) {
+    const cfg = normalizeMaterialLevels(levels);
+    const lut = new Uint8Array(256);
+    const range = Math.max(1e-6, cfg.inWhite - cfg.inBlack);
+    const invGamma = 1 / Math.max(1e-6, cfg.inGamma);
+    const outRange = cfg.outWhite - cfg.outBlack;
+    for (let i = 0; i < 256; i++) {
+      let n = (i - cfg.inBlack) / range;
+      if (n < 0) n = 0;
+      else if (n > 1) n = 1;
+      n = Math.pow(n, invGamma);
+      const out = cfg.outBlack + n * outRange;
+      lut[i] = Math.round(out < 0 ? 0 : out > 255 ? 255 : out);
+    }
+    return lut;
+  }
+
+  function applyMaterialLevelsToImageData(imageData, levels) {
+    if (!imageData?.data || isNeutralMaterialLevels(levels)) return imageData;
+    const lut = buildMaterialLevelsLut(levels);
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = lut[data[i]];
+      data[i + 1] = lut[data[i + 1]];
+      data[i + 2] = lut[data[i + 2]];
+    }
+    return imageData;
+  }
+
+  /** 色阶 + 本图层混合颜色带（先 levels 再按亮度调制 alpha） */
+  function applyMaterialPixelAdjustments(imageData, levels, blendIf) {
+    if (!imageData?.data) return imageData;
+    const needLevels = levels && !isNeutralMaterialLevels(levels);
+    const needBlendIf = blendIf && !isNeutralMaterialBlendIf(blendIf);
+    if (!needLevels && !needBlendIf) return imageData;
+
+    const lut = needLevels ? buildMaterialLevelsLut(levels) : null;
+    const bif = needBlendIf ? normalizeMaterialBlendIf(blendIf) : null;
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      let r = data[i];
+      let g = data[i + 1];
+      let b = data[i + 2];
+      let a = data[i + 3];
+      if (lut) {
+        r = lut[r];
+        g = lut[g];
+        b = lut[b];
+      }
+      if (bif) {
+        const y = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+        a = Math.round(a * materialBlendIfFactor(y, bif));
+      }
+      data[i] = r;
+      data[i + 1] = g;
+      data[i + 2] = b;
+      data[i + 3] = a;
+    }
+    return imageData;
+  }
+
+  /** 采样灰度直方图（256 bins），大图自动降采样 */
+  function computeGrayscaleHistogram(image, maxSide = 512) {
+    const hist = new Uint32Array(256);
+    if (!image) return hist;
+    const iw = Number(image.naturalWidth || image.width) || 0;
+    const ih = Number(image.naturalHeight || image.height) || 0;
+    if (iw <= 0 || ih <= 0) return hist;
+    const scale = Math.min(1, maxSide / Math.max(iw, ih));
+    const w = Math.max(1, Math.round(iw * scale));
+    const h = Math.max(1, Math.round(ih * scale));
+    const canvas = typeof document !== "undefined"
+      ? document.createElement("canvas")
+      : null;
+    if (!canvas) return hist;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return hist;
+    try {
+      ctx.drawImage(image, 0, 0, w, h);
+      const { data } = ctx.getImageData(0, 0, w, h);
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 8) continue;
+        const y = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+        hist[y < 0 ? 0 : y > 255 ? 255 : y] += 1;
+      }
+    } catch (_) {
+      /* tainted */
+    }
+    return hist;
+  }
+
+  function normalizeMaterialModule(src) {
+    const duration = clampNumber(src?.duration, 0, 600, 0);
+    return {
+      enabled: !!src?.enabled,
+      duration,
+      texture: String(src?.texture || "").trim(),
+      blendMode: normalizeMaterialBlendMode(src?.blendMode),
+      opacity: clampNumber(src?.opacity, 0, 1, 1),
+      scale: clampNumber(src?.scale, 0.1, 8, 1),
+      fit: normalizeMaterialFit(src?.fit),
+      levels: normalizeMaterialLevels(src?.levels),
+      blendIf: normalizeMaterialBlendIf(src?.blendIf),
+      paramCurves: normalizeParamCurves(src?.paramCurves, MODULE_MATERIAL, duration),
+    };
+  }
+
+  /** CSS mix-blend-mode；additive 映射为 plus-lighter（不支持时由调用方回退） */
+  function materialBlendToCssMixBlendMode(blendMode) {
+    const mode = normalizeMaterialBlendMode(blendMode);
+    if (mode === MATERIAL_BLEND_ADDITIVE) return "plus-lighter";
+    return mode;
+  }
+
+  function drawMaterialTexture(ctx, image, canvasW, canvasH, fit = MATERIAL_FIT_COVER, levels = null, scale = 1, blendIf = null) {
+    if (!ctx || !image) return;
+    const mode = normalizeMaterialFit(fit);
+    const zoom = clampNumber(scale, 0.1, 8, 1);
+    const iw = Number(image.naturalWidth || image.width) || 0;
+    const ih = Number(image.naturalHeight || image.height) || 0;
+    if (iw <= 0 || ih <= 0) return;
+
+    let cellW;
+    let cellH;
+    if (mode === MATERIAL_FIT_STRETCH) {
+      cellW = canvasW * zoom;
+      cellH = canvasH * zoom;
+    } else {
+      const base = mode === MATERIAL_FIT_CONTAIN
+        ? Math.min(canvasW / iw, canvasH / ih)
+        : Math.max(canvasW / iw, canvasH / ih);
+      cellW = iw * base * zoom;
+      cellH = ih * base * zoom;
+    }
+
+    const pw = Math.max(1, Math.round(cellW));
+    const ph = Math.max(1, Math.round(cellH));
+    const coversCanvas = pw >= canvasW && ph >= canvasH;
+
+    if (coversCanvas || typeof document === "undefined") {
+      const dx = (canvasW - cellW) / 2;
+      const dy = (canvasH - cellH) / 2;
+      ctx.drawImage(image, dx, dy, cellW, cellH);
+    } else {
+      // 缩小时平铺填满画面，避免边缘空洞
+      const off = document.createElement("canvas");
+      off.width = pw;
+      off.height = ph;
+      const octx = off.getContext("2d");
+      if (!octx) {
+        const dx = (canvasW - cellW) / 2;
+        const dy = (canvasH - cellH) / 2;
+        ctx.drawImage(image, dx, dy, cellW, cellH);
+      } else {
+        octx.drawImage(image, 0, 0, pw, ph);
+        const pattern = ctx.createPattern(off, "repeat");
+        if (!pattern) {
+          const dx = (canvasW - cellW) / 2;
+          const dy = (canvasH - cellH) / 2;
+          ctx.drawImage(image, dx, dy, cellW, cellH);
+        } else {
+          const ox = (canvasW - pw) / 2;
+          const oy = (canvasH - ph) / 2;
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.fillStyle = pattern;
+          ctx.fillRect(-ox, -oy, canvasW, canvasH);
+          ctx.restore();
+        }
+      }
+    }
+
+    const needLevels = levels && !isNeutralMaterialLevels(levels);
+    const needBlendIf = blendIf && !isNeutralMaterialBlendIf(blendIf);
+    if (!needLevels && !needBlendIf) return;
+    try {
+      const imageData = ctx.getImageData(0, 0, canvasW, canvasH);
+      applyMaterialPixelAdjustments(imageData, levels, blendIf);
+      ctx.putImageData(imageData, 0, 0);
+    } catch (_) {
+      /* tainted canvas — skip pixel adjustments */
+    }
   }
 
   function normalizePostfxPreset(value) {
@@ -847,6 +1537,273 @@
     return lerp(cfg.min, cfg.max, Math.random());
   }
 
+  function getParticleDistSpec(kind) {
+    return PARTICLE_DIST_SPECS[kind] || PARTICLE_DIST_SPECS.startLifetime;
+  }
+
+  function normalizeDistributionMode(mode) {
+    const allowed = [
+      DISTRIBUTION_MODE_CONSTANT,
+      DISTRIBUTION_MODE_RANDOM_CONSTANT,
+      DISTRIBUTION_MODE_CURVE,
+      DISTRIBUTION_MODE_RANDOM_CURVE,
+    ];
+    return allowed.includes(mode) ? mode : DISTRIBUTION_MODE_CONSTANT;
+  }
+
+  function defaultParticleDistributionCurve(kind, startValue, endValue) {
+    const spec = getParticleDistSpec(kind);
+    const evalApi = getCurveEval();
+    const start = clampNumber(startValue, spec.min, spec.max, spec.defaultConst);
+    const end = clampNumber(endValue, spec.min, spec.max, start);
+    if (evalApi) {
+      return evalApi.normalizeParamCurve({
+        min: spec.min,
+        max: spec.max,
+        keys: [
+          { time: 0, value: start, inTangent: { dt: 0, dv: 0 }, outTangent: { dt: 0.33, dv: (end - start) / 3 } },
+          { time: DISTRIBUTION_CURVE_DURATION, value: end, inTangent: { dt: -0.33, dv: -(end - start) / 3 }, outTangent: { dt: 0, dv: 0 } },
+        ],
+      }, {
+        min: spec.min,
+        max: spec.max,
+        duration: DISTRIBUTION_CURVE_DURATION,
+        startValue: start,
+        endValue: end,
+      });
+    }
+    return { min: spec.min, max: spec.max, keys: [] };
+  }
+
+  function defaultParticleDistribution(kind) {
+    const spec = getParticleDistSpec(kind);
+    return {
+      mode: DISTRIBUTION_MODE_CONSTANT,
+      constant: spec.defaultConst,
+      min: spec.defaultMin,
+      max: spec.defaultMax,
+      curve: defaultParticleDistributionCurve(kind, spec.defaultMin, spec.defaultMax),
+      curveMax: defaultParticleDistributionCurve(kind, spec.defaultMin, spec.defaultMax),
+    };
+  }
+
+  function normalizeParticleDistributionCurve(src, kind, startValue, endValue) {
+    const spec = getParticleDistSpec(kind);
+    const evalApi = getCurveEval();
+    if (!evalApi) return defaultParticleDistributionCurve(kind, startValue, endValue);
+    return evalApi.normalizeParamCurve(src, {
+      min: spec.min,
+      max: spec.max,
+      duration: DISTRIBUTION_CURVE_DURATION,
+      startValue,
+      endValue,
+    });
+  }
+
+  function normalizeParticleDistribution(src, kind) {
+    const defaults = defaultParticleDistribution(kind);
+    const spec = getParticleDistSpec(kind);
+    if (!src || typeof src !== "object") return defaults;
+
+    const mode = normalizeDistributionMode(src.mode);
+    const constant = clampNumber(src.constant, spec.min, spec.max, defaults.constant);
+    const minRaw = clampNumber(src.min, spec.min, spec.max, constant);
+    const maxRaw = clampNumber(src.max, spec.min, spec.max, constant);
+    const min = Math.min(minRaw, maxRaw);
+    const max = Math.max(minRaw, maxRaw);
+
+    return {
+      mode,
+      constant,
+      min,
+      max,
+      curve: normalizeParticleDistributionCurve(src.curve, kind, min, max),
+      curveMax: normalizeParticleDistributionCurve(src.curveMax ?? src.curve, kind, min, max),
+    };
+  }
+
+  function getParticleDistributionCurveUpperBound(curve, fallback) {
+    const keys = curve?.keys;
+    if (!Array.isArray(keys) || !keys.length) return fallback;
+    let upper = fallback;
+    for (const key of keys) {
+      const v = Number(key?.value);
+      if (Number.isFinite(v)) upper = Math.max(upper, v);
+    }
+    return upper;
+  }
+
+  function sampleParticleDistribution(dist, kind) {
+    const cfg = normalizeParticleDistribution(dist, kind);
+    const spec = getParticleDistSpec(kind);
+    if (cfg.mode === DISTRIBUTION_MODE_CONSTANT) return cfg.constant;
+    if (cfg.mode === DISTRIBUTION_MODE_RANDOM_CONSTANT) {
+      return sampleMinMax({ min: cfg.min, max: cfg.max });
+    }
+    const evalApi = getCurveEval();
+    const sampleT = Math.random() * DISTRIBUTION_CURVE_DURATION;
+    if (cfg.mode === DISTRIBUTION_MODE_RANDOM_CURVE) {
+      if (evalApi) {
+        const vMin = evalApi.evaluateParamCurve(cfg.curve, sampleT);
+        const vMax = evalApi.evaluateParamCurve(cfg.curveMax, sampleT);
+        const lo = Math.min(vMin, vMax);
+        const hi = Math.max(vMin, vMax);
+        return clampNumber(lerp(lo, hi, Math.random()), spec.min, spec.max, cfg.constant);
+      }
+      return cfg.constant;
+    }
+    if (evalApi) {
+      return clampNumber(
+        evalApi.evaluateParamCurve(cfg.curve, sampleT),
+        spec.min,
+        spec.max,
+        cfg.constant,
+      );
+    }
+    return cfg.constant;
+  }
+
+  /**
+   * 按粒子生命周期或归一化时间采样分布（用于 frameOverTime 等随 lifeT 变化的字段）。
+   * random01 为粒子出生时的随机因子，供 RandomConstant / RandomCurve 模式使用。
+   */
+  function evaluateParticleDistribution(dist, kind, normalizedTime, random01 = 0.5) {
+    const cfg = normalizeParticleDistribution(dist, kind);
+    const spec = getParticleDistSpec(kind);
+    const t = clampNumber(normalizedTime, 0, 1, 0) * DISTRIBUTION_CURVE_DURATION;
+    const rand = clampNumber(random01, 0, 1, 0.5);
+    if (cfg.mode === DISTRIBUTION_MODE_CONSTANT) return cfg.constant;
+    if (cfg.mode === DISTRIBUTION_MODE_RANDOM_CONSTANT) {
+      return clampNumber(lerp(cfg.min, cfg.max, rand), spec.min, spec.max, cfg.constant);
+    }
+    const evalApi = getCurveEval();
+    if (cfg.mode === DISTRIBUTION_MODE_RANDOM_CURVE) {
+      if (evalApi) {
+        const vMin = evalApi.evaluateParamCurve(cfg.curve, t);
+        const vMax = evalApi.evaluateParamCurve(cfg.curveMax, t);
+        const lo = Math.min(vMin, vMax);
+        const hi = Math.max(vMin, vMax);
+        return clampNumber(lerp(lo, hi, rand), spec.min, spec.max, cfg.constant);
+      }
+      return cfg.constant;
+    }
+    if (evalApi) {
+      return clampNumber(
+        evalApi.evaluateParamCurve(cfg.curve, t),
+        spec.min,
+        spec.max,
+        cfg.constant,
+      );
+    }
+    return cfg.constant;
+  }
+
+  function getParticleDistributionUpperBound(dist, kind) {
+    const cfg = normalizeParticleDistribution(dist, kind);
+    const spec = getParticleDistSpec(kind);
+    if (cfg.mode === DISTRIBUTION_MODE_CONSTANT) return cfg.constant;
+    if (cfg.mode === DISTRIBUTION_MODE_RANDOM_CONSTANT) return cfg.max;
+    if (cfg.mode === DISTRIBUTION_MODE_RANDOM_CURVE) {
+      const upper = Math.max(
+        getParticleDistributionCurveUpperBound(cfg.curve, cfg.constant),
+        getParticleDistributionCurveUpperBound(cfg.curveMax, cfg.constant),
+      );
+      return clampNumber(upper, spec.min, spec.max, cfg.constant);
+    }
+    const upper = getParticleDistributionCurveUpperBound(cfg.curve, cfg.constant);
+    return clampNumber(upper, spec.min, spec.max, cfg.constant);
+  }
+
+  function defaultStartLifetimeCurve(startValue = 3, endValue = 8) {
+    return defaultParticleDistributionCurve("startLifetime", startValue, endValue);
+  }
+
+  function defaultStartLifetime() {
+    return defaultParticleDistribution("startLifetime");
+  }
+
+  function normalizeStartLifetimeCurve(src, startValue = 3, endValue = 8) {
+    return normalizeParticleDistributionCurve(src, "startLifetime", startValue, endValue);
+  }
+
+  function normalizeStartLifetime(src) {
+    return normalizeParticleDistribution(src, "startLifetime");
+  }
+
+  function sampleStartLifetime(lifetime) {
+    return sampleParticleDistribution(lifetime, "startLifetime");
+  }
+
+  function getStartLifetimeUpperBound(lifetime) {
+    return getParticleDistributionUpperBound(lifetime, "startLifetime");
+  }
+
+  function sampleStartDelay(delay) {
+    return sampleParticleDistribution(delay, "startDelay");
+  }
+
+  function sampleStartSpeed(speed) {
+    return sampleParticleDistribution(speed, "startSpeed");
+  }
+
+  function defaultParticleStartSize() {
+    return {
+      axisMode: START_SIZE_AXIS_ALL_IN_ONE,
+      allInOne: defaultParticleDistribution("startSize"),
+      x: defaultParticleDistribution("startSizeX"),
+      y: defaultParticleDistribution("startSizeY"),
+    };
+  }
+
+  function normalizeParticleStartSizeAxisMode(mode) {
+    return mode === START_SIZE_AXIS_SEPARATE
+      ? START_SIZE_AXIS_SEPARATE
+      : START_SIZE_AXIS_ALL_IN_ONE;
+  }
+
+  /** 归一化 StartSize：All in One 用 allInOne 分布；Separate Axes 用 x/y 分布 */
+  function normalizeParticleStartSize(src, fallback) {
+    const defaults = fallback || defaultParticleStartSize();
+    const input = src && typeof src === "object" ? src : {};
+    return {
+      axisMode: normalizeParticleStartSizeAxisMode(input.axisMode ?? defaults.axisMode),
+      allInOne: normalizeParticleDistribution(input.allInOne, "startSize"),
+      x: normalizeParticleDistribution(input.x, "startSizeX"),
+      y: normalizeParticleDistribution(input.y, "startSizeY"),
+    };
+  }
+
+  /**
+   * 采样粒子初始尺寸（像素）。
+   * @returns {{ w: number, h: number }}
+   */
+  function sampleStartSize(startSize, intensity = 1, scaleX = 1, scaleY = 1) {
+    const cfg = normalizeParticleStartSize(startSize);
+    const t = clampNumber(intensity, 0, 1, 1);
+    const minSize = 0.5;
+    if (cfg.axisMode === START_SIZE_AXIS_SEPARATE) {
+      return {
+        w: Math.max(minSize, sampleParticleDistribution(cfg.x, "startSizeX") * t * scaleX),
+        h: Math.max(minSize, sampleParticleDistribution(cfg.y, "startSizeY") * t * scaleY),
+      };
+    }
+    const scaleAvg = (scaleX + scaleY) / 2;
+    const size = Math.max(
+      minSize,
+      sampleParticleDistribution(cfg.allInOne, "startSize") * t * scaleAvg,
+    );
+    return { w: size, h: size };
+  }
+
+  function degToRad(deg) {
+    return (deg * Math.PI) / 180;
+  }
+
+  /** 采样 2D 平面初始旋转（弧度，配置值为度） */
+  function sampleStartRotation(startRotation) {
+    return degToRad(sampleParticleDistribution(startRotation, "startRotation"));
+  }
+
   function normalizeVec2(src, fallbackX = 0, fallbackY = 0) {
     return {
       x: clampNumber(src?.x, -1e6, 1e6, fallbackX),
@@ -882,8 +1839,14 @@
       if (time >= a.t && time <= b.t) {
         const span = b.t - a.t || 1;
         const localT = (time - a.t) / span;
+        const ar = hexToRgb(a.color);
+        const br = hexToRgb(b.color);
         return {
-          color: b.color,
+          color: rgbToHex(
+            lerp(ar.r, br.r, localT),
+            lerp(ar.g, br.g, localT),
+            lerp(ar.b, br.b, localT),
+          ),
           alpha: lerp(a.alpha, b.alpha, localT),
         };
       }
@@ -919,6 +1882,35 @@
     return last.v;
   }
 
+  /** 规范化 Rotation over lifetime 曲线；v 为额外旋转角度（度），与 startRotation 同范围 */
+  function normalizeRotationCurve(curve) {
+    if (!Array.isArray(curve) || curve.length === 0) return defaultRotationCurve();
+    const normalized = curve
+      .map((point) => ({
+        t: clampNumber(point?.t, 0, 1, 0),
+        v: clampNumber(point?.v, -360, 360, 0),
+      }))
+      .sort((a, b) => a.t - b.t);
+    return normalized.length ? normalized : defaultRotationCurve();
+  }
+
+  function evaluateRotationCurve(curve, t) {
+    const list = normalizeRotationCurve(curve);
+    const time = clampNumber(t, 0, 1, 0);
+    if (time <= list[0].t) return list[0].v;
+    const last = list[list.length - 1];
+    if (time >= last.t) return last.v;
+    for (let i = 0; i < list.length - 1; i++) {
+      const a = list[i];
+      const b = list[i + 1];
+      if (time >= a.t && time <= b.t) {
+        const span = b.t - a.t || 1;
+        return lerp(a.v, b.v, (time - a.t) / span);
+      }
+    }
+    return last.v;
+  }
+
   function normalizeParticleShapeType(value) {
     const raw = String(value || PARTICLE_SHAPE_RECT).trim();
     const allowed = [
@@ -936,6 +1928,119 @@
     return raw === PARTICLE_BLEND_ADDITIVE ? PARTICLE_BLEND_ADDITIVE : PARTICLE_BLEND_NORMAL;
   }
 
+  /** 粒子 Renderer 默认值（纹理、混合、并行与泛光） */
+  function defaultParticleRenderer() {
+    return {
+      texture: "",
+      blendMode: PARTICLE_BLEND_NORMAL,
+      parallelUpdate: false,
+      parallelRendering: false,
+      bloomEffect: false,
+      bloomEffectColor: defaultParticleColorSlot("#ffffff", 0.75),
+    };
+  }
+
+  /** 规范化 module.renderer */
+  function normalizeParticleRenderer(src, fallback) {
+    const defaults = fallback || defaultParticleRenderer();
+    const input = src && typeof src === "object" ? src : {};
+    return {
+      texture: String(input.texture ?? defaults.texture).trim(),
+      blendMode: normalizeParticleBlendMode(input.blendMode ?? defaults.blendMode),
+      parallelUpdate: !!input.parallelUpdate,
+      parallelRendering: !!input.parallelRendering,
+      bloomEffect: !!input.bloomEffect,
+      bloomEffectColor: normalizeParticleColorSlot(
+        input.bloomEffectColor,
+        defaults.bloomEffectColor,
+      ),
+    };
+  }
+
+  /** UV Animation（纹理图集动画）默认值 */
+  function defaultUvAnimation() {
+    return {
+      enabled: false,
+      tilesX: 1,
+      tilesY: 1,
+      animation: UV_ANIMATION_WHOLE_SHEET,
+      frameOverTime: defaultParticleDistribution("frameOverTime"),
+      startFrame: defaultParticleDistribution("startFrame"),
+      cycle: 1,
+    };
+  }
+
+  function normalizeUvAnimationMode(value) {
+    const raw = String(value || UV_ANIMATION_WHOLE_SHEET).trim();
+    return raw === UV_ANIMATION_SINGLE_ROW ? UV_ANIMATION_SINGLE_ROW : UV_ANIMATION_WHOLE_SHEET;
+  }
+
+  /** 规范化 module.uvAnimation */
+  function normalizeUvAnimation(src) {
+    const defaults = defaultUvAnimation();
+    const input = src && typeof src === "object" ? src : {};
+    return {
+      enabled: !!input.enabled,
+      tilesX: Math.max(1, Math.round(clampNumber(input.tilesX, 1, 64, defaults.tilesX))),
+      tilesY: Math.max(1, Math.round(clampNumber(input.tilesY, 1, 64, defaults.tilesY))),
+      animation: normalizeUvAnimationMode(input.animation ?? defaults.animation),
+      frameOverTime: normalizeParticleDistribution(input.frameOverTime, "frameOverTime"),
+      startFrame: normalizeParticleDistribution(input.startFrame, "startFrame"),
+      cycle: clampNumber(input.cycle, 0, 100, defaults.cycle),
+    };
+  }
+
+  /** Trails 默认值：沿粒子运动路径绘制渐隐拖尾 */
+  function defaultTrails() {
+    return {
+      enabled: false,
+      lifetime: 0.4,
+      minVertexDistance: 4,
+      widthRatio: 0.5,
+      inheritParticleColor: true,
+      color: defaultParticleColorSlot("#ffffff", 0.6),
+    };
+  }
+
+  function normalizeTrails(src) {
+    const defaults = defaultTrails();
+    const input = src && typeof src === "object" ? src : {};
+    return {
+      enabled: !!input.enabled,
+      lifetime: clampNumber(input.lifetime, 0.01, 10, defaults.lifetime),
+      minVertexDistance: clampNumber(input.minVertexDistance, 0.5, 100, defaults.minVertexDistance),
+      widthRatio: clampNumber(input.widthRatio, 0.05, 2, defaults.widthRatio),
+      inheritParticleColor: input.inheritParticleColor !== false,
+      color: normalizeParticleColorSlot(input.color, defaults.color),
+    };
+  }
+
+  /** 是否可在当前环境启用 Worker 物理积分（parallelUpdate） */
+  function canUseParticleParallelUpdate() {
+    return typeof Worker !== "undefined";
+  }
+
+  /** 是否可在当前环境启用离屏批量绘制（parallelRendering） */
+  function canUseParticleParallelRendering() {
+    return typeof document !== "undefined"
+      || typeof OffscreenCanvas !== "undefined";
+  }
+
+  /** 发射器 emission 默认值 */
+  function defaultParticleEmission() {
+    return {
+      emissionRate: 40,
+      emissionMode: EMISSION_MODE_RANDOM,
+      bursts: [],
+    };
+  }
+
+  function normalizeEmissionMode(value) {
+    const raw = String(value || EMISSION_MODE_RANDOM).trim().toLowerCase();
+    return raw === EMISSION_MODE_EXACTING ? EMISSION_MODE_EXACTING : EMISSION_MODE_RANDOM;
+  }
+
+  /** 规范化爆发列表；count <= 0 的项会被过滤 */
   function normalizeParticleBursts(src) {
     if (!Array.isArray(src)) return [];
     return src
@@ -948,55 +2053,43 @@
       .filter((burst) => burst.count > 0);
   }
 
-  function normalizeParticleModule(src) {
-    const defaults = defaultParticleModule();
+  /** 规范化 emitter.emission */
+  function normalizeParticleEmission(src, fallback) {
+    const defaults = fallback || defaultParticleEmission();
     const input = src && typeof src === "object" ? src : {};
-    const main = input.main && typeof input.main === "object" ? input.main : {};
-    const emission = input.emission && typeof input.emission === "object" ? input.emission : {};
-    const shape = input.shape && typeof input.shape === "object" ? input.shape : {};
-    const velocity = input.velocityOverLifetime && typeof input.velocityOverLifetime === "object"
-      ? input.velocityOverLifetime
-      : {};
+    return {
+      emissionRate: clampNumber(input.emissionRate, 0, 10000, defaults.emissionRate),
+      emissionMode: normalizeEmissionMode(input.emissionMode ?? defaults.emissionMode),
+      bursts: normalizeParticleBursts(input.bursts ?? defaults.bursts),
+    };
+  }
+
+  function normalizeParticleModule(src) {
+    const input = src && typeof src === "object" ? src : {};
     const colorLife = input.colorOverLifetime && typeof input.colorOverLifetime === "object"
       ? input.colorOverLifetime
       : {};
     const sizeLife = input.sizeOverLifetime && typeof input.sizeOverLifetime === "object"
       ? input.sizeOverLifetime
       : {};
-    const renderer = input.renderer && typeof input.renderer === "object" ? input.renderer : {};
+    const rotationLife = input.rotationOverLifetime && typeof input.rotationOverLifetime === "object"
+      ? input.rotationOverLifetime
+      : {};
+    const uvAnim = input.uvAnimation && typeof input.uvAnimation === "object"
+      ? input.uvAnimation
+      : {};
+    const trails = input.trails && typeof input.trails === "object"
+      ? input.trails
+      : {};
+    const emitters = normalizeParticleEmitters(input.emitters);
+    const activeEmitterId = emitters.some((item) => item.id === input.activeEmitterId)
+      ? String(input.activeEmitterId)
+      : emitters[0].id;
 
     return {
       enabled: !!input.enabled,
-      main: {
-        duration: clampNumber(main.duration, 0, 600, defaults.main.duration),
-        looping: main.looping !== false,
-        maxParticles: Math.round(clampNumber(main.maxParticles, 1, 5000, defaults.main.maxParticles)),
-        startLifetime: normalizeMinMax(main.startLifetime, defaults.main.startLifetime.min),
-        startSpeed: normalizeMinMax(main.startSpeed, defaults.main.startSpeed.min),
-        startSize: normalizeMinMax(main.startSize, defaults.main.startSize.min),
-        startColor: normalizeHexColor(main.startColor, defaults.main.startColor),
-        startAlpha: normalizeMinMax(main.startAlpha, defaults.main.startAlpha.min),
-        gravity: normalizeVec2(main.gravity, defaults.main.gravity.x, defaults.main.gravity.y),
-      },
-      emission: {
-        rateOverTime: clampNumber(emission.rateOverTime, 0, 10000, defaults.emission.rateOverTime),
-        bursts: normalizeParticleBursts(emission.bursts),
-      },
-      shape: {
-        type: normalizeParticleShapeType(shape.type),
-        position: normalizeVec2(shape.position, defaults.shape.position.x, defaults.shape.position.y),
-        size: {
-          w: clampNumber(shape.size?.w, 0, CANVAS_W * 2, defaults.shape.size.w),
-          h: clampNumber(shape.size?.h, 0, CANVAS_H * 2, defaults.shape.size.h),
-        },
-        radius: clampNumber(shape.radius, 0, CANVAS_W, defaults.shape.radius),
-        angle: clampNumber(shape.angle, -360, 360, defaults.shape.angle),
-        arc: clampNumber(shape.arc, 0, 360, defaults.shape.arc),
-      },
-      velocityOverLifetime: {
-        enabled: !!velocity.enabled,
-        linear: normalizeVec2(velocity.linear, 0, 0),
-      },
+      activeEmitterId,
+      emitters,
       colorOverLifetime: {
         enabled: colorLife.enabled !== false,
         stops: normalizeColorStops(colorLife.stops),
@@ -1005,10 +2098,13 @@
         enabled: !!sizeLife.enabled,
         curve: normalizeSizeCurve(sizeLife.curve),
       },
-      renderer: {
-        texture: String(renderer.texture || "").trim(),
-        blendMode: normalizeParticleBlendMode(renderer.blendMode),
+      rotationOverLifetime: {
+        enabled: !!rotationLife.enabled,
+        curve: normalizeRotationCurve(rotationLife.curve),
       },
+      uvAnimation: normalizeUvAnimation(uvAnim),
+      trails: normalizeTrails(trails),
+      renderer: normalizeParticleRenderer(input.renderer),
     };
   }
 
@@ -1018,6 +2114,7 @@
       grade: normalizeGradeModule(input.grade),
       shake: normalizeShakeModule(input.shake),
       overlay: normalizeOverlayModule(input.overlay),
+      material: normalizeMaterialModule(input.material),
       particle: normalizeParticleModule(input.particle),
       postfx: normalizePostfxModule(input.postfx),
     };
@@ -1131,12 +2228,29 @@
     return resolved;
   }
 
+  function resolveMaterialAtTime(material, elapsedSec = 0, intensity = 1) {
+    const cfg = normalizeMaterialModule(material);
+    const duration = cfg.duration;
+    const boundsMap = CURVE_PARAM_BOUNDS.material;
+    const resolved = { ...cfg };
+
+    for (const [path, bounds] of Object.entries(boundsMap)) {
+      const curve = cfg.paramCurves[path];
+      resolved[path] = resolveAnimatedScalar(path, cfg[path], curve, elapsedSec, duration, bounds.neutral);
+    }
+
+    const t = clampNumber(intensity, 0, 1, 1);
+    resolved.opacity = lerp(0, resolved.opacity, t);
+    return resolved;
+  }
+
   function getEffectAnimationDuration(effect) {
     const modules = normalizeModules(effect?.modules);
     return Math.max(
       modules.grade.duration || 0,
       modules.postfx.duration || 0,
       modules.overlay.duration || 0,
+      modules.material.duration || 0,
       modules.shake.duration || 0,
     );
   }
@@ -1206,6 +2320,7 @@
         },
         shake: resolveShakeModuleAtTime(modules.shake, elapsedSec),
         overlay: resolveOverlayAtTime(modules.overlay, elapsedSec, intensity),
+        material: resolveMaterialAtTime(modules.material, elapsedSec, intensity),
         particle: modules.particle,
       },
       scope: {
@@ -1260,6 +2375,7 @@
     if (modules.grade.enabled) kinds.push(MODULE_GRADE);
     if (modules.shake.enabled) kinds.push(MODULE_SHAKE);
     if (modules.overlay.enabled) kinds.push(MODULE_OVERLAY);
+    if (modules.material.enabled) kinds.push(MODULE_MATERIAL);
     if (modules.particle.enabled) kinds.push(MODULE_PARTICLE);
     if (modules.postfx.enabled) kinds.push(MODULE_POSTFX);
     return kinds;
@@ -1303,6 +2419,17 @@
   function hashNoise(value) {
     const x = Math.sin(value * 12.9898) * 43758.5453;
     return x - Math.floor(x);
+  }
+
+  /** 采样 2D 噪声偏移（-1..1），用于粒子湍流 */
+  function sampleParticleNoiseOffset(x, y, time, seed, frequency, scrollSpeed) {
+    const f = frequency;
+    const t = time * scrollSpeed;
+    const s = seed;
+    return {
+      x: hashNoise(x * f + t + s) * 2 - 1,
+      y: hashNoise(y * f + t * 1.31 + s * 1.73 + 4.2) * 2 - 1,
+    };
   }
 
   function builtInPresets() {
@@ -1477,35 +2604,81 @@
       },
       {
         id: "snow",
-        name: "飘雪",
+        name: "Snow",
         effect: normalizeEffect({
           modules: {
             particle: {
               enabled: true,
-              main: {
-                duration: 0,
-                looping: true,
-                maxParticles: 400,
-                startLifetime: { min: 4, max: 8 },
-                startSpeed: { min: 15, max: 35 },
-                startSize: { min: 3, max: 7 },
-                startColor: "#ffffff",
-                startAlpha: { min: 0.5, max: 0.9 },
-                gravity: { x: 0, y: 12 },
-              },
-              emission: { rateOverTime: 35, bursts: [] },
-              shape: {
-                type: PARTICLE_SHAPE_RECT,
-                position: { x: CANVAS_W / 2, y: -10 },
-                size: { w: CANVAS_W + 200, h: 0 },
-                radius: 0,
-                angle: 90,
-                arc: 360,
-              },
-              velocityOverLifetime: {
+              activeEmitterId: "snow-emitter",
+              emitters: [{
+                id: "snow-emitter",
+                name: "Snow",
                 enabled: true,
-                linear: { x: 0, y: 30 },
-              },
+                transform: {
+                  position: { x: CANVAS_W / 2, y: -10 },
+                  rotation: 0,
+                  scale: { x: 1, y: 1 },
+                },
+                main: {
+                  maxParticles: 400,
+                  duration: 0,
+                  looping: true,
+                  startDelay: defaultParticleDistribution("startDelay"),
+                  startLifetime: {
+                    mode: DISTRIBUTION_MODE_RANDOM_CONSTANT,
+                    constant: 6,
+                    min: 4,
+                    max: 8,
+                    curve: defaultParticleDistributionCurve("startLifetime", 4, 8),
+                    curveMax: defaultParticleDistributionCurve("startLifetime", 4, 8),
+                  },
+                  startSpeed: {
+                    mode: DISTRIBUTION_MODE_RANDOM_CONSTANT,
+                    constant: 15,
+                    min: 15,
+                    max: 35,
+                    curve: defaultParticleDistributionCurve("startSpeed", 15, 35),
+                    curveMax: defaultParticleDistributionCurve("startSpeed", 15, 35),
+                  },
+                  startSize: {
+                    axisMode: START_SIZE_AXIS_ALL_IN_ONE,
+                    allInOne: {
+                      mode: DISTRIBUTION_MODE_RANDOM_CONSTANT,
+                      constant: 5,
+                      min: 3,
+                      max: 7,
+                      curve: defaultParticleDistributionCurve("startSize", 3, 7),
+                      curveMax: defaultParticleDistributionCurve("startSize", 3, 7),
+                    },
+                    x: defaultParticleDistribution("startSizeX"),
+                    y: defaultParticleDistribution("startSizeY"),
+                  },
+                  startRotation: defaultParticleDistribution("startRotation"),
+                  startColor: {
+                    mode: START_COLOR_MODE_RANDOM_COLOR,
+                    color: defaultParticleColorSlot("#ffffff", 1),
+                    colorMin: defaultParticleColorSlot("#ffffff", 0.5),
+                    colorMax: defaultParticleColorSlot("#ffffff", 0.9),
+                    gradient: defaultStartColorGradientStops(),
+                    gradientMin: defaultStartColorGradientStops(),
+                    gradientMax: defaultStartColorGradientStops(),
+                  },
+                  gravity: { x: 0, y: 12 },
+                },
+                emission: { emissionRate: 35, emissionMode: EMISSION_MODE_RANDOM },
+                shape: {
+                  type: PARTICLE_SHAPE_RECT,
+                  position: { x: 0, y: 0 },
+                  size: { w: CANVAS_W + 200, h: 0 },
+                  radius: 0,
+                  angle: 90,
+                  arc: 360,
+                },
+                velocityOverLifetime: {
+                  enabled: true,
+                  linear: { x: 0, y: 30 },
+                },
+              }],
               colorOverLifetime: {
                 enabled: true,
                 stops: [
@@ -1516,7 +2689,10 @@
                 ],
               },
               sizeOverLifetime: { enabled: false, curve: defaultSizeCurve() },
-              renderer: { texture: "", blendMode: PARTICLE_BLEND_NORMAL },
+              rotationOverLifetime: { enabled: false, curve: defaultRotationCurve() },
+              uvAnimation: defaultUvAnimation(),
+              trails: defaultTrails(),
+              renderer: defaultParticleRenderer(),
             },
           },
         }),
@@ -1625,6 +2801,7 @@
     MODULE_GRADE,
     MODULE_SHAKE,
     MODULE_OVERLAY,
+    MODULE_MATERIAL,
     MODULE_PARTICLE,
     MODULE_POSTFX,
     POSTFX_PRESET_NONE,
@@ -1655,6 +2832,26 @@
     PARTICLE_SHAPE_CONE,
     PARTICLE_BLEND_NORMAL,
     PARTICLE_BLEND_ADDITIVE,
+    MATERIAL_BLEND_NORMAL,
+    MATERIAL_BLEND_MULTIPLY,
+    MATERIAL_BLEND_SCREEN,
+    MATERIAL_BLEND_OVERLAY,
+    MATERIAL_BLEND_SOFT_LIGHT,
+    MATERIAL_BLEND_ADDITIVE,
+    MATERIAL_BLEND_IDS,
+    MATERIAL_FIT_COVER,
+    MATERIAL_FIT_CONTAIN,
+    MATERIAL_FIT_STRETCH,
+    MATERIAL_FIT_IDS,
+    EMISSION_MODE_EXACTING,
+    EMISSION_MODE_RANDOM,
+    defaultParticleEmission,
+    normalizeParticleEmission,
+    normalizeParticleBursts,
+    defaultParticleRenderer,
+    normalizeParticleRenderer,
+    canUseParticleParallelUpdate,
+    canUseParticleParallelRendering,
     MODULE_KIND_LABELS,
     NEUTRAL_GRADE_PARAMS,
     CANVAS_W,
@@ -1666,13 +2863,47 @@
     defaultGradeModule,
     defaultShakeModule,
     defaultOverlayModule,
+    defaultMaterialModule,
+    defaultMaterialLevels,
+    defaultMaterialBlendIf,
     defaultPostfxModule,
     defaultParticleModule,
+    defaultParticleEmitter,
+    defaultForceOverLifetime,
+    normalizeForceOverLifetime,
+    defaultParticleNoise,
+    normalizeParticleNoise,
+    sampleParticleNoiseOffset,
+    normalizeParticleEmitter,
+    getActiveParticleEmitter,
+    getParticlePoolCapacity,
+    defaultParticleTransform,
+    normalizeParticleTransform,
+    applyParticleTransformPoint,
+    applyParticleTransformVector,
     normalizeEffect,
     normalizeModules,
     normalizeGradeModule,
     normalizeShakeModule,
     normalizeOverlayModule,
+    normalizeMaterialModule,
+    normalizeMaterialBlendMode,
+    normalizeMaterialFit,
+    normalizeMaterialLevels,
+    isNeutralMaterialLevels,
+    materialLevelsCacheKey,
+    normalizeMaterialBlendIf,
+    isNeutralMaterialBlendIf,
+    materialBlendIfCacheKey,
+    materialBlendIfFactor,
+    materialGammaToInputPos,
+    materialInputPosToGamma,
+    buildMaterialLevelsLut,
+    applyMaterialLevelsToImageData,
+    applyMaterialPixelAdjustments,
+    computeGrayscaleHistogram,
+    materialBlendToCssMixBlendMode,
+    drawMaterialTexture,
     normalizePostfxModule,
     normalizePostfxParams,
     normalizeLayerPostfxParams,
@@ -1690,16 +2921,74 @@
     mixPostfxParams,
     normalizeMinMax,
     sampleMinMax,
+    LIFETIME_MODE_CONSTANT,
+    LIFETIME_MODE_RANDOM_CONSTANT,
+    LIFETIME_MODE_CURVE,
+    LIFETIME_MODE_RANDOM_CURVE,
+    LIFETIME_CURVE_DURATION,
+    LIFETIME_VALUE_MIN,
+    LIFETIME_VALUE_MAX,
+    DISTRIBUTION_MODE_CONSTANT,
+    DISTRIBUTION_MODE_RANDOM_CONSTANT,
+    DISTRIBUTION_MODE_CURVE,
+    DISTRIBUTION_MODE_RANDOM_CURVE,
+    DISTRIBUTION_CURVE_DURATION,
+    PARTICLE_DIST_SPECS,
+    defaultParticleDistribution,
+    defaultParticleDistributionCurve,
+    normalizeParticleDistribution,
+    normalizeParticleDistributionCurve,
+    sampleParticleDistribution,
+    evaluateParticleDistribution,
+    getParticleDistributionUpperBound,
+    sampleStartDelay,
+    sampleStartSpeed,
+    START_SIZE_AXIS_ALL_IN_ONE,
+    START_SIZE_AXIS_SEPARATE,
+    defaultParticleStartSize,
+    normalizeParticleStartSize,
+    normalizeParticleStartSizeAxisMode,
+    sampleStartSize,
+    sampleStartRotation,
+    START_COLOR_MODE_COLOR,
+    START_COLOR_MODE_RANDOM_COLOR,
+    START_COLOR_MODE_GRADIENT,
+    START_COLOR_MODE_RANDOM_GRADIENT,
+    defaultParticleColorSlot,
+    defaultParticleStartColor,
+    defaultStartColorGradientStops,
+    normalizeStartColorMode,
+    normalizeParticleColorSlot,
+    normalizeParticleStartColor,
+    lerpParticleColorSlot,
+    sampleStartColor,
+    hexToRgb,
+    rgbToHex,
+    defaultStartLifetime,
+    defaultStartLifetimeCurve,
+    normalizeStartLifetime,
+    normalizeStartLifetimeCurve,
+    sampleStartLifetime,
+    getStartLifetimeUpperBound,
     normalizeColorStops,
     evaluateColorStops,
     normalizeSizeCurve,
     evaluateSizeCurve,
+    normalizeRotationCurve,
+    evaluateRotationCurve,
+    UV_ANIMATION_WHOLE_SHEET,
+    UV_ANIMATION_SINGLE_ROW,
+    defaultUvAnimation,
+    normalizeUvAnimation,
+    defaultTrails,
+    normalizeTrails,
     mixGradeParams,
     mixGradeOverlay,
     resolveGradeAtTime,
     resolvePostfxParamsAtTime,
     resolveShakeModuleAtTime,
     resolveOverlayAtTime,
+    resolveMaterialAtTime,
     getEffectAnimationDuration,
     effectAtTime,
     scaleModuleParamCurves,

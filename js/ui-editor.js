@@ -28,6 +28,8 @@
   };
   let previewZoom = 1;
   let displayScale = 1;
+  const PREVIEW_ZOOM_MIN = 0.25;
+  const PREVIEW_ZOOM_MAX = 4;
   let canvasDrag = null;
   let overlaySubTarget = null;
   let activeSnapGuides = { vertical: [], horizontal: [] };
@@ -806,6 +808,41 @@
     return Array.isArray(resources?.images) ? resources.images : [];
   }
 
+  function getRegistryBackgroundGroups() {
+    return Array.isArray(resources?.backgroundGroups) ? resources.backgroundGroups : [];
+  }
+
+  function findRegistryBackgroundGroup(name) {
+    const n = String(name || "").trim();
+    return getRegistryBackgroundGroups().find((g) => g.name === n) || null;
+  }
+
+  function buildBgGroupOptions(selectedName) {
+    const assetName = String(selectedName || "").trim();
+    const groups = getRegistryBackgroundGroups();
+    if (!groups.length) {
+      return `<option value="">${t("options.noBgGroupsInResources")}</option>`;
+    }
+    const noneOpt = `<option value=""${!assetName ? " selected" : ""}>${t("options.none")}</option>`;
+    const opts = groups.map((g) => {
+      const name = String(g.name);
+      return `<option value="${name.replace(/"/g, "&quot;")}"${name === assetName ? " selected" : ""}>${name}</option>`;
+    }).join("");
+    return noneOpt + opts;
+  }
+
+  function buildBgPlaneOptions(groupName, selectedPlane) {
+    const group = findRegistryBackgroundGroup(groupName);
+    const plane = String(selectedPlane || "").trim();
+    if (!group?.layers?.length) {
+      return `<option value="">${t("options.none")}</option>`;
+    }
+    return group.layers.map((layer) => {
+      const id = String(layer.id);
+      return `<option value="${id.replace(/"/g, "&quot;")}"${id === plane ? " selected" : ""}>${id}</option>`;
+    }).join("");
+  }
+
   function buildImageAssetOptions(selectedName) {
     const assetName = String(selectedName || "").trim();
     const images = getRegistryImages();
@@ -878,7 +915,64 @@
   }
 
   function clearPreviewBackgroundImage(doc) {
-    doc.getElementById("bg-placeholder")?.querySelectorAll(".bg-image").forEach((el) => el.remove());
+    const ph = doc.getElementById("bg-placeholder");
+    ph?.querySelectorAll(".bg-image, .bg-group, .se-preview-bg-error").forEach((el) => el.remove());
+  }
+
+  function applyPreviewBackgroundGroup(doc) {
+    clearPreviewBackgroundImage(doc);
+    const placeholder = doc.getElementById("bg-placeholder");
+    if (!placeholder) return;
+
+    const sys = UICore.getImageLayer(ui, UICore.SYSTEM_BG_IMAGE_ID, currentScreenId);
+    const groupName =
+      String(sys?.assetName || "").trim() ||
+      String(UICore.getEditorPreview(ui).background || "").trim();
+    if (!groupName) return;
+
+    const group = findRegistryBackgroundGroup(groupName);
+    if (!group?.layers?.length) {
+      const err = doc.createElement("div");
+      err.className = "se-preview-bg-error";
+      err.textContent = `未找到背景组：${groupName}`;
+      err.style.cssText =
+        "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ffb4b4;background:#142018;z-index:8;";
+      placeholder.appendChild(err);
+      return;
+    }
+
+    ui = UICore.ensureBgGroupPlanes(
+      ui,
+      groupName,
+      group.layers.map((l) => l.id),
+    );
+    placeholder.style.background = "#0a0e12";
+    const host = doc.createElement("div");
+    host.className = "bg-group";
+    host.dataset.bgGroup = groupName;
+    const sorted = [...group.layers].sort((a, b) => (a.z || 0) - (b.z || 0));
+    for (const layer of sorted) {
+      const entry = findRegistryImage(layer.assetName);
+      const plane = doc.createElement("div");
+      plane.className = "bg-plane";
+      plane.dataset.planeId = layer.id;
+      plane.dataset.bgGroup = groupName;
+      plane.dataset.depth = String(layer.depth ?? 1);
+      if (entry?.file) {
+        const img = doc.createElement("img");
+        img.className = "bg-plane__img";
+        img.src = assetUrlForPreview(entry.file);
+        img.alt = layer.assetName || layer.id;
+        plane.appendChild(img);
+      } else {
+        const ph = doc.createElement("span");
+        ph.textContent = layer.assetName || layer.id;
+        ph.style.cssText = "display:flex;align-items:center;justify-content:center;height:100%;color:#ccc;";
+        plane.appendChild(ph);
+      }
+      host.appendChild(plane);
+    }
+    placeholder.appendChild(host);
   }
 
   function applyPreviewImageLayersToPreview(doc) {
@@ -893,6 +987,9 @@
     container.innerHTML = "";
 
     for (const layer of UICore.getImageLayers(ui, currentScreenId)) {
+      if (UICore.isSystemBackgroundImageLayer?.(layer) || layer.id === UICore.SYSTEM_BG_IMAGE_ID) {
+        continue;
+      }
       const assetName = String(layer.assetName || "").trim();
       if (!assetName) continue;
 
@@ -1422,18 +1519,44 @@
     const hud = doc.getElementById("game-hud");
     if (!hud) return;
     const copy = UICore.getHudRuntimeCopy(ui, getActiveRuntimeCopyLocale());
-    const autoLabel = hud.querySelector('[data-internal-role="control-auto-deco-label"]');
-    const skipLabel = hud.querySelector('[data-internal-role="control-skip-deco-label"]');
-    if (autoLabel && copy.auto) autoLabel.textContent = copy.auto;
-    if (skipLabel && copy.skip) skipLabel.textContent = copy.skip;
     const st = screenUiState.game || {};
     const autoOn = st.previewHudAuto === true;
-    const skipOn = (st.previewHudSkip || "off") !== "off";
-    hud.querySelectorAll('[data-internal-role="control-auto-deco-bg"]').forEach((el) => {
-      el.classList.toggle("is-active", autoOn);
+    const skipMode = st.previewHudSkip || "off";
+    const skipOn = skipMode !== "off";
+
+    if (UICore.applyGameHudToggleVisibility) {
+      UICore.applyGameHudToggleVisibility(hud, { autoOn, skipOn });
+    }
+
+    const autoOff = copy.auto || "自动";
+    const skipOff = copy.skip || "跳过";
+    let autoOnLabel = autoOff;
+    let skipOnLabel = skipOff;
+    if (typeof GameLocale !== "undefined") {
+      autoOnLabel = GameLocale.getText("hud.auto.on") || `${autoOff}·开`;
+      if (skipMode === "read") {
+        skipOnLabel = GameLocale.getText("hud.skip.read") || "已读";
+      } else if (skipMode === "all") {
+        skipOnLabel = GameLocale.getText("hud.skip.all") || "全部";
+      } else {
+        skipOnLabel = GameLocale.getText("hud.skip.all") || "全部";
+      }
+    } else {
+      autoOnLabel = `${autoOff}·开`;
+      skipOnLabel = skipMode === "read" ? "已读" : "全部";
+    }
+
+    hud.querySelectorAll('[data-internal-role="control-auto-off-deco-label"]').forEach((el) => {
+      el.textContent = autoOff;
     });
-    hud.querySelectorAll('[data-internal-role="control-skip-deco-bg"]').forEach((el) => {
-      el.classList.toggle("is-active", skipOn);
+    hud.querySelectorAll('[data-internal-role="control-auto-on-deco-label"]').forEach((el) => {
+      el.textContent = autoOnLabel;
+    });
+    hud.querySelectorAll('[data-internal-role="control-skip-off-deco-label"]').forEach((el) => {
+      el.textContent = skipOff;
+    });
+    hud.querySelectorAll('[data-internal-role="control-skip-on-deco-label"]').forEach((el) => {
+      el.textContent = skipOnLabel;
     });
   }
 
@@ -1473,6 +1596,10 @@
       }
       applyPreviewChoiceSamples(doc);
       clearPreviewBackgroundImage(doc);
+      applyPreviewBackgroundGroup(doc);
+      applyPreviewImageLayersToPreview(doc);
+      applyPreviewVideoLayersToPreview(doc);
+      applyPreviewSpriteToPreview(doc);
     } else if (UICore.screenUsesSaveRuntime(currentScreenId)) {
       applyPreviewSaveSamples(doc);
     } else if (UICore.screenUsesSettingsRuntime(currentScreenId)) {
@@ -1483,11 +1610,6 @@
       applyPreviewHistorySamples(doc);
     } else if (UICore.screenUsesTitleRuntime(currentScreenId)) {
       applyPreviewTitleTexts(doc);
-    }
-    if (UICore.screenUsesGameRuntime(currentScreenId)) {
-      applyPreviewImageLayersToPreview(doc);
-      applyPreviewVideoLayersToPreview(doc);
-      applyPreviewSpriteToPreview(doc);
     } else if (
       !UICore.screenUsesSaveRuntime(currentScreenId)
       && !UICore.screenUsesSettingsRuntime(currentScreenId)
@@ -1543,6 +1665,54 @@
 
     const needsScroll = displayW > availW + 2 || displayH > availH + 2;
     vp.classList.toggle("is-scrollable", needsScroll);
+  }
+
+  function syncZoomSelect() {
+    if (!els.selZoom) return;
+    const presets = [...els.selZoom.options].filter((o) => !o.dataset.customZoom);
+    for (const opt of presets) {
+      if (Math.abs(Number(opt.value) - previewZoom) < 0.001) {
+        els.selZoom.value = opt.value;
+        return;
+      }
+    }
+    const pct = Math.round(previewZoom * 100);
+    const val = String(Number(previewZoom.toFixed(4)));
+    let custom = els.selZoom.querySelector("option[data-custom-zoom]");
+    if (!custom) {
+      custom = document.createElement("option");
+      custom.dataset.customZoom = "1";
+      els.selZoom.appendChild(custom);
+    }
+    custom.value = val;
+    custom.textContent = `${pct}%`;
+    els.selZoom.value = val;
+  }
+
+  function zoomPreviewByWheel(deltaY) {
+    const factor = Math.exp(-deltaY * 0.0005);
+    const next = Math.min(PREVIEW_ZOOM_MAX, Math.max(PREVIEW_ZOOM_MIN, previewZoom * factor));
+    if (Math.abs(next - previewZoom) < 1e-5) return;
+    previewZoom = next;
+    syncZoomSelect();
+    updatePreviewLayout();
+    renderOverlay();
+  }
+
+  function handlePreviewWheel(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    zoomPreviewByWheel(e.deltaY);
+  }
+
+  function bindPreviewZoom() {
+    const opts = { passive: false, capture: true };
+    els.previewViewport?.addEventListener("wheel", handlePreviewWheel, opts);
+    els.previewScaler?.addEventListener("wheel", handlePreviewWheel, opts);
+    els.canvasOverlay?.addEventListener("wheel", handlePreviewWheel, opts);
+    if (els.previewViewport) {
+      els.previewViewport.title = t("canvas.previewZoomTitle");
+    }
   }
 
   function syncCoordInputs() {
@@ -1641,6 +1811,10 @@
     const guides = UICore.getLayoutGuides();
     const wrap = document.createElement("div");
     wrap.className = "ue-guides";
+
+    const frame = document.createElement("div");
+    frame.className = "ue-canvas-frame";
+    wrap.appendChild(frame);
 
     for (const x of guides.vertical) {
       const line = document.createElement("div");
@@ -2751,6 +2925,20 @@
 
     const applyAssetSelection = (assetName) => {
       ui = UICore.setImageLayerAssetName(ui, imageId, assetName, currentScreenId);
+      if (isSysBg && assetName) {
+        const group = findRegistryBackgroundGroup(assetName);
+        if (group?.layers?.length) {
+          ui = UICore.ensureBgGroupPlanes(
+            ui,
+            assetName,
+            group.layers.map((l) => l.id),
+          );
+          ui = UICore.setEditorPreview(ui, {
+            background: assetName,
+            backgroundPlane: group.layers[0].id,
+          });
+        }
+      }
       markDirty({ immediate: true });
       renderPropertyPanel();
       renderOverlay();
@@ -2761,6 +2949,23 @@
     if (assetSelect) {
       assetSelect.addEventListener("change", () => {
         applyAssetSelection(assetSelect.value);
+      });
+    }
+
+    const planeSelect = document.getElementById("prop-bg-plane");
+    if (planeSelect && isSysBg) {
+      planeSelect.addEventListener("change", () => {
+        const assetName = String(
+          UICore.getImageLayer(ui, imageId, currentScreenId)?.assetName || "",
+        ).trim();
+        ui = UICore.setEditorPreview(ui, {
+          background: assetName,
+          backgroundPlane: planeSelect.value,
+        });
+        markDirty({ immediate: true });
+        renderOverlay();
+        syncCoordInputs();
+        applyPreviewUi();
       });
     }
 
@@ -2844,6 +3049,15 @@
         if (!slot) return;
         slot.showLabelWhenPlaceholder = labelChk.checked;
         ui = UICore.normalizeUi(ui);
+        markDirty({ immediate: true });
+        applyPreviewUi();
+      });
+    }
+
+    const depthInput = document.getElementById("prop-sprite-layer-depth");
+    if (depthInput) {
+      depthInput.addEventListener("change", () => {
+        ui = UICore.setSpriteLayerDepth(ui, depthInput.value);
         markDirty({ immediate: true });
         applyPreviewUi();
       });
@@ -2957,6 +3171,37 @@
         ui = UICore.setSpriteLayerFit(ui, layerId, fitSelect.value);
         markDirty({ immediate: true });
         applyPreviewUi();
+      });
+    }
+
+    const btnUnifySize = document.getElementById("prop-sprite-unify-size");
+    if (btnUnifySize) {
+      btnUnifySize.addEventListener("click", () => {
+        const layer = UICore.getSpriteLayer(ui, layerId);
+        const character = String(layer?.character || "").trim();
+        const expression = String(layer?.expression || "").trim();
+        if (!character || !expression) {
+          setStatus(t("messages.unifySpriteSizeNeedExpr"), "warn");
+          return;
+        }
+        const expressions = getRegistrySprites()
+          .filter((s) => s.character === character)
+          .map((s) => s.expression);
+        if (expressions.filter((ex) => ex !== expression).length === 0) {
+          setStatus(t("messages.unifySpriteSizeNoOthers"), "warn");
+          return;
+        }
+        const result = UICore.unifySpriteAssetLayoutSize(ui, character, expression, expressions);
+        if (result.count === 0) {
+          setStatus(t("messages.unifySpriteSizeNoOthers"), "warn");
+          return;
+        }
+        ui = result.ui;
+        markDirty({ immediate: true });
+        applyPreviewUi();
+        renderOverlay();
+        syncCoordInputs();
+        setStatus(t("messages.unifySpriteSizeDone", { expr: expression, count: result.count }), "ok");
       });
     }
 
@@ -3303,6 +3548,11 @@
             <span>${t("props.showLabelWhenNoSprite")}</span>
           </label>
         </div>
+        <div class="ue-prop-field">
+          <span>${t("props.spriteLayerDepth")}</span>
+          <input type="number" id="prop-sprite-layer-depth" step="0.05" min="0" max="5" value="${UICore.getSpriteLayerDepth(ui)}">
+        </div>
+        <p class="ue-prop-hint">${t("hints.spriteLayerDepth")}</p>
         <button type="button" class="ue-btn ue-btn-sm ue-btn-danger" id="prop-slot-delete">${t("props.deleteSlot")}</button>`;
     } else if (isSpriteLayer(selectedLayer)) {
       const sprId = UICore.parseSpriteLayerLayerId(selectedLayer);
@@ -3341,6 +3591,9 @@
           <span>${t("props.layerId")}</span>
           <input type="text" value="${layer?.id || ""}" disabled>
         </div>
+        ${character && expression ? `
+        <button type="button" class="ue-btn ue-btn-sm" id="prop-sprite-unify-size">${t("props.unifySpriteSize")}</button>
+        <p class="ue-prop-hint">${t("hints.unifySpriteSize")}</p>` : ""}
         <button type="button" class="ue-btn ue-btn-sm ue-btn-danger" id="prop-sprite-delete">${t("props.deleteSpriteLayer")}</button>`;
     } else if (isImageLayer(selectedLayer)) {
       const imageId = UICore.parseImageLayerLayerId(selectedLayer);
@@ -3353,12 +3606,18 @@
         : (isSysBg ? (layer?.fit || "cover") : "contain");
 
       if (isSysBg) {
+        const activePlane = UICore.getActiveBgPlaneId(ui, assetName);
+        const planeOptions = buildBgPlaneOptions(assetName, activePlane);
         html += `
-        <p class="ue-prop-hint">${t("hints.sysBgImage")}</p>
+        <p class="ue-prop-hint">${t("hints.sysBgGroup")}</p>
         <p class="ue-prop-hint">${t("hints.sysBgScript", { name: assetName || t("defaults.assetName") })}</p>
         <div class="ue-prop-field">
-          <span>${t("props.previewImage")}</span>
-          <select id="prop-image-asset">${assetOptions}</select>
+          <span>${t("props.previewBgGroup")}</span>
+          <select id="prop-image-asset">${buildBgGroupOptions(assetName)}</select>
+        </div>
+        <div class="ue-prop-field">
+          <span>${t("props.editBgPlane")}</span>
+          <select id="prop-bg-plane">${planeOptions}</select>
         </div>
         <div class="ue-prop-field">
           <span>${t("props.fit")}</span>
@@ -4043,6 +4302,7 @@
     bindLayerTools();
     bindLayerListReorder();
     bindCanvasDrag();
+    bindPreviewZoom();
     bindCoordInputs();
 
     els.btnSave.addEventListener("click", saveUi);
@@ -4129,6 +4389,10 @@
       setStatus(t("messages.draftRestored"), "warn");
     } else {
       setStatus(t("messages.loaded"));
+    }
+
+    if (typeof StudioModuleTabs !== "undefined") {
+      StudioModuleTabs.setUnsavedChecker(() => !!dirty);
     }
   }
 

@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-studio-key="animationEditor.pageTitle">关键帧动画</title>
   <link rel="stylesheet" href="css/studio.css">
-  <link rel="stylesheet" href="css/animation-editor.css?v=40">
+  <link rel="stylesheet" href="css/animation-editor.css?v=42">
   <link rel="stylesheet" href="css/curve-editor.css?v=4">
+  <link rel="stylesheet" href="css/studio-module-tabs.css?v=1">
 </head>
 <body>
   <div class="ae-app">
@@ -72,6 +73,8 @@
             <label class="ae-preview-prop" id="label-prop-h" data-curve-prop="h">H <span class="ae-prop-row" id="prop-h-row"><input type="number" id="prop-h" step="1" min="1"></span></label>
             <label class="ae-preview-prop" id="label-prop-opacity" data-curve-prop="opacity"><span data-studio-key="animationEditor.propOpacity">透明度</span> <span class="ae-prop-row ae-opacity-row" id="prop-opacity-row"><span class="ae-prop-popover-anchor"><button type="button" class="ae-prop-popover-trigger" id="btn-opacity-popover" data-studio-key="animationEditor.propOpacityTitle" data-studio-attr="title" title="调整透明度">0%</button><div class="ae-prop-popover" id="opacity-popover" hidden><input type="range" id="prop-opacity" min="0" max="100" step="1" value="0" data-studio-key="animationEditor.propOpacity" data-studio-attr="aria-label" aria-label="透明度"></div></span></span></label>
             <label class="ae-preview-prop" id="label-prop-rotation"><span data-studio-key="animationEditor.propRotation">旋转</span> <span class="ae-prop-row" id="prop-rotation-row"><span class="ae-prop-popover-anchor"><button type="button" class="ae-prop-popover-trigger" id="btn-rotation-popover" data-studio-key="animationEditor.propRotationTitle" data-studio-attr="title" title="调整旋转">0°</button><div class="ae-prop-popover" id="rotation-popover" hidden><input type="range" id="prop-rotation" min="-180" max="180" step="1" value="0" data-studio-key="animationEditor.propRotation" data-studio-attr="aria-label" aria-label="旋转角度"></div></span></span></label>
+            <label class="ae-preview-prop ae-prop-scene-only" id="label-prop-origin-x" data-curve-prop="originX" hidden><span data-studio-key="animationEditor.propOriginX">锚点 X%</span> <span class="ae-prop-row" id="prop-origin-x-row"><input type="number" id="prop-origin-x" step="1" min="0" max="100" value="50"></span></label>
+            <label class="ae-preview-prop ae-prop-scene-only" id="label-prop-origin-y" data-curve-prop="originY" hidden><span data-studio-key="animationEditor.propOriginY">锚点 Y%</span> <span class="ae-prop-row" id="prop-origin-y-row"><input type="number" id="prop-origin-y" step="1" min="0" max="100" value="50"></span></label>
           </div>
           <span class="ae-preview-size" id="preview-zoom-label" data-studio-key="animationEditor.previewZoomTitle" data-studio-attr="title" title="滚轮缩放；按住右键拖拽平移画面">1920 × 1080 · 100%</span>
         </div>
@@ -120,6 +123,7 @@
             <button type="button" class="ae-btn ae-btn-sm ae-btn-primary ae-toolbar-fullscreen" id="btn-add-image-clip" data-studio-key="animationEditor.addImageClip">添加 Image 片段</button>
             <button type="button" class="ae-btn ae-btn-sm ae-btn-primary ae-toolbar-ui" id="btn-capture-layer-state" hidden data-studio-key="animationEditor.captureLayerState">从图层采样</button>
             <button type="button" class="ae-btn ae-btn-sm" id="btn-insert-keyframe" data-studio-key="animationEditor.insertKeyframe">插入关键帧</button>
+            <button type="button" class="ae-btn ae-btn-sm ae-btn-toggle is-active" id="btn-auto-key" aria-pressed="true" data-studio-key="animationEditor.autoKey" data-studio-attr="title" title="变换时自动在播放头插入/更新关键帧">自动插帧</button>
           </div>
           <div class="ae-timeline-toolbar-right">
             <div class="ae-zoom-controls">
@@ -228,23 +232,24 @@
   <script src="js/project-loader.js"></script>
   <script src="js/resource-core.js"></script>
   <script src="js/ui-core.js"></script>
-  <script src="js/locales/locales-bundle.js?v=5"></script>
+  <script src="js/locales/locales-bundle.js?v=31"></script>
   <script src="js/studio-locale.js?v=2"></script>
-  <script src="js/animation-core.js?v=15"></script>
+  <script src="js/studio-module-tabs.js?v=1"></script>
+  <script src="js/animation-core.js?v=19"></script>
   <script src="js/curve-eval.js?v=1"></script>
   <script src="js/animation-segment-viz.js?v=2"></script>
   <script src="js/curve-editor.js?v=6"></script>
   <script src="js/animation-interp.js?v=2"></script>
-  <script src="js/animation-timeline.js?v=13"></script>
+  <script src="js/animation-timeline.js?v=14"></script>
   <script src="js/animation-preview.js?v=4"></script>
-  <script src="js/ui-preview-host.js?v=1"></script>
-  <script src="js/animation-ui-preview.js?v=5"></script>
+  <script src="js/ui-preview-host.js?v=3"></script>
+  <script src="js/animation-ui-preview.js?v=7"></script>
   <script src="js/animation-scene-camera-preview.js?v=3"></script>
-  <script src="js/animation-ui-timeline.js?v=5"></script>
+  <script src="js/animation-ui-timeline.js?v=6"></script>
   <script src="js/animation-history.js?v=1"></script>
   <script src="js/animation-playback.js?v=1"></script>
-  <script src="js/animation-preview-interact.js?v=3"></script>
+  <script src="js/animation-preview-interact.js?v=5"></script>
   <script src="js/animation-layout-resize.js?v=1"></script>
-  <script src="js/animation-editor.js?v=32"></script>
+  <script src="js/animation-editor.js?v=37"></script>
 </body>
 </html>

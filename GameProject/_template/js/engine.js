@@ -48,6 +48,8 @@
       this.onUiAnimationStop = options.onUiAnimationStop || null;
       this.onSceneCameraPlay = options.onSceneCameraPlay || null;
       this.onSceneCameraStop = options.onSceneCameraStop || null;
+      this.onSceneCameraSnap = options.onSceneCameraSnap || null;
+      this.onParallaxSet = options.onParallaxSet || null;
       this.onDebugPause = options.onDebugPause || null;
       this.onDebugRangeEnd = options.onDebugRangeEnd || null;
       this.onDebugRangeMiss = options.onDebugRangeMiss || null;
@@ -64,6 +66,12 @@
       this.holdSkip = false;
       this._autoSuspended = false;
       this._loopBreak = false;
+      /** 当前对白推进等待所对应的 say 指令（供 nudgePlaybackMode 判断） */
+      this._pendingSayCmd = null;
+      /** 场景镜头持久姿态（与 VNSceneCamera.getPose 同步；写入存档） */
+      this.sceneCameraPose = null;
+      /** 背景组视差开关（默认开） */
+      this.parallaxEnabled = true;
       this.debug = {
         enabled: false,
         phase: "leaping",
@@ -191,6 +199,9 @@
         sprites: {},
         images: {},
         audioLog: [],
+        sceneCamera: null,
+        sceneCameraReset: false,
+        parallaxEnabled: null,
       };
     }
 
@@ -212,6 +223,18 @@
     _flushLeapStateToRenderer() {
       if (!this._leapState) return;
       this.renderer.applyVisualState(this._leapState);
+      const st = this._leapState;
+      if (typeof st.parallaxEnabled === "boolean") {
+        this.parallaxEnabled = st.parallaxEnabled;
+        if (this.onParallaxSet) {
+          this.onParallaxSet({ enabled: st.parallaxEnabled });
+        }
+      }
+      if (st.sceneCameraReset) {
+        if (this.onSceneCameraSnap) void this.onSceneCameraSnap({ reset: true });
+      } else if (st.sceneCamera && this.onSceneCameraSnap) {
+        void this.onSceneCameraSnap(st.sceneCamera);
+      }
     }
 
     loadData(data) {
@@ -229,6 +252,14 @@
       }
       this.flowNodeId = String(data?.flowNodeId || "");
       this.prevConnId = String(data?.prevConnId || "");
+      if (data?.sceneCamera && typeof data.sceneCamera === "object") {
+        this.sceneCameraPose = { ...data.sceneCamera };
+      } else {
+        this.sceneCameraPose = null;
+      }
+      if (typeof data?.parallaxEnabled === "boolean") {
+        this.parallaxEnabled = data.parallaxEnabled;
+      }
     }
 
     initVars(defaults) {
@@ -497,6 +528,30 @@
 
     setHoldSkip(active) {
       this.holdSkip = !!active;
+      if (active) this.nudgePlaybackMode();
+    }
+
+    /**
+     * 自动/快进开关变化后立刻生效：
+     * - 正在打字且应快进：跳过打字机
+     * - 正在等点击且当前行已满足自动/快进：解除等待
+     */
+    nudgePlaybackMode() {
+      if (!this.running || this.waitingChoice || this._autoSuspended) return;
+      if (this._isLeaping()) return;
+
+      const cmd = this._pendingSayCmd;
+      const wantSkip = !!(cmd && this._shouldFastForwardCmd(cmd));
+      const wantAuto = this._isAutoEnabled();
+
+      if (this.renderer?.isTyping?.()) {
+        if (wantSkip) this.renderer.skipTypewriterReveal?.();
+        return;
+      }
+
+      if (this.waitingClick && this._clickResolve && (wantSkip || wantAuto)) {
+        this._resolveClick();
+      }
     }
 
     _playSessionAutoSaySeconds(text) {
@@ -516,20 +571,26 @@
     _waitForSayAdvance(cmd) {
       const text = typeof cmd === "string" ? cmd : cmd?.text ?? "";
       const cmdRef = typeof cmd === "object" ? cmd : null;
+      this._pendingSayCmd = cmdRef;
+
+      const finish = (promise) =>
+        Promise.resolve(promise).finally(() => {
+          if (this._pendingSayCmd === cmdRef) this._pendingSayCmd = null;
+        });
 
       if (this.playSession) {
-        return this._waitSeconds(this._playSessionAutoSaySeconds(text));
+        return finish(this._waitSeconds(this._playSessionAutoSaySeconds(text)));
       }
 
       if (cmdRef && this._shouldFastForwardCmd(cmdRef)) {
-        return this._waitSeconds(SKIP_FLASH_SECONDS);
+        return finish(this._waitSeconds(SKIP_FLASH_SECONDS));
       }
 
       if (this._isAutoEnabled()) {
-        return this._waitSeconds(this._autoSaySeconds(text));
+        return finish(this._waitSeconds(this._autoSaySeconds(text)));
       }
 
-      return this._waitForClick();
+      return finish(this._waitForClick());
     }
 
     async _runLoop() {
@@ -823,6 +884,20 @@
         case "uiAnimationPlay":
           break;
 
+        case "sceneCameraPlay":
+          st.sceneCamera = cmd;
+          st.sceneCameraReset = false;
+          break;
+
+        case "sceneCameraStop":
+          st.sceneCamera = null;
+          st.sceneCameraReset = true;
+          break;
+
+        case "parallaxSet":
+          st.parallaxEnabled = cmd.enabled !== false;
+          break;
+
         case "animationStop":
         case "uiAnimationStop":
           break;
@@ -1113,6 +1188,7 @@
             this._effectiveSkipMode() === "all" &&
             !this._isLeaping()
           ) {
+            if (this.onSceneCameraSnap) return this.onSceneCameraSnap(cmd);
             return;
           }
           if (this.onSceneCameraPlay) {
@@ -1129,6 +1205,11 @@
           }
           break;
 
+        case "parallaxSet":
+          this.parallaxEnabled = cmd.enabled !== false;
+          if (this.onParallaxSet) this.onParallaxSet(cmd);
+          break;
+
         case "keySet":
           this.setKeyHeld(cmd.key, true);
           break;
@@ -1143,7 +1224,7 @@
     }
 
     getSaveData() {
-      return {
+      const data = {
         chapterId: this.script?.id,
         stepIndex: this.stepIndex,
         keys: { ...(this.keys || {}) },
@@ -1151,6 +1232,13 @@
         flowNodeId: this.flowNodeId,
         prevConnId: this.prevConnId,
       };
+      if (this.sceneCameraPose && typeof this.sceneCameraPose === "object") {
+        data.sceneCamera = { ...this.sceneCameraPose };
+      }
+      if (this.parallaxEnabled === false) {
+        data.parallaxEnabled = false;
+      }
+      return data;
     }
   }
 

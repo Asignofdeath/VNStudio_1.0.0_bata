@@ -8,6 +8,13 @@ const { formatToolLabel } = require("./ai-tool-labels.js");
 const MAX_RESULT_JSON_CHARS = 1200;
 
 /**
+ * 喂给 API 的 tool result content 最大字符数。
+ * 超过此长度的返回值会被截断，仅保留头部摘要 + 尾部提示。
+ * 这样可以避免大文件内容在后续每轮推理中被反复重发。
+ */
+const MAX_API_TOOL_CONTENT_CHARS = 8000;
+
+/**
  * 从 tool 返回值提取轻量摘要（避免把整文件内容塞进历史）。
  * @param {string} name
  * @param {object} result executeTool 返回值
@@ -161,6 +168,45 @@ function compactJson(value) {
 }
 
 /**
+ * 判断 tool 返回值是否可能很大（需要截断）。
+ * 读文件/搜索/列表类工具返回 content/entries/matches 等大字段。
+ */
+function isLargeResultTool(name) {
+  return (
+    name === "read_project_file" ||
+    name === "read_studio_file" ||
+    name === "read_project_rule" ||
+    name === "search_project_text" ||
+    name === "search_studio_text" ||
+    name === "list_project_files" ||
+    name === "list_studio_files" ||
+    name === "read_script_ir" ||
+    name === "read_flow_ir" ||
+    name === "read_flow_summary" ||
+    name === "read_project_summary" ||
+    name === "validate_extensions"
+  );
+}
+
+/**
+ * 将 tool 返回值压缩为适合喂给 API 的字符串。
+ * - 小返回值（≤ MAX_API_TOOL_CONTENT_CHARS）：原样 JSON.stringify
+ * - 大返回值：截断到上限，附加省略提示
+ * @param {string} name 工具名
+ * @param {object} result executeTool 返回的完整 result
+ * @returns {string} 压缩后的 JSON 字符串
+ */
+function compactToolResultForApi(name, result) {
+  const json = JSON.stringify(result);
+  if (json.length <= MAX_API_TOOL_CONTENT_CHARS) return json;
+  if (!isLargeResultTool(name)) return json;
+
+  // 大返回值：截断 + 提示
+  const truncated = json.slice(0, MAX_API_TOOL_CONTENT_CHARS);
+  return `${truncated}\n\n…（已截断，完整结果共 ${json.length} 字符；如需更多内容请重新调用工具）`;
+}
+
+/**
  * 将单轮 trace 时间线格式化为 assistant 消息块。
  * @param {object[]} trace
  * @returns {string}
@@ -243,4 +289,7 @@ module.exports = {
   summarizeToolResult,
   formatTraceForModel,
   mergeClientMessagesWithToolTraces,
+  compactToolResultForApi,
+  isLargeResultTool,
+  MAX_API_TOOL_CONTENT_CHARS,
 };

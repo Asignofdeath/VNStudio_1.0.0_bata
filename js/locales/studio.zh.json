@@ -1,5 +1,19 @@
 {
   "version": 1,
+  "moduleTabs": {
+    "aria": "模块导航",
+    "leaveConfirm": "有未保存的更改，确定离开当前页面？",
+    "scripts": "剧本",
+    "writing": "写作",
+    "flow": "导图",
+    "resources": "资源",
+    "ui": "界面",
+    "animation": "动画",
+    "screenEffect": "效果",
+    "variables": "变量",
+    "playExt": "玩法",
+    "aiChat": "AI"
+  },
   "locale": "zh",
   "label": "中文",
   "scriptEditor": {
@@ -28,10 +42,12 @@
       "charTitle": "角色",
       "noChar": "（无角色）",
       "addChar": "添加角色",
+      "removeChar": "删除当前角色",
       "noCharYet": "（请先添加角色）",
       "exprTitle": "表情",
       "noExpr": "（无表情）",
       "addExpr": "添加表情",
+      "removeExpr": "删除当前表情",
       "noExprYet": "（请先添加表情）"
     },
     "syntaxKind": "语法",
@@ -139,6 +155,8 @@
       "promptExprName": "输入表情名：",
       "exprNameRequired": "表情名不能为空",
       "exprExists": "该表情已存在",
+      "removeCharConfirm": "从项目中删除角色「{name}」？\n（不会自动修改已有剧本正文）",
+      "removeExprConfirm": "从项目中删除表情「{name}」？\n（不会自动修改已有剧本正文）",
       "nameExists": "该名称已存在",
       "renameFailed": "重命名失败：{message}",
       "promptRename": "重命名为：",
@@ -340,11 +358,11 @@
       },
       "screenEffect": {
         "label": "画面效果",
-        "desc": "调色、屏幕抖动与闪屏遮罩"
+        "desc": "调色、风格化、材质贴图与粒子"
       },
       "playExt": {
         "label": "玩法扩展",
-        "desc": "嵌入 HTML / Godot 4.x 2D 小游戏与剧本指令"
+        "desc": "自定义玩法屏、嵌入交互与剧本指令"
       },
       "aiChat": {
         "label": "AI 助手",
@@ -718,10 +736,13 @@
     "back": "‹ 工作台",
     "hintBase": "上传文件并登记名称，剧本中使用相同文字即可绑定。",
     "hintCompile": "上传后请在工作台<strong>编译剧本</strong>。",
+    "hintBgGroupSave": "保存后请在工作台<strong>编译剧本</strong>；平面布局请到界面编辑器调整。",
     "tabs": {
       "sprite": "立绘",
       "spine": "Spine",
       "image": "图片",
+      "bgGroup": "背景组",
+      "video": "视频",
       "bgm": "BGM",
       "se": "音效",
       "voice": "语音"
@@ -741,7 +762,15 @@
       "addSpineExpression": "添加映射",
       "removeSpineExpression": "移除",
       "spineLicenseNote": "发行含 Spine 的游戏前，请自行确认已遵守 Esoteric Software 的 Spine 许可。",
-      "upload": "上传并登记"
+      "upload": "上传并登记",
+      "saveBgGroup": "保存背景组",
+      "bgGroupLayers": "背景平面（由远到近）",
+      "planeId": "平面 ID",
+      "planeImage": "图片名称",
+      "planeZ": "Z",
+      "planeDepth": "Depth",
+      "addBgLayer": "添加平面",
+      "removeBgLayer": "移除平面"
     },
     "tabsMeta": {
       "sprite": {
@@ -754,9 +783,21 @@
       },
       "image": {
         "nameLabel": "图片名称",
-        "namePlaceholder": "与剧本 [背景：…] / [图片打开：…] 中写的名称一致",
+        "namePlaceholder": "与 [图片打开：…] 或背景组平面引用的名称一致",
         "fileLabel": "图片文件",
-        "hint": "登记<strong>图片名称</strong>并上传图片。剧本写 <code>[背景：名称]</code>、<code>[图片打开：名称]</code> / <code>[图片关闭：名称]</code>；在界面编辑器图片图层中调整布局。"
+        "hint": "登记<strong>图片名称</strong>并上传。用于 <code>[图片打开：名称]</code>，或作为<strong>背景组</strong>的平面素材。"
+      },
+      "bgGroup": {
+        "nameLabel": "背景组名称",
+        "namePlaceholder": "与剧本 [背景：…] 中写的名称一致",
+        "fileLabel": "",
+        "hint": "登记<strong>背景组</strong>：选择已上传的图片作为远/中/近平面。剧本写 <code>[背景：组名]</code>；在界面编辑器「背景」图层中调整各平面位置与缩放。"
+      },
+      "video": {
+        "nameLabel": "视频名称",
+        "namePlaceholder": "与剧本 [视频播放：…] 中写的名称一致",
+        "fileLabel": "视频文件",
+        "hint": "登记<strong>视频名称</strong>并上传。剧本写 <code>[视频播放：名称]</code>。"
       },
       "bgm": {
         "nameLabel": "BGM 名称",
@@ -781,15 +822,32 @@
       "sprite": "暂无立绘。选择角色与表情后上传图片。",
       "spine": "暂无 Spine 角色。选择角色并上传导出文件，或编辑已有条目的表情映射。",
       "image": "暂无图片。上传图片并填写名称。",
+      "bgGroup": "暂无背景组。先在「图片」页上传平面图，再在此组装背景组。",
+      "video": "暂无视频。",
       "bgm": "暂无 BGM。",
       "se": "暂无音效。",
       "voice": "暂无语音。"
     },
     "delete": "删除",
     "editSpine": "编辑映射",
+    "editBgGroup": "编辑组",
     "spineCard": {
       "expressions": "{count} 条表情映射"
     },
+    "bgGroupCard": {
+      "layers": "{count} 个平面"
+    },
+    "newGroup": "新建分组",
+    "uploadToGroup": "上传到分组",
+    "ungrouped": "未分组",
+    "moveToGroup": "移动到",
+    "newSubGroup": "子分组",
+    "renameGroup": "重命名",
+    "deleteGroup": "删除分组",
+    "groupEmpty": "（空分组）",
+    "groupItemCount": "{count} 项",
+    "promptNewGroupName": "分组名称",
+    "promptRenameGroupName": "新的分组名称",
     "messages": {
       "gameNotFound": "未找到游戏，请从 <a href=\"studio.html\" style=\"color:#c4a882\">游戏列表</a> 进入。",
       "needServerUpload": "请先双击 start.bat 启动 Wheel of Fate，以使用资源上传。",
@@ -805,16 +863,31 @@
       "uploadSuccess": "上传成功。请在工作台编译剧本以写入 assetFile。",
       "uploadFailed": "上传失败",
       "deleteConfirm": "删除该资源登记？默认会同时删除磁盘文件。",
+      "deleteBgGroupConfirm": "删除该背景组登记？不会删除平面引用的图片文件。",
       "needServerDelete": "请通过 start.bat 启动 Studio 后再删除。",
       "deleted": "已删除。",
       "deleteFailed": "删除失败",
-      "readFileFailed": "读取文件失败"
+      "readFileFailed": "读取文件失败",
+      "noImagesForBgLayer": "（请先上传图片）",
+      "bgGroupNeedLayers": "请至少添加一层已选择图片的平面。",
+      "bgGroupUnknownImage": "平面图片「{name}」尚未登记。",
+      "savingBgGroup": "保存背景组…",
+      "bgGroupSaved": "背景组已保存。请编译剧本；布局请到界面编辑器调整。",
+      "saveBgGroupFailed": "保存背景组失败",
+      "bgGroupEditHint": "已载入背景组；修改后点击「保存背景组」。",
+      "groupCreated": "已创建分组「{name}」",
+      "groupRenamed": "已重命名为「{name}」",
+      "groupDeleted": "已删除分组",
+      "deleteGroupConfirm": "删除该分组？组内资源将移到上级分组或未分组。",
+      "groupNameRequired": "请填写分组名称",
+      "saveGroupsFailed": "保存分组失败",
+      "itemMoved": "已移动"
     }
   },
   "play": {
     "documentTitle": "玩法扩展",
     "pageTitle": "{name} · 玩法扩展",
-    "pageSubtitle": "嵌入 HTML / Godot 4.x 2D 小游戏",
+    "pageSubtitle": "自定义玩法屏（可界面编辑）与 HTML / Godot 嵌入玩法",
     "back": "‹ 工作台",
     "hint": "在 <code>extensions/manifest.json</code> 登记 <code>type: play</code> 玩法后，用 <code>[玩法开始：snake-game]</code> 启动（不阻塞剧本），<code>[玩法结束：…]</code> 收分并关闭。旧式 <code>[玩法：…]</code> 仍会阻塞到游戏结束。旧项目仍可使用根目录 <code>play-manifest.json</code>。<br><br><strong>Godot 4.x 2D</strong>：将项目 Web 导出到 <code>play/&lt;playId&gt;/</code>，使用 <code>tools/godot-play-template/</code> 中的适配层 <code>index.html</code> 作为 manifest 入口（勿直接用 Godot 自带 HTML）。详见 <code>docs/play-godot-bridge.md</code>。",
     "godotNote": "若玩法目录含 Godot Web 导出（<code>index.wasm</code> / <code>index.pck</code> 等），发行游戏时须按 <a href=\"https://github.com/godotengine/godot/blob/master/LICENSE.txt\" target=\"_blank\" rel=\"noopener\">Godot MIT 许可</a> 保留版权声明。Godot 引擎本身无需购买许可；VN Studio 不提供许可担保。",
@@ -833,7 +906,7 @@
   "screenEffectEditor": {
     "documentTitle": "{name} · 画面效果",
     "pageTitle": "画面效果",
-    "pageSubtitle": "调色、风格化、抖动、遮罩与粒子",
+    "pageSubtitle": "调色、风格化、抖动、遮罩、材质贴图与粒子",
     "pageSubtitleEditing": "正在编辑：{name}",
     "back": "返回工作台",
     "save": "保存",
@@ -961,11 +1034,17 @@
     "propPanX": "平移 X",
     "propPanY": "平移 Y",
     "propZoom": "缩放",
+    "propOriginX": "锚点 X%",
+    "propOriginY": "锚点 Y%",
     "timeline": "时间轴",
     "addImageClip": "添加 Image 片段",
     "captureLayerState": "从图层采样",
     "insertKeyframe": "插入关键帧",
     "insertKeyframeTitle": "快捷键 K",
+    "autoKey": "自动插帧",
+    "autoKeyTitle": "开：变换时在播放头自动插/更新关键帧；关：仅更新已有关键帧",
+    "autoKeyOn": "自动插帧：开",
+    "autoKeyOff": "自动插帧：关",
     "zoomOut": "缩小时间轴 (−)",
     "zoomIn": "放大时间轴 (+)",
     "zoomFit": "适应窗口",
@@ -1043,6 +1122,7 @@
       "deleted": "已删除",
       "deleteFailed": "删除失败",
       "keyframeInserted": "已插入关键帧",
+      "autoKeyDisabled": "自动插帧已关闭：播放头处无关键帧，请先插入或打开自动插帧",
       "selectClipFirst": "请先选中片段",
       "playheadOutsideClip": "播放头不在选中片段范围内",
       "keepOneKeyframe": "至少保留一个关键帧",
@@ -1116,7 +1196,8 @@
     "canvas": {
       "page": "页面",
       "zoom": "缩放",
-      "previewTitle": "界面预览"
+      "previewTitle": "界面预览",
+      "previewZoomTitle": "在预览区滚动滚轮精细缩放（约 5%/格）；也可使用上方缩放下拉框"
     },
     "coord": {
       "position": "位置",
@@ -1196,9 +1277,12 @@
       "previewSpriteChar": "预览立绘 · 角色",
       "previewSpriteExpr": "预览立绘 · 表情",
       "previewImage": "预览图片",
+      "previewBgGroup": "预览背景组",
+      "editBgPlane": "编辑平面",
       "assetKey": "素材键",
       "slotId": "点位 ID",
       "showLabelWhenNoSprite": "无立绘图时显示文字标签",
+      "spriteLayerDepth": "立绘层景深",
       "placeholderColor": "占位色",
       "bgFit": "背景适配",
       "gridCols": "列数",
@@ -1208,6 +1292,7 @@
       "deleteInternal": "删除内部图层",
       "deleteSlot": "删除点位",
       "deleteSpriteLayer": "删除立绘图层",
+      "unifySpriteSize": "统一尺寸",
       "deleteImage": "删除图层",
       "deleteVideo": "删除视频层",
       "runtimeCopy": "运行时文案",
@@ -1316,6 +1401,7 @@
       "none": "（无）",
       "noSpritesInResources": "（请先在资源面板导入立绘）",
       "noImagesInResources": "（请先在资源面板导入图片）",
+      "noBgGroupsInResources": "（请先在资源面板登记背景组）",
       "noExpression": "（无表情）"
     },
     "defaults": {
@@ -1329,7 +1415,7 @@
       "systemLayer": "系统图层：可调整位置与外观，不可重命名或删除。",
       "dialogueBox": "拖拽外框移动对话框；点击内部子图层可单独调整。下方可设文字显示预设（即时 / 打字机）。",
       "choiceBox": "拖拽外框移动选项层；内部图层可定制遮罩、提问与选项样式。",
-      "gameHud": "拖拽外框调整 HUD 区域；内部图层可定制 AUTO / SKIP 按钮样式与位置。下方可预览按钮高亮状态。",
+      "gameHud": "拖拽外框调整 HUD 区域。每个按钮含共用热区 + 关/开两组装饰图层（底与字），可分别编辑；下方开关用于预览关/开外观。",
       "titleComponent": "拖拽外框移动组件；在下方内部图层列表中选中子层进行编辑。",
       "saveComponent": "拖拽外框移动组件；内部图层决定样式。预览区展示示例槽位。",
       "settingsComponent": "拖拽外框移动组件；内部图层决定样式。预览区展示示例滑条。",
@@ -1337,10 +1423,13 @@
       "historyComponent": "拖拽外框移动组件；内部图层决定条目样式。预览区展示示例对话。选中「头像」子图层可调整头像框的位置、大小、底色与圆角。",
       "titleBgLayer": "占位色与适配方式见下方；背景图请在图层面板选择「背景」并绑定素材。",
       "spriteSlot": "拖拽锚点调整站位；预览立绘仅用于在此点位查看效果。",
+      "spriteLayerDepth": "作用于整层 #sprite-layer（所有点位共用）。1=与镜头同速；大于 1 更近、镜头平移时更快；小于 1 更远更慢。需开启视差（默认开）。",
       "spriteSlotScript": "剧本写法：<code>[立绘出现：角色 @{slot} — 普通]</code>{legacy}",
       "spriteLayer": "选择角色与表情后，在预览区拖拽调整大小与预览位置（位置仅编辑器内有效，不影响游戏站位）；或使用底部参数栏。",
+      "unifySpriteSize": "将当前表情的宽高与 fit 同步到该角色在资源中登记的其他表情（不影响点位站位；不修改 x/y/rotation）。",
       "legacyPos": "（兼容：左/右 中的「{pos}」）",
-      "sysBgImage": "系统背景图层。选择图片素材后，在预览区拖拽调整位置/缩放/旋转，或使用底部参数栏。",
+      "sysBgImage": "系统背景图层。选择背景组后，再选平面，在预览区拖拽调整该平面位置/缩放/旋转。",
+      "sysBgGroup": "系统背景使用<strong>背景组</strong>（资源面板登记）。各平面布局保存在 ui.json 的 bgGroupLayout。",
       "sysBgScript": "剧本写法：<code>[背景：{name}]</code>",
       "userImage": "选择图片素材后，在预览区拖拽调整位置/缩放/旋转，或使用底部参数栏。",
       "userImageScript": "剧本写法：<code>[图片打开：{name}]</code>、<code>[图片关闭：{name}]</code>",
@@ -1384,6 +1473,9 @@
       "addedVideoLayer": "已添加视频图层「{name}」",
       "addedSpriteSlot": "已添加立绘点位「{name}」",
       "addedSpriteLayer": "已添加立绘图层「{name}」",
+      "unifySpriteSizeDone": "已将「{expr}」的尺寸同步到 {count} 个其他表情",
+      "unifySpriteSizeNeedExpr": "请先选择角色与表情",
+      "unifySpriteSizeNoOthers": "该角色没有其他可同步的表情",
       "needServerSave": "未连接本地服务（{origin}）。请通过 start.bat 启动后再保存。",
       "noFolder": "无法解析项目文件夹。",
       "savedOk": "✓ 已保存 ui.json",

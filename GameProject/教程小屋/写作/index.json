@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "books": [
+    {
+      "id": "book_1785126153621_lzbkv9",
+      "title": "默认分区",
+      "description": "",
+      "createdAt": "2026/7/27",
+      "lastEdited": "2026/7/27"
+    }
+  ],
+  "activeBookId": "book_1785126153621_lzbkv9"
+}

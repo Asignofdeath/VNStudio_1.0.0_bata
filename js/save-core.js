@@ -82,6 +82,34 @@
     return Math.trunc(n);
   }
 
+  function clampNumber(value, min, max, fallback) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function normalizeRotation(value) {
+    let n = Number(value);
+    if (!Number.isFinite(n)) return 0;
+    while (n > 180) n -= 360;
+    while (n < -180) n += 360;
+    return n;
+  }
+
+  /** 可选镜头姿态（v1 扩展字段；缺省表示 identity，读档时由运行时默认） */
+  function normalizeSceneCamera(raw) {
+    if (raw == null) return undefined;
+    if (!isPlainObject(raw)) return undefined;
+    return {
+      panX: clampNumber(raw.panX, -1e6, 1e6, 0),
+      panY: clampNumber(raw.panY, -1e6, 1e6, 0),
+      zoom: clampNumber(raw.zoom, 0.01, 10, 1),
+      rotation: normalizeRotation(raw.rotation),
+      originX: clampNumber(raw.originX, 0, 100, 50),
+      originY: clampNumber(raw.originY, 0, 100, 50),
+    };
+  }
+
   function defaultLabel(data) {
     const chapter = String(data?.chapterId || "").trim() || "未知章节";
     const step = coerceStepIndex(data?.stepIndex);
@@ -119,8 +147,9 @@
 
     const keys = isPlainObject(raw.keys) ? { ...raw.keys } : {};
     const vars = isPlainObject(raw.vars) ? { ...raw.vars } : {};
+    const sceneCamera = normalizeSceneCamera(raw.sceneCamera);
 
-    return {
+    const out = {
       version: SAVE_VERSION,
       savedAt: String(raw.savedAt || new Date().toISOString()),
       slot: raw.slot == null ? undefined : Number(raw.slot),
@@ -132,6 +161,9 @@
       prevConnId: String(raw.prevConnId || ""),
       label: String(raw.label || defaultLabel(raw)),
     };
+    if (sceneCamera) out.sceneCamera = sceneCamera;
+    if (raw.parallaxEnabled === false) out.parallaxEnabled = false;
+    return out;
   }
 
   function createNew({
@@ -142,6 +174,7 @@
     prevConnId = "",
     label = "",
     slot,
+    sceneCamera,
   } = {}) {
     const id = String(chapterId || "").trim();
     if (!id) throw new Error("createNew 需要 chapterId");
@@ -158,6 +191,8 @@
       label: String(label || "").trim() || undefined,
     };
     if (slot != null) draft.slot = Number(slot);
+    const cam = normalizeSceneCamera(sceneCamera);
+    if (cam) draft.sceneCamera = cam;
     return normalize(draft);
   }
 
@@ -187,10 +222,10 @@
     };
   }
 
-  /** 章末/跳转时写入下一章进度，保留 keys/vars */
+  /** 章末/跳转时写入下一章进度，保留 keys/vars/sceneCamera */
   function transitionSave(base, patch = {}) {
     const src = normalize(base);
-    return normalize({
+    const next = {
       ...src,
       version: SAVE_VERSION,
       savedAt: new Date().toISOString(),
@@ -202,7 +237,21 @@
       prevConnId: patch.prevConnId != null ? patch.prevConnId : src.prevConnId,
       label: patch.label,
       slot: patch.slot != null ? patch.slot : src.slot,
-    });
+    };
+    if (patch.sceneCamera !== undefined) {
+      const cam = normalizeSceneCamera(patch.sceneCamera);
+      if (cam) next.sceneCamera = cam;
+      else delete next.sceneCamera;
+    } else if (src.sceneCamera) {
+      next.sceneCamera = src.sceneCamera;
+    }
+    if (patch.parallaxEnabled !== undefined) {
+      if (patch.parallaxEnabled === false) next.parallaxEnabled = false;
+      else delete next.parallaxEnabled;
+    } else if (src.parallaxEnabled === false) {
+      next.parallaxEnabled = false;
+    }
+    return normalize(next);
   }
 
   function writeSlot(slot, save, storage = defaultStorage()) {

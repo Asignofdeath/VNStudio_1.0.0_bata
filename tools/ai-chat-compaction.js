@@ -158,6 +158,7 @@ function trimApiHistoryWithCompaction(systemPrompt, apiHistory, contextWindow, o
     droppedTurns,
     compactionSummary,
     compactionUpdated: droppedTurns > 0 || droppedTurnBuffers.length > 0,
+    systemTokens,
   };
 }
 

@@ -322,14 +322,15 @@
       "bracket": true,
       "hasArg": true,
       "template": "[Play Scene Camera:]",
-      "insertTemplate": "[Play Scene Camera:{sceneCamera} — true 3s false false]",
-      "hint": "Pan/zoom the whole non-UI scene stack; after ` — `, same four args as [Play Animation]",
-      "example": "[Play Scene Camera:Push In — true 3s false false]",
+      "insertTemplate": "[Play Scene Camera:{sceneCamera} — true 3s false false false]",
+      "hint": "Pan/zoom/anchor the whole non-UI scene stack; after ` — `: blocking duration loop holdEnd fromCurrent",
+      "example": "[Play Scene Camera:Push In — true 3s false false true]",
       "paramSlots": [
         { "id": "blocking", "type": "bool", "default": true },
         { "id": "duration", "type": "duration", "default": null },
         { "id": "loop", "type": "bool", "default": false },
-        { "id": "holdLastFrame", "type": "bool", "default": false }
+        { "id": "holdLastFrame", "type": "bool", "default": false },
+        { "id": "fromCurrent", "type": "bool", "default": false }
       ]
     },
     {
@@ -343,6 +344,20 @@
       "insertTemplate": "[Stop Scene Camera:{sceneCamera}]",
       "hint": "Stop a playing scene camera animation",
       "example": "[Stop Scene Camera:Push In]"
+    },
+    {
+      "id": "parallaxSet",
+      "compileType": "parallaxSet",
+      "tags": ["Parallax"],
+      "label": "Parallax",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[Parallax:]",
+      "insertTemplate": "[Parallax:on]",
+      "hint": "Toggle background-group plane and sprite-layer parallax (depth-based pan offset); on/off",
+      "example": "[Parallax:off]",
+      "onValues": ["on", "true", "1", "开", "开启"],
+      "offValues": ["off", "false", "0", "关", "关闭"]
     },
     {
       "id": "layerHide",
@@ -667,6 +682,7 @@
       "sceneCameraPlayUnknown": "Scene camera animation \"{name}\" is not listed in animations/index.json ({known})",
       "sceneCameraPlayParseFail": "Cannot parse Play Scene Camera: {line}",
       "sceneCameraStopUnknown": "Scene camera animation \"{name}\" does not exist ({known})",
+      "parallaxSetParseFail": "Cannot parse Parallax (use on/off): {line}",
       "effectUnknown": "Screen effect \"{name}\" is not listed in screen-effects/index.json ({known})",
       "effectParseFail": "Cannot parse screen effect: {line}",
       "effectParamInvalid": "Invalid screen effect parameter \"{token}\" ({slot}: {expected})",
@@ -766,6 +782,7 @@
       "uiAnimationStop": "Stop UI Animation",
       "sceneCameraPlay": "Play Scene Camera",
       "sceneCameraStop": "Stop Scene Camera",
+      "parallaxSet": "Parallax",
       "layerHide": "Hide Layer",
       "layerShow": "Show Layer",
       "bgm": "BGM",

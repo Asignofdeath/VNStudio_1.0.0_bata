@@ -16,17 +16,24 @@
   const UI_LAYER_IDS = ["dialogue-box", "choice-box", "game-hud"];
 
   function isParticleSustained(particle) {
-    return !!particle?.enabled && !!particle.main?.looping;
+    const emitter = typeof ScreenEffectCore !== "undefined"
+      ? ScreenEffectCore.getActiveParticleEmitter(particle)
+      : particle?.emitters?.[0];
+    return !!particle?.enabled && !!emitter?.main?.looping;
   }
 
   function isParticleOneShot(particle) {
-    return !!particle?.enabled && !particle.main?.looping;
+    const emitter = typeof ScreenEffectCore !== "undefined"
+      ? ScreenEffectCore.getActiveParticleEmitter(particle)
+      : particle?.emitters?.[0];
+    return !!particle?.enabled && !emitter?.main?.looping;
   }
 
   function isOverlayOnly(modules) {
     return modules.overlay.enabled
       && !modules.grade.enabled
       && !modules.shake.enabled
+      && !modules.material?.enabled
       && !modules.particle.enabled
       && !modules.postfx.enabled;
   }
@@ -55,6 +62,14 @@
     let particleOneShotToken = 0;
     let particleConfigKey = "";
     let particleTextureCache = new Map();
+    let particleLastFrameCpuUs = 0;
+    let particleFps = 0;
+    let particleFpsFrameCount = 0;
+    let particleFpsSampleStart = 0;
+
+    let materialTextureCache = new Map();
+    let materialDrawKey = "";
+    let materialLoadToken = 0;
 
     let postfxByDoc = new WeakMap();
     let postfxHudByDoc = new WeakMap();
@@ -207,6 +222,8 @@
         .scene-grade-overlay[hidden] { display:none !important; }
         #particle-layer { position:absolute; inset:0; width:100%; height:100%; z-index:35; pointer-events:none; }
         #particle-layer[hidden] { display:none !important; }
+        #material-layer { position:absolute; inset:0; width:100%; height:100%; z-index:40; pointer-events:none; }
+        #material-layer[hidden] { display:none !important; }
         #postfx-layer, .postfx-layer { position:absolute; left:0; top:0; z-index:15; pointer-events:none; }
         #postfx-layer[hidden], .postfx-layer[hidden] { display:none !important; }
         #postfx-hud-layer, .postfx-hud-layer { position:absolute; left:0; top:0; width:100%; height:100%; z-index:17; pointer-events:none; }
@@ -235,10 +252,29 @@
       return canvas;
     }
 
+    function ensureMaterialCanvas(doc) {
+      const container = doc.getElementById("game-container");
+      if (!container) return null;
+      let canvas = doc.getElementById("material-layer");
+      if (!canvas) {
+        canvas = doc.createElement("canvas");
+        canvas.id = "material-layer";
+        canvas.className = "material-layer";
+        canvas.width = ScreenEffectCore.CANVAS_W;
+        canvas.height = ScreenEffectCore.CANVAS_H;
+        canvas.hidden = true;
+        const effectLayer = doc.getElementById("effect-layer");
+        if (effectLayer) container.insertBefore(canvas, effectLayer);
+        else container.appendChild(canvas);
+      }
+      return canvas;
+    }
+
     function ensureSceneStructure(doc) {
       const container = doc.getElementById("game-container");
       if (!container || container.querySelector("#scene-shake-host")) {
         ensureParticleCanvas(doc);
+        ensureMaterialCanvas(doc);
         ensurePostfxHudCanvas(doc);
         return;
       }
@@ -285,6 +321,7 @@
       container.innerHTML = "";
       container.appendChild(shakeHost);
       ensureParticleCanvas(doc);
+      ensureMaterialCanvas(doc);
       ensurePostfxHudCanvas(doc);
       container.appendChild(effectLayer);
       container.appendChild(uiStack);
@@ -364,6 +401,24 @@
         cancelAnimationFrame(particleRaf);
         particleRaf = null;
       }
+      particleFps = 0;
+      particleFpsFrameCount = 0;
+      particleFpsSampleStart = 0;
+    }
+
+    /** 用 rAF 时间戳滑动窗口估算粒子预览帧率（约每 0.5s 刷新一次读数） */
+    function sampleParticleFps(now) {
+      if (!particleFpsSampleStart) {
+        particleFpsSampleStart = now;
+        particleFpsFrameCount = 0;
+        return;
+      }
+      particleFpsFrameCount += 1;
+      const sampleElapsed = now - particleFpsSampleStart;
+      if (sampleElapsed < 500) return;
+      particleFps = Math.max(0, Math.round((particleFpsFrameCount * 1000) / sampleElapsed));
+      particleFpsFrameCount = 0;
+      particleFpsSampleStart = now;
     }
 
     function hideParticleCanvas(doc) {
@@ -406,6 +461,80 @@
       return result;
     }
 
+    async function loadMaterialTexture(textureName) {
+      const name = String(textureName || "").trim();
+      if (!name) return null;
+      if (materialTextureCache.has(name)) return materialTextureCache.get(name);
+
+      const url = String(getImageResolver?.(name) || "").trim();
+      if (!url) {
+        materialTextureCache.set(name, null);
+        return null;
+      }
+
+      const image = new Image();
+      const loaded = new Promise((resolve) => {
+        image.onload = () => resolve(image);
+        image.onerror = () => resolve(null);
+      });
+      image.src = url;
+      const result = await loaded;
+      materialTextureCache.set(name, result);
+      return result;
+    }
+
+    function resetMaterialVisual(doc) {
+      materialLoadToken += 1;
+      materialDrawKey = "";
+      const canvas = doc?.getElementById("material-layer");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.hidden = true;
+      canvas.style.opacity = "";
+      canvas.style.mixBlendMode = "";
+    }
+
+    function paintMaterialCanvas(canvas, image, cfg) {
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!image || !cfg?.enabled || !cfg.texture) {
+        canvas.hidden = true;
+        canvas.style.opacity = "";
+        canvas.style.mixBlendMode = "";
+        return;
+      }
+      ScreenEffectCore.drawMaterialTexture(ctx, image, canvas.width, canvas.height, cfg.fit, cfg.levels, cfg.scale, cfg.blendIf);
+      canvas.hidden = false;
+      canvas.style.opacity = String(clamp01(cfg.opacity, 1));
+      canvas.style.mixBlendMode = ScreenEffectCore.materialBlendToCssMixBlendMode(cfg.blendMode);
+    }
+
+    async function applyMaterialVisual(doc, materialModule, intensity = 1, elapsed = 0) {
+      ensureMaterialCanvas(doc);
+      const timed = ScreenEffectCore.resolveMaterialAtTime(materialModule, elapsed, intensity);
+      if (!timed.enabled || !timed.texture) {
+        resetMaterialVisual(doc);
+        return;
+      }
+
+      const canvas = doc.getElementById("material-layer") || ensureMaterialCanvas(doc);
+      const drawKey = `${timed.texture}|${timed.fit}|${Number(timed.scale).toFixed(3)}|${ScreenEffectCore.materialLevelsCacheKey(timed.levels)}|${ScreenEffectCore.materialBlendIfCacheKey(timed.blendIf)}`;
+      if (drawKey === materialDrawKey && canvas && !canvas.hidden) {
+        canvas.style.opacity = String(clamp01(timed.opacity, 1));
+        canvas.style.mixBlendMode = ScreenEffectCore.materialBlendToCssMixBlendMode(timed.blendMode);
+        return;
+      }
+
+      const token = ++materialLoadToken;
+      const image = await loadMaterialTexture(timed.texture);
+      if (token !== materialLoadToken) return;
+      paintMaterialCanvas(canvas, image, timed);
+      materialDrawKey = image ? drawKey : "";
+    }
+
     async function applyParticleTexture(particleModule) {
       const sys = particleSystem;
       if (!sys) return;
@@ -425,8 +554,16 @@
       const tick = (now) => {
         const dt = Math.min(0.05, (now - particleLastTime) / 1000);
         particleLastTime = now;
+        const cpuStart = performance.now();
         sys.update(dt);
         sys.draw();
+        const pm = getEffect?.()?.modules?.particle;
+        const activeId = pm
+          ? ScreenEffectCore.normalizeParticleModule(pm).activeEmitterId
+          : null;
+        sys.drawGizmo(activeId);
+        particleLastFrameCpuUs = Math.max(0, Math.round((performance.now() - cpuStart) * 1000));
+        sampleParticleFps(now);
 
         if (!sys.isAlive()) {
           stopParticleLoop();
@@ -438,6 +575,9 @@
       };
 
       particleLastTime = performance.now();
+      particleFps = 0;
+      particleFpsFrameCount = 0;
+      particleFpsSampleStart = 0;
       particleRaf = requestAnimationFrame(tick);
     }
 
@@ -467,6 +607,101 @@
       sys.setIntensity(intensity);
     }
 
+    /** 粒子未播放时，单独在预览画布上显示发射器位置 */
+    function syncParticleEmitterGizmo(doc, particleModule, skipBecauseAnimating) {
+      if (!particleModule?.enabled) return;
+      if (skipBecauseAnimating) return;
+
+      const api = getParticleApi();
+      const canvas = ensureParticleCanvas(doc);
+      if (!api?.drawEmitterGizmo || !canvas) return;
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const normalized = ScreenEffectCore.normalizeParticleModule(particleModule);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const emitter of normalized.emitters) {
+        if (!emitter.enabled) continue;
+        api.drawEmitterGizmo(
+          ctx,
+          emitter.transform,
+          api.EMITTER_GIZMO_SIZE,
+          emitter.id === normalized.activeEmitterId,
+        );
+      }
+      showParticleCanvas(doc);
+    }
+
+    function getParticleLifecycleProgress(stats) {
+      if (!stats) return 0;
+      if (!stats.running && stats.activeCount <= 0) return 0;
+      if (stats.duration > 0) {
+        return Math.min(1, Math.max(0, stats.elapsed / stats.duration));
+      }
+      if (stats.looping) {
+        // 无限循环时以 5 秒为周期展示生命周期条
+        return (stats.elapsed % 5) / 5;
+      }
+      return stats.activeCount > 0 ? 1 : 0;
+    }
+
+    function getParticleInfo() {
+      const effect = getEffect?.();
+      const pm = effect?.modules?.particle;
+      const normalized = pm ? ScreenEffectCore.normalizeParticleModule(pm) : null;
+      const activeEmitter = normalized
+        ? ScreenEffectCore.getActiveParticleEmitter(normalized)
+        : null;
+      const sys = particleSystem;
+      const runtime = sys?.getStats?.() || {
+        activeCount: sys?.getActiveCount?.() ?? 0,
+        elapsed: sys?.getElapsed?.() ?? 0,
+        duration: activeEmitter?.main?.duration ?? 0,
+        looping: activeEmitter?.main?.looping ?? false,
+        running: sys?.isRunning?.() ?? false,
+        enabled: normalized?.enabled ?? false,
+      };
+
+      return {
+        ...runtime,
+        enabled: normalized?.enabled ?? false,
+        lastFrameCpuUs: particleLastFrameCpuUs,
+        fps: particleFps,
+        lifecycle: getParticleLifecycleProgress(runtime),
+      };
+    }
+
+    function restartParticles() {
+      const effect = getEffect?.();
+      const pm = effect?.modules?.particle;
+      if (!pm?.enabled) return;
+
+      const doc = ensureMounted();
+      const sys = ensureParticleSystem(doc);
+      if (!doc || !sys) return;
+
+      const normalized = ScreenEffectCore.normalizeParticleModule(pm);
+      stopParticleLoop();
+      particleOneShotToken += 1;
+      particleConfigKey = "";
+      sys.reset();
+      sys.setConfig(normalized);
+      sys.setIntensity(1);
+      applyParticleTexture(normalized);
+      sys.start();
+      showParticleCanvas(doc);
+
+      if (isParticleSustained(normalized)) {
+        particleConfigKey = JSON.stringify(normalized);
+        runParticleFrameStep(doc);
+        return;
+      }
+      if (isParticleOneShot(normalized)) {
+        playParticleOneShot(doc, normalized, 1);
+      }
+    }
+
     async function playParticleOneShot(doc, particleModule, intensity) {
       const sys = ensureParticleSystem(doc);
       if (!sys || !isParticleOneShot(particleModule)) return;
@@ -483,9 +718,18 @@
       sys.start();
       showParticleCanvas(doc);
 
-      const main = particleModule.main;
-      const maxLife = Math.max(main.startLifetime.max, main.startLifetime.min);
-      const waitSec = main.duration > 0 ? main.duration + maxLife : maxLife + 1;
+      const normalized = ScreenEffectCore.normalizeParticleModule(particleModule);
+      const emitter = ScreenEffectCore.getActiveParticleEmitter(normalized);
+      const emitterMain = emitter?.main;
+      let maxLife = 0;
+      for (const item of normalized.emitters) {
+        maxLife = Math.max(
+          maxLife,
+          ScreenEffectCore.getStartLifetimeUpperBound(item.main.startLifetime),
+        );
+      }
+      const duration = emitterMain?.duration ?? 0;
+      const waitSec = duration > 0 ? duration + maxLife : maxLife + 1;
 
       await new Promise((resolve) => {
         runParticleFrameStep(doc, () => {
@@ -705,6 +949,7 @@
       const intensity = options.compare ? 0 : clamp01(options.intensity, 1);
       const elapsed = Math.max(0, Number(options.elapsed) || 0);
       applyGrade(doc, effect, intensity, elapsed);
+      applyMaterialVisual(doc, effect.modules.material, intensity, elapsed);
 
       const shake = effect.modules.shake;
       if (!previewPlaying) {
@@ -732,6 +977,7 @@
           stopShake();
         }
         syncSustainedParticle(doc, effect.modules.particle, intensity);
+        syncParticleEmitterGizmo(doc, effect.modules.particle, particleRaf != null);
       }
     }
 
@@ -752,6 +998,7 @@
       }
 
       applyGrade(doc, effect, 1);
+      applyMaterialVisual(doc, modules.material, 1, 0);
 
       const tasks = [];
       if (isParticleOneShot(modules.particle)) {
@@ -774,6 +1021,7 @@
       stopShake();
       const doc = getDoc();
       resetParticleVisual(doc);
+      resetMaterialVisual(doc);
       resetPostfxVisual(doc);
       const layer = doc?.getElementById("effect-layer");
       if (layer) {
@@ -795,6 +1043,8 @@
       }
       particleSystem = null;
       particleTextureCache = new Map();
+      materialTextureCache = new Map();
+      materialDrawKey = "";
     }
 
     return {
@@ -804,6 +1054,8 @@
       stopPreview,
       resetMounted,
       getDisplayScale: () => displayScale,
+      getParticleInfo,
+      restartParticles,
     };
   }
 

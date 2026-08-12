@@ -24,6 +24,17 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
+  /** 浏览器用全局 UICore；Node 内 lazy require ui-core */
+  function getUICore() {
+    if (typeof UICore !== "undefined") return UICore;
+    if (typeof module === "object" && module.exports) {
+      try {
+        return require("./ui-core.js");
+      } catch (_) {}
+    }
+    return null;
+  }
+
   const ANIMATION_VERSION = 2;
   const INDEX_VERSION = 1;
   const ANIMATION_KIND_FULLSCREEN = "fullscreen";
@@ -42,7 +53,10 @@
   const DEFAULT_FPS = 30;
   const DEFAULT_CLIP_DURATION = 3;
   const MIN_CLIP_DURATION = 0.1;
-  const KEYFRAME_SNAP_SEC = 0.1;
+  /** 关键帧时间仅清浮点噪声（1ms），不再用 0.1s 粗格子乱吸附 */
+  const KEYFRAME_SNAP_SEC = 0.001;
+  /** 拖时长时判断「末帧是否贴在旧 duration」的容差 */
+  const DURATION_END_KEYFRAME_TOL = 0.05;
   const CANVAS_W = 1920;
   const CANVAS_H = 1080;
 
@@ -51,7 +65,7 @@
   /** UI 图层关键帧可挂段曲线的标量属性（rotation 仍走线性角度插值） */
   const UI_LAYER_SEGMENT_PROPS = ["x", "y", "w", "h", "opacity"];
   /** 场景镜头关键帧可挂段曲线的标量属性 */
-  const SCENE_CAMERA_SEGMENT_PROPS = ["panX", "panY", "zoom"];
+  const SCENE_CAMERA_SEGMENT_PROPS = ["panX", "panY", "zoom", "originX", "originY"];
 
   /** 段曲线纵轴范围，与 inspector 输入范围对齐（全屏 clip 绝对尺寸） */
   const ANIM_CURVE_PARAM_BOUNDS = {
@@ -63,6 +77,8 @@
     panX: { min: -10000, max: 10000, neutral: 0 },
     panY: { min: -10000, max: 10000, neutral: 0 },
     zoom: { min: 0.01, max: 10, neutral: 1 },
+    originX: { min: 0, max: 100, neutral: 50 },
+    originY: { min: 0, max: 100, neutral: 50 },
     // UI 层关键帧 opacity 存「透明度」：0=不透，1=全透（与 CSS opacity 互为补数）
     opacity: { min: 0, max: 1, neutral: 0 },
   };
@@ -100,8 +116,9 @@
   }
 
   const DEFAULT_CLIP_BASE = (() => {
-    if (typeof UICore !== "undefined" && UICore.DEFAULT_IMAGE_ASSET_LAYOUT) {
-      const layout = UICore.DEFAULT_IMAGE_ASSET_LAYOUT;
+    const uiCore = getUICore();
+    if (uiCore?.DEFAULT_IMAGE_ASSET_LAYOUT) {
+      const layout = uiCore.DEFAULT_IMAGE_ASSET_LAYOUT;
       return {
         width: layout.width || 400,
         height: layout.height || 300,
@@ -133,8 +150,9 @@
   }
 
   function normalizeRotation(value) {
-    if (typeof UICore !== "undefined" && typeof UICore.normalizeRotation === "function") {
-      return UICore.normalizeRotation(value);
+    const uiCore = getUICore();
+    if (typeof uiCore?.normalizeRotation === "function") {
+      return uiCore.normalizeRotation(value);
     }
     let n = Number(value);
     if (!Number.isFinite(n)) return 0;
@@ -341,9 +359,10 @@
     const id = typeof src?.id === "string" && src.id ? src.id : newId();
     const duration = clampNumber(src?.duration, 0.01, 1e6, DEFAULT_CLIP_DURATION);
     const rawKeyframes = Array.isArray(src?.keyframes) ? src.keyframes : [];
-    const keyframes = rawKeyframes.length
-      ? rawKeyframes.map((kf, i) => normalizeKeyframe(kf, i === 0 ? 0 : undefined))
-      : [normalizeKeyframe(null, 0)];
+    // 允许空关键帧（Blender 式：添加片段不预造头部帧）
+    const keyframes = rawKeyframes.map((kf, i) =>
+      normalizeKeyframe(kf, i === 0 ? 0 : undefined),
+    );
     keyframes.sort((a, b) => a.time - b.time);
     return {
       id,
@@ -422,15 +441,16 @@
   function getUiLayerLayoutBase(ui, layerId, screenId = DEFAULT_UI_LAYER_SCREEN_ID) {
     const id = String(layerId || "").trim();
     const sid = resolveUiLayerScreenId(screenId);
-    if (!id || typeof UICore === "undefined") {
+    const uiCore = getUICore();
+    if (!id || !uiCore) {
       return { x: 0, y: 0, w: 400, h: 300, rotation: 0, opacity: 0 };
     }
-    const rect = UICore.getLayerRect(ui, id, sid) || { x: 0, y: 0, w: 400, h: 300 };
-    const editor = UICore.getLayerEditor?.(ui, id, sid);
+    const rect = uiCore.getLayerRect(ui, id, sid) || { x: 0, y: 0, w: 400, h: 300 };
+    const editor = uiCore.getLayerEditor?.(ui, id, sid);
     let rotation = 0;
-    if (typeof UICore.getLayerRotation === "function") {
-      rotation = UICore.getLayerRotation(ui, id, sid);
-      if (!Number.isFinite(rotation)) rotation = UICore.getLayerRotation(ui, id) || 0;
+    if (typeof uiCore.getLayerRotation === "function") {
+      rotation = uiCore.getLayerRotation(ui, id, sid);
+      if (!Number.isFinite(rotation)) rotation = uiCore.getLayerRotation(ui, id) || 0;
     }
     return {
       x: Number(rect.x) || 0,
@@ -486,25 +506,25 @@
   function defaultUiLayerAnimation(targetLayerId, initialState = {}, targetScreenId = DEFAULT_UI_LAYER_SCREEN_ID) {
     const layerId = String(targetLayerId || "").trim();
     const screenId = resolveUiLayerScreenId(targetScreenId);
-    const duration = DEFAULT_DURATION;
-    const startFrame = defaultUiLayerKeyframe({ ...initialState, time: 0 });
-    const endFrame = defaultUiLayerKeyframe({ ...initialState, time: duration });
+    // Blender 式：新建不预造首尾帧；无关键帧时预览=布局默认姿态
+    void initialState;
     return {
       version: ANIMATION_VERSION,
       kind: ANIMATION_KIND_UI_LAYER,
       targetScreenId: screenId,
       targetLayerId: layerId,
-      duration,
+      duration: DEFAULT_DURATION,
       fps: DEFAULT_FPS,
       holdEnd: true,
-      keyframes: [startFrame, endFrame],
+      keyframes: [],
     };
   }
 
   function resolveUiLayerScreenId(screenId) {
     const raw = String(screenId || DEFAULT_UI_LAYER_SCREEN_ID).trim() || DEFAULT_UI_LAYER_SCREEN_ID;
-    if (typeof UICore !== "undefined" && UICore.resolveScreenId) {
-      return UICore.resolveScreenId(raw);
+    const uiCore = getUICore();
+    if (uiCore?.resolveScreenId) {
+      return uiCore.resolveScreenId(raw);
     }
     return UI_ANIMATABLE_SCREEN_IDS.includes(raw) ? raw : DEFAULT_UI_LAYER_SCREEN_ID;
   }
@@ -515,12 +535,14 @@
     }
     const targetLayerId = String(input.targetLayerId || "").trim();
     const targetScreenId = resolveUiLayerScreenId(input.targetScreenId);
-    let keyframes = Array.isArray(input.keyframes)
+    // 允许空关键帧列表（不强制塞默认首帧）
+    const keyframes = Array.isArray(input.keyframes)
       ? input.keyframes.map((kf, i) => normalizeUiLayerKeyframe(kf, i * 0.1))
       : [];
-    if (!keyframes.length) keyframes = [defaultUiLayerKeyframe()];
     keyframes.sort((a, b) => a.time - b.time);
-    const lastTime = keyframes[keyframes.length - 1]?.time ?? DEFAULT_CLIP_DURATION;
+    const lastTime = keyframes.length
+      ? keyframes[keyframes.length - 1].time
+      : DEFAULT_CLIP_DURATION;
     return {
       version: ANIMATION_VERSION,
       kind: ANIMATION_KIND_UI_LAYER,
@@ -530,7 +552,7 @@
         input.duration,
         0.1,
         1e6,
-        Math.max(DEFAULT_CLIP_DURATION, lastTime),
+        Math.max(DEFAULT_DURATION, lastTime),
       ),
       fps: clampNumber(input.fps, 1, 120, DEFAULT_FPS),
       holdEnd: input.holdEnd !== false,
@@ -586,31 +608,34 @@
     const sid = resolveUiLayerScreenId(screenId);
     if (sid === "game") {
       const ids = [...UI_SCRIPT_LAYER_IDS];
-      if (typeof UICore !== "undefined" && ui) {
-        const cfg = UICore.normalizeUi ? UICore.normalizeUi(ui) : ui;
-        for (const layer of UICore.getImageLayers?.(cfg, "game") || []) {
-          const layerKey = UICore.imageLayerLayerId(layer.id);
+      const uiCore = getUICore();
+      if (uiCore && ui) {
+        const cfg = uiCore.normalizeUi ? uiCore.normalizeUi(ui) : ui;
+        for (const layer of uiCore.getImageLayers?.(cfg, "game") || []) {
+          const layerKey = uiCore.imageLayerLayerId(layer.id);
           // 系统背景层不参与 UI 图层动画目标
-          if (UICore.isSystemBackgroundImageLayerId?.(layerKey)) continue;
+          if (uiCore.isSystemBackgroundImageLayerId?.(layerKey)) continue;
           ids.push(layerKey);
         }
-        for (const layer of UICore.getSpriteLayers?.(cfg) || []) {
-          ids.push(UICore.spriteLayerLayerId(layer.id));
+        for (const layer of uiCore.getSpriteLayers?.(cfg) || []) {
+          ids.push(uiCore.spriteLayerLayerId(layer.id));
         }
       }
       return ids;
     }
-    if (typeof UICore !== "undefined" && UICore.listScreenDraggableComponentIds) {
-      return UICore.listScreenDraggableComponentIds(sid);
+    const uiCore = getUICore();
+    if (uiCore?.listScreenDraggableComponentIds) {
+      return uiCore.listScreenDraggableComponentIds(sid);
     }
     return [];
   }
 
   function listUiAnimatableScreens() {
-    if (typeof UICore !== "undefined" && UICore.SCREEN_LABELS) {
+    const uiCore = getUICore();
+    if (uiCore?.SCREEN_LABELS) {
       return UI_ANIMATABLE_SCREEN_IDS.map((id) => ({
         id,
-        name: UICore.SCREEN_LABELS[id] || id,
+        name: uiCore.SCREEN_LABELS[id] || id,
       }));
     }
     return UI_ANIMATABLE_SCREEN_IDS.map((id) => ({ id, name: id }));
@@ -689,7 +714,7 @@
     if (!animation?.keyframes) return false;
     const idx = findUiLayerKeyframeIndex(animation, time);
     if (idx < 0) return false;
-    if (animation.keyframes.length <= 1) return false;
+    // 允许删到 0 帧（回到纯布局姿态）
     animation.keyframes.splice(idx, 1);
     return true;
   }
@@ -704,7 +729,7 @@
 
     const sorted = [...kfs].sort((a, b) => a.time - b.time);
     const last = sorted[sorted.length - 1];
-    const tol = KEYFRAME_SNAP_SEC / 2;
+    const tol = DURATION_END_KEYFRAME_TOL;
 
     if (last && Math.abs(last.time - prev) <= tol) {
       last.time = snapKeyframeTime(nextDuration);
@@ -718,6 +743,61 @@
     kfs.sort((a, b) => a.time - b.time);
   }
 
+  /** 场景镜头姿态（与关键帧字段对齐，无 time / segmentCurves） */
+  function defaultSceneCameraPose(overrides = {}) {
+    return normalizeSceneCameraPose(overrides);
+  }
+
+  function normalizeSceneCameraPose(src = {}) {
+    return {
+      panX: clampNumber(src?.panX, -1e6, 1e6, 0),
+      panY: clampNumber(src?.panY, -1e6, 1e6, 0),
+      zoom: clampNumber(src?.zoom, 0.01, 10, 1),
+      rotation: normalizeRotation(src?.rotation),
+      originX: clampNumber(src?.originX, 0, 100, 50),
+      originY: clampNumber(src?.originY, 0, 100, 50),
+    };
+  }
+
+  /** 将镜头姿态写入 DOM（#scene-stack 等） */
+  function applySceneCameraPoseToElement(el, pose) {
+    if (!el) return;
+    const p = normalizeSceneCameraPose(pose);
+    el.style.setProperty("transform-origin", `${p.originX}% ${p.originY}%`, "important");
+    el.style.setProperty(
+      "transform",
+      `translate(${p.panX}px, ${p.panY}px) scale(${p.zoom}) rotate(${p.rotation}deg)`,
+      "important",
+    );
+  }
+
+  /**
+   * 将动画整体平移，使首关键帧落在 currentPose（相对运镜形状保留）。
+   * @returns {object} 规范化后的新动画对象
+   */
+  function rebaseSceneCameraAnimationFromPose(animation, currentPose) {
+    const base = normalizeSceneCameraAnimation(animation);
+    const pose = normalizeSceneCameraPose(currentPose);
+    const kfs = (base.keyframes || []).map((kf) => ({ ...kf }));
+    if (!kfs.length) return base;
+    const first = kfs[0];
+    const dx = pose.panX - first.panX;
+    const dy = pose.panY - first.panY;
+    const zoomRatio = first.zoom !== 0 ? pose.zoom / first.zoom : 1;
+    const dRot = pose.rotation - first.rotation;
+    const dOx = pose.originX - first.originX;
+    const dOy = pose.originY - first.originY;
+    for (const kf of kfs) {
+      kf.panX = clampNumber(kf.panX + dx, -1e6, 1e6, 0);
+      kf.panY = clampNumber(kf.panY + dy, -1e6, 1e6, 0);
+      kf.zoom = clampNumber(kf.zoom * zoomRatio, 0.01, 10, 1);
+      kf.rotation = normalizeRotation(kf.rotation + dRot);
+      kf.originX = clampNumber(kf.originX + dOx, 0, 100, 50);
+      kf.originY = clampNumber(kf.originY + dOy, 0, 100, 50);
+    }
+    return normalizeSceneCameraAnimation({ ...base, keyframes: kfs });
+  }
+
   function defaultSceneCameraKeyframe(overrides = {}) {
     return normalizeSceneCameraKeyframe(
       {
@@ -726,6 +806,8 @@
         panY: 0,
         zoom: 1,
         rotation: 0,
+        originX: 50,
+        originY: 50,
         ...overrides,
       },
       overrides.time ?? 0,
@@ -733,12 +815,10 @@
   }
 
   function normalizeSceneCameraKeyframe(src, fallbackTime = 0) {
+    const pose = normalizeSceneCameraPose(src);
     const kf = {
       time: snapKeyframeTime(clampNumber(src?.time, 0, 1e6, fallbackTime)),
-      panX: clampNumber(src?.panX, -1e6, 1e6, 0),
-      panY: clampNumber(src?.panY, -1e6, 1e6, 0),
-      zoom: clampNumber(src?.zoom, 0.01, 10, 1),
-      rotation: normalizeRotation(src?.rotation),
+      ...pose,
     };
     const segmentCurves = normalizeSegmentCurvesField(src, SCENE_CAMERA_SEGMENT_PROPS);
     if (segmentCurves) kf.segmentCurves = segmentCurves;
@@ -815,6 +895,8 @@
       panY: lerp(prev.panY, next.panY),
       zoom: lerp(prev.zoom, next.zoom),
       rotation: normalizeRotation(prev.rotation + delta * t),
+      originX: lerp(prev.originX ?? 50, next.originX ?? 50),
+      originY: lerp(prev.originY ?? 50, next.originY ?? 50),
     };
   }
 
@@ -861,7 +943,7 @@
     if (Math.abs(nextDuration - prev) < 1e-6) return;
     const sorted = [...kfs].sort((a, b) => a.time - b.time);
     const last = sorted[sorted.length - 1];
-    const tol = KEYFRAME_SNAP_SEC / 2;
+    const tol = DURATION_END_KEYFRAME_TOL;
     if (last && Math.abs(last.time - prev) <= tol) {
       last.time = snapKeyframeTime(nextDuration);
     }
@@ -918,12 +1000,16 @@
   function createClip(options = {}) {
     const start = clampNumber(options.start, 0, 1e6, 0);
     const duration = clampNumber(options.duration, 0.01, 1e6, DEFAULT_CLIP_DURATION);
+    // 新建片段不预造关键帧；无关键帧时采样用 DEFAULT_TRANSFORM
+    const keyframes = Array.isArray(options.keyframes)
+      ? options.keyframes
+      : [];
     return normalizeClip({
       id: newId(),
       assetId: options.assetId || "",
       start,
       duration,
-      keyframes: [createKeyframe({ time: 0, ...options.transform })],
+      keyframes,
     });
   }
 
@@ -935,7 +1021,7 @@
       assetId,
       start,
       duration,
-      transform: options.transform,
+      keyframes: Array.isArray(options.keyframes) ? options.keyframes : [],
     });
   }
 
@@ -1156,11 +1242,14 @@
   }
 
   function snapKeyframeTime(time) {
-    return Math.round(time / KEYFRAME_SNAP_SEC) * KEYFRAME_SNAP_SEC;
+    // 跟播放头：只量化到 1ms，避免 IEEE 浮点脏值；不做 0.1s 网格吸附
+    const t = clampNumber(time, 0, 1e6, 0);
+    return Math.round(t * 1000) / 1000;
   }
 
   function keyframeTimesMatch(a, b) {
-    return Math.abs(a - b) < KEYFRAME_SNAP_SEC * 0.5;
+    // 半毫秒内视为同一帧；绝不用旧的 ±0.05s 把远处帧合并掉
+    return Math.abs(Number(a) - Number(b)) < KEYFRAME_SNAP_SEC * 0.5;
   }
 
   function clipLocalTime(clip, globalTime) {
@@ -1198,7 +1287,7 @@
 
   function removeKeyframe(clip, localTime) {
     if (!clip?.keyframes?.length) return false;
-    if (clip.keyframes.length <= 1) return false;
+    // 允许删到 0 帧（与 UI 图层一致）
     const idx = findKeyframeIndex(clip, localTime);
     if (idx === -1) return false;
     clip.keyframes.splice(idx, 1);
@@ -1377,14 +1466,15 @@
   }
 
   function listUiAnimatableLayers(ui, screenId = DEFAULT_UI_LAYER_SCREEN_ID) {
-    if (typeof UICore === "undefined") {
+    const uiCore = getUICore();
+    if (!uiCore) {
       return listUiAnimatableLayerIdsForScreen(screenId, ui).map((id) => ({ id, name: id }));
     }
     const sid = resolveUiLayerScreenId(screenId);
-    const cfg = UICore.normalizeUi(ui);
+    const cfg = uiCore.normalizeUi(ui);
     return listUiAnimatableLayerIdsForScreen(sid, cfg).map((layerId) => ({
       id: layerId,
-      name: UICore.getLayerLabel(cfg, layerId, sid),
+      name: uiCore.getLayerLabel(cfg, layerId, sid),
     }));
   }
 
@@ -1429,8 +1519,12 @@
     findSceneCameraAnimationEntry,
     defaultSceneCameraAnimation,
     defaultSceneCameraKeyframe,
+    defaultSceneCameraPose,
+    normalizeSceneCameraPose,
     normalizeSceneCameraAnimation,
     normalizeSceneCameraKeyframe,
+    applySceneCameraPoseToElement,
+    rebaseSceneCameraAnimationFromPose,
     isSceneCameraKind,
     sampleSceneCameraAnimation,
     sampleSceneCameraKeyframes,

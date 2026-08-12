@@ -511,7 +511,7 @@ body.ue-is-layer-reorder .ue-layer-grip {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: auto;
   background: #080a0e;
 }
 
@@ -591,7 +591,7 @@ body.ue-is-layer-reorder .ue-layer-grip {
 .ue-preview-viewport {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow: visible;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -630,6 +630,19 @@ body.ue-is-layer-reorder .ue-layer-grip {
   transform-origin: top left;
   pointer-events: auto;
   z-index: 2;
+  overflow: visible;
+}
+
+.ue-canvas-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  box-sizing: border-box;
+  border: 1px solid rgba(196, 168, 130, 0.45);
+  pointer-events: none;
+  z-index: 0;
 }
 
 .ue-layer-box {

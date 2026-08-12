@@ -130,16 +130,27 @@
 
   const GAME_HUD_CONTROL_ROLES = [
     "control-auto-hit",
-    "control-auto-deco-bg",
-    "control-auto-deco-label",
+    "control-auto-off-deco-bg",
+    "control-auto-off-deco-label",
+    "control-auto-on-deco-bg",
+    "control-auto-on-deco-label",
     "control-skip-hit",
-    "control-skip-deco-bg",
-    "control-skip-deco-label",
+    "control-skip-off-deco-bg",
+    "control-skip-off-deco-label",
+    "control-skip-on-deco-bg",
+    "control-skip-on-deco-label",
   ];
 
   const GAME_HUD_BTN_W = 100;
   const GAME_HUD_BTN_H = 32;
   const GAME_HUD_BTN_GAP = 10;
+
+  /** 关/开装饰角色：control-auto-off-deco-bg → { prefix: control-auto, state: off, kind: deco-bg } */
+  function parseHudToggleDecoRole(role) {
+    const m = String(role || "").match(/^(control-(?:auto|skip))-(off|on)-(deco-bg|deco-label)$/);
+    if (!m) return null;
+    return { prefix: m[1], state: m[2], kind: m[3] };
+  }
 
   function resolveInternalLayerKind(layer) {
     const kind = trimStr(layer?.layerKind);
@@ -197,6 +208,97 @@
         rect: r,
         textStyle: { ...textStyle },
         previewText: labelText ?? name,
+      },
+    ];
+  }
+
+  /**
+   * HUD 开关按钮：共用 hit + 关/开两组装饰（bg + label）。
+   */
+  function makeToggleButtonLayers({
+    id,
+    name,
+    rolePrefix,
+    rect,
+    offBgShape,
+    onBgShape,
+    offLabelText,
+    onLabelText,
+    labelTextStyle,
+  }) {
+    const r = { ...rect };
+    const textStyle =
+      labelTextStyle || {
+        fontSize: 13,
+        color: "",
+        fontFamily: "body",
+        letterSpacing: 0.08,
+        textAlign: "center",
+      };
+    const offBg = offBgShape || {
+      background: "rgba(20, 26, 34, 0.82)",
+      borderRadius: 4,
+      border: "1px solid rgba(196, 168, 130, 0.35)",
+    };
+    const onBg = onBgShape || {
+      background: "rgba(60, 48, 36, 0.92)",
+      borderRadius: 4,
+      border: "1px solid rgba(196, 168, 130, 0.85)",
+    };
+    const offLabel = offLabelText ?? name;
+    const onLabel = onLabelText ?? `${name}·开`;
+    return [
+      {
+        id: `${id}_hit`,
+        name: `${name}热区`,
+        type: "shape",
+        system: true,
+        layerKind: "logic",
+        role: `${rolePrefix}-hit`,
+        rect: { ...r },
+        shape: { background: "transparent", borderRadius: 0, border: "" },
+      },
+      {
+        id: `${id}_off_deco_bg`,
+        name: `${name}关·底`,
+        type: "shape",
+        system: true,
+        layerKind: "decoration",
+        role: `${rolePrefix}-off-deco-bg`,
+        rect: { ...r },
+        shape: { ...offBg },
+      },
+      {
+        id: `${id}_off_deco_lbl`,
+        name: `${name}关·字`,
+        type: "text",
+        system: true,
+        layerKind: "decoration",
+        role: `${rolePrefix}-off-deco-label`,
+        rect: { ...r },
+        textStyle: { ...textStyle },
+        previewText: offLabel,
+      },
+      {
+        id: `${id}_on_deco_bg`,
+        name: `${name}开·底`,
+        type: "shape",
+        system: true,
+        layerKind: "decoration",
+        role: `${rolePrefix}-on-deco-bg`,
+        rect: { ...r },
+        shape: { ...onBg },
+      },
+      {
+        id: `${id}_on_deco_lbl`,
+        name: `${name}开·字`,
+        type: "text",
+        system: true,
+        layerKind: "decoration",
+        role: `${rolePrefix}-on-deco-label`,
+        rect: { ...r },
+        textStyle: { ...textStyle },
+        previewText: onLabel,
       },
     ];
   }
@@ -461,34 +563,53 @@
 
   function makeGameHudLayers() {
     const items = [
-      { id: "hud_auto", name: "AUTO", role: "control-auto", label: "AUTO" },
-      { id: "hud_skip", name: "SKIP", role: "control-skip", label: "SKIP" },
+      {
+        id: "hud_auto",
+        name: "AUTO",
+        role: "control-auto",
+        offLabel: "自动",
+        onLabel: "自动·开",
+      },
+      {
+        id: "hud_skip",
+        name: "SKIP",
+        role: "control-skip",
+        offLabel: "跳过",
+        onLabel: "全部",
+      },
     ];
     const totalW = items.length * GAME_HUD_BTN_W + (items.length - 1) * GAME_HUD_BTN_GAP;
     const startX = CANVAS_W - 32 - totalW;
     const y = 788;
     const layers = [];
+    const labelTextStyle = {
+      fontSize: 13,
+      color: "",
+      fontFamily: "body",
+      letterSpacing: 0.08,
+      textAlign: "center",
+    };
     items.forEach((item, index) => {
       const x = startX + index * (GAME_HUD_BTN_W + GAME_HUD_BTN_GAP);
       layers.push(
-        ...makeInteractiveButtonLayers({
+        ...makeToggleButtonLayers({
           id: item.id,
           name: item.name,
           rolePrefix: item.role,
           rect: { x, y, w: GAME_HUD_BTN_W, h: GAME_HUD_BTN_H },
-          bgShape: {
+          offBgShape: {
             background: "rgba(20, 26, 34, 0.82)",
             borderRadius: 4,
             border: "1px solid rgba(196, 168, 130, 0.35)",
           },
-          labelText: item.label,
-          labelTextStyle: {
-            fontSize: 13,
-            color: "",
-            fontFamily: "body",
-            letterSpacing: 0.08,
-            textAlign: "center",
+          onBgShape: {
+            background: "rgba(60, 48, 36, 0.92)",
+            borderRadius: 4,
+            border: "1px solid rgba(196, 168, 130, 0.85)",
           },
+          offLabelText: item.offLabel,
+          onLabelText: item.onLabel,
+          labelTextStyle,
         }),
       );
     });
@@ -2334,24 +2455,37 @@
   function ensureBgAssetLayout(cfg) {
     const game = cfg.screens?.game;
     if (!game) return cfg;
-    if (!game.bgAssetLayout || typeof game.bgAssetLayout !== "object") {
-      game.bgAssetLayout = {};
+    // 废弃单图 bgAssetLayout：清空，避免与背景组混淆
+    game.bgAssetLayout = {};
+    return cfg;
+  }
+
+  function ensureBgGroupLayout(cfg) {
+    const game = cfg.screens?.game;
+    if (!game) return cfg;
+    if (!game.bgGroupLayout || typeof game.bgGroupLayout !== "object") {
+      game.bgGroupLayout = {};
     }
     const defaultFit = game.components?.["bg-layer"]?.fit === "contain" ? "contain" : "cover";
     const out = {};
-    for (const [key, val] of Object.entries(game.bgAssetLayout)) {
-      const k = bgAssetKey(key);
-      if (!k) continue;
-      out[k] = normalizeBgAssetLayout(val, defaultFit);
+    for (const [groupKey, planes] of Object.entries(game.bgGroupLayout)) {
+      const gName = bgAssetKey(groupKey);
+      if (!gName || !planes || typeof planes !== "object") continue;
+      const planeOut = {};
+      for (const [planeKey, val] of Object.entries(planes)) {
+        const pId = trimStr(planeKey);
+        if (!pId) continue;
+        planeOut[pId] = normalizeBgAssetLayout(val, defaultFit);
+      }
+      out[gName] = planeOut;
     }
-    game.bgAssetLayout = out;
+    game.bgGroupLayout = out;
 
-    // 系统背景层已绑定资产但 layout 未登记时补默认变换（避免只换预览图却不写入 bgAssetLayout）
     for (const layer of game.imageLayers || []) {
       if (!isSystemBackgroundImageLayer(layer)) continue;
-      const key = bgAssetKey(layer.assetName);
-      if (!key || game.bgAssetLayout[key]) continue;
-      game.bgAssetLayout[key] = normalizeBgAssetLayout({}, defaultFit);
+      const gName = bgAssetKey(layer.assetName);
+      if (!gName) continue;
+      if (!game.bgGroupLayout[gName]) game.bgGroupLayout[gName] = {};
     }
     return cfg;
   }
@@ -2394,11 +2528,43 @@
       character: trimStr(src.character),
       expression: trimStr(src.expression),
       background: trimStr(src.background),
-      // 转场编辑器预览：第一张/第二张背景（资产名，须在 ui.json 中登记）
+      backgroundPlane: trimStr(src.backgroundPlane),
+      // 转场编辑器预览：第一张/第二张背景组名
       transitionFrom: trimStr(src.transitionFrom),
       transitionTo: trimStr(src.transitionTo),
     };
     return cfg;
+  }
+
+  /** 立绘层景深：1=与镜头同速；>1 更近更快；<1 更远更慢 */
+  function normalizeSpriteLayerDepth(raw) {
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return 1;
+    return Math.max(0, Math.min(5, n));
+  }
+
+  function ensureSpriteLayerDepth(cfg) {
+    const game = cfg.screens?.game;
+    if (!game) return cfg;
+    game.spriteLayerDepth = normalizeSpriteLayerDepth(game.spriteLayerDepth);
+    return cfg;
+  }
+
+  function getSpriteLayerDepth(ui) {
+    return normalizeSpriteLayerDepth(normalizeUi(ui).screens.game.spriteLayerDepth);
+  }
+
+  function setSpriteLayerDepth(ui, depth) {
+    const cfg = normalizeUi(ui);
+    cfg.screens.game.spriteLayerDepth = normalizeSpriteLayerDepth(depth);
+    return cfg;
+  }
+
+  function applySpriteLayerParallaxDepth(doc, ui) {
+    const root = doc || document;
+    const el = root.getElementById?.("sprite-layer") || root.querySelector?.("#sprite-layer");
+    if (!el) return;
+    el.dataset.depth = String(getSpriteLayerDepth(ui));
   }
 
   function normalizeSpriteSlot(raw, fallback) {
@@ -2839,7 +3005,9 @@
     if (!layer) return { x: 0, y: 0, w: 100, h: 100 };
     const assetName = trimStr(layer.assetName);
     if (assetName) {
-      if (isSystemBackgroundImageLayer(layer)) return getBgAssetLayoutRect(ui, assetName);
+      if (isSystemBackgroundImageLayer(layer)) {
+        return getBgGroupPlaneLayoutRect(ui, assetName, getActiveBgPlaneId(ui, assetName));
+      }
       return getImageAssetLayoutRect(ui, assetName);
     }
     return { ...layer.rect };
@@ -2852,7 +3020,14 @@
     if (!layer) return cfg;
     const assetName = trimStr(layer.assetName);
     if (assetName) {
-      if (isSystemBackgroundImageLayer(layer)) return setBgAssetLayoutRect(cfg, assetName, rect);
+      if (isSystemBackgroundImageLayer(layer)) {
+        return setBgGroupPlaneLayoutRect(
+          cfg,
+          assetName,
+          getActiveBgPlaneId(cfg, assetName),
+          rect,
+        );
+      }
       return setImageAssetLayoutRect(cfg, assetName, rect);
     }
     layer.rect = normalizeRect(rect, layer.rect);
@@ -2865,13 +3040,14 @@
     if (!layer) return cfg;
     const name = trimStr(assetName);
     layer.assetName = name;
-    // 系统背景：选图即登记到 bgAssetLayout，游戏中按资产名套用变换
     if (isSystemBackgroundImageLayer(layer) && name) {
       const key = bgAssetKey(name);
-      if (key && !cfg.screens.game.bgAssetLayout[key]) {
-        cfg = setBgAssetLayout(cfg, name, {});
+      if (key && !cfg.screens.game.bgGroupLayout[key]) {
+        cfg.screens.game.bgGroupLayout[key] = {};
       }
       cfg = setEditorPreview(cfg, { background: name });
+    } else if (isSystemBackgroundImageLayer(layer) && !name) {
+      cfg = setEditorPreview(cfg, { background: "", backgroundPlane: "" });
     }
     return cfg;
   }
@@ -3192,6 +3368,44 @@
     return cfg;
   }
 
+  /**
+   * 将 sourceExpression 的 width/height/fit 同步到同角色其他表情（保留各表情 x/y/rotation）。
+   * @param {string[]} [expressions] 目标表情；省略则仅处理 spriteAssetLayout 中已有条目
+   * @returns {{ ui: object, count: number }}
+   */
+  function unifySpriteAssetLayoutSize(ui, character, sourceExpression, expressions) {
+    const ch = trimStr(character);
+    const srcEx = trimStr(sourceExpression);
+    if (!ch || !srcEx) return { ui, count: 0 };
+
+    let cfg = normalizeUi(ui);
+    const source = getSpriteAssetLayout(cfg, ch, srcEx);
+    const { width, height, fit } = source;
+
+    const targetSet = new Set();
+    if (Array.isArray(expressions)) {
+      for (const ex of expressions) {
+        const e = trimStr(ex);
+        if (e) targetSet.add(e);
+      }
+    }
+    if (!targetSet.size) {
+      const prefix = `${ch}/`;
+      for (const key of Object.keys(cfg.screens.game.spriteAssetLayout || {})) {
+        if (key.startsWith(prefix)) targetSet.add(key.slice(prefix.length));
+      }
+    }
+
+    let count = 0;
+    for (const ex of targetSet) {
+      if (ex === srcEx) continue;
+      const cur = getSpriteAssetLayout(cfg, ch, ex);
+      cfg = setSpriteAssetLayout(cfg, ch, ex, { ...cur, width, height, fit });
+      count += 1;
+    }
+    return { ui: cfg, count };
+  }
+
   function ensureSpriteAssetLayoutEntry(cfg, character, expression) {
     const key = spriteAssetKey(character, expression);
     if (!key) return cfg;
@@ -3206,18 +3420,124 @@
     return { ...cfg.screens.game.editorPreview };
   }
 
-  /** 收集 ui.json 的 bgAssetLayout 中已登记变换的背景资产名 */
+  /** 收集 ui.json 的背景组名（bgGroupLayout + editorPreview） */
   function listUiBackgroundNames(ui) {
     const cfg = normalizeUi(ui);
     const game = cfg.screens?.game;
     if (!game) return [];
 
     const names = new Set();
-    for (const key of Object.keys(game.bgAssetLayout || {})) {
+    for (const key of Object.keys(game.bgGroupLayout || {})) {
       const k = bgAssetKey(key);
       if (k) names.add(k);
     }
+    const previewBg = bgAssetKey(game.editorPreview?.background);
+    if (previewBg) names.add(previewBg);
+    for (const layer of game.imageLayers || []) {
+      if (!isSystemBackgroundImageLayer(layer)) continue;
+      const k = bgAssetKey(layer.assetName);
+      if (k) names.add(k);
+    }
     return [...names].sort((a, b) => a.localeCompare(b, "zh-CN"));
+  }
+
+  function getActiveBgPlaneId(ui, groupName) {
+    const cfg = normalizeUi(ui);
+    const gName = bgAssetKey(groupName);
+    const preview = trimStr(cfg.screens.game.editorPreview?.backgroundPlane);
+    const planes = cfg.screens.game.bgGroupLayout?.[gName] || {};
+    if (preview && (planes[preview] || preview)) return preview;
+    const keys = Object.keys(planes);
+    if (keys.length) return keys[0];
+    return "main";
+  }
+
+  function ensureBgGroupPlanes(ui, groupName, planeIds) {
+    let cfg = normalizeUi(ui);
+    const gName = bgAssetKey(groupName);
+    if (!gName) return cfg;
+    if (!cfg.screens.game.bgGroupLayout[gName]) {
+      cfg.screens.game.bgGroupLayout[gName] = {};
+    }
+    const store = cfg.screens.game.bgGroupLayout[gName];
+    const defaultFit = getBgDefaultFit(cfg);
+    const ids = Array.isArray(planeIds) && planeIds.length ? planeIds : ["main"];
+    for (const rawId of ids) {
+      const id = trimStr(rawId);
+      if (!id) continue;
+      if (!store[id]) store[id] = normalizeBgAssetLayout({}, defaultFit);
+    }
+    return cfg;
+  }
+
+  function getBgGroupPlaneLayout(ui, groupName, planeId) {
+    const cfg = normalizeUi(ui);
+    const gName = bgAssetKey(groupName);
+    const pId = trimStr(planeId) || getActiveBgPlaneId(cfg, gName);
+    const defaultFit = getBgDefaultFit(cfg);
+    const layout = cfg.screens.game.bgGroupLayout?.[gName]?.[pId];
+    if (layout) return { ...layout };
+    return { ...DEFAULT_BG_ASSET_LAYOUT, fit: defaultFit };
+  }
+
+  function setBgGroupPlaneLayout(ui, groupName, planeId, layout) {
+    const cfg = normalizeUi(ui);
+    const gName = bgAssetKey(groupName);
+    const pId = trimStr(planeId);
+    if (!gName || !pId) return cfg;
+    if (!cfg.screens.game.bgGroupLayout[gName]) {
+      cfg.screens.game.bgGroupLayout[gName] = {};
+    }
+    cfg.screens.game.bgGroupLayout[gName][pId] = normalizeBgAssetLayout(
+      layout,
+      getBgDefaultFit(cfg),
+    );
+    return cfg;
+  }
+
+  function getBgGroupPlaneLayoutRect(ui, groupName, planeId) {
+    const layout = getBgGroupPlaneLayout(ui, groupName, planeId);
+    return {
+      x: layout.x,
+      y: layout.y,
+      w: layout.width,
+      h: layout.height,
+      rotation: layout.rotation || 0,
+    };
+  }
+
+  function setBgGroupPlaneLayoutRect(ui, groupName, planeId, rect) {
+    const r = normalizeRect(rect);
+    const cur = getBgGroupPlaneLayout(ui, groupName, planeId);
+    return setBgGroupPlaneLayout(ui, groupName, planeId, {
+      ...cur,
+      x: r.x,
+      y: r.y,
+      width: r.w,
+      height: r.h,
+      rotation: rect?.rotation !== undefined ? normalizeRotation(rect.rotation) : cur.rotation,
+    });
+  }
+
+  function getBgAssetLayout(ui, name) {
+    // 兼容旧调用：映射到当前编辑平面
+    return getBgGroupPlaneLayout(ui, name, getActiveBgPlaneId(ui, name));
+  }
+
+  function setBgAssetLayout(ui, name, layout) {
+    return setBgGroupPlaneLayout(ui, name, getActiveBgPlaneId(ui, name), layout);
+  }
+
+  function getBgAssetLayoutMap(ui) {
+    return { ...normalizeUi(ui).screens.game.bgGroupLayout };
+  }
+
+  function getBgAssetLayoutRect(ui, name) {
+    return getBgGroupPlaneLayoutRect(ui, name, getActiveBgPlaneId(ui, name));
+  }
+
+  function setBgAssetLayoutRect(ui, name, rect) {
+    return setBgGroupPlaneLayoutRect(ui, name, getActiveBgPlaneId(ui, name), rect);
   }
 
   function setEditorPreview(ui, patch) {
@@ -3227,6 +3547,10 @@
       character: patch?.character !== undefined ? trimStr(patch.character) : cur.character,
       expression: patch?.expression !== undefined ? trimStr(patch.expression) : cur.expression,
       background: patch?.background !== undefined ? trimStr(patch.background) : cur.background,
+      backgroundPlane:
+        patch?.backgroundPlane !== undefined
+          ? trimStr(patch.backgroundPlane)
+          : cur.backgroundPlane,
       transitionFrom: patch?.transitionFrom !== undefined ? trimStr(patch.transitionFrom) : cur.transitionFrom,
       transitionTo: patch?.transitionTo !== undefined ? trimStr(patch.transitionTo) : cur.transitionTo,
     };
@@ -3245,45 +3569,6 @@
     return cfg.screens.game.components["bg-layer"]?.fit === "contain" ? "contain" : "cover";
   }
 
-  function getBgAssetLayout(ui, name) {
-    const cfg = normalizeUi(ui);
-    const key = bgAssetKey(name);
-    const layout = cfg.screens.game.bgAssetLayout[key];
-    const defaultFit = getBgDefaultFit(ui);
-    if (layout) return { ...layout };
-    return { ...DEFAULT_BG_ASSET_LAYOUT, fit: defaultFit };
-  }
-
-  function setBgAssetLayout(ui, name, layout) {
-    const cfg = normalizeUi(ui);
-    const key = bgAssetKey(name);
-    if (!key) return cfg;
-    cfg.screens.game.bgAssetLayout[key] = normalizeBgAssetLayout(layout, getBgDefaultFit(ui));
-    return cfg;
-  }
-
-  function getBgAssetLayoutMap(ui) {
-    return { ...normalizeUi(ui).screens.game.bgAssetLayout };
-  }
-
-  function getBgAssetLayoutRect(ui, name) {
-    const layout = getBgAssetLayout(ui, name);
-    return { x: layout.x, y: layout.y, w: layout.width, h: layout.height, rotation: layout.rotation || 0 };
-  }
-
-  function setBgAssetLayoutRect(ui, name, rect) {
-    const r = normalizeRect(rect);
-    const cur = getBgAssetLayout(ui, name);
-    return setBgAssetLayout(ui, name, {
-      ...cur,
-      x: r.x,
-      y: r.y,
-      width: r.w,
-      height: r.h,
-      rotation: rect?.rotation !== undefined ? normalizeRotation(rect.rotation) : cur.rotation,
-    });
-  }
-
   function getBgLayerRect(ui, screenId) {
     if (!screenUsesGameRuntime(screenId)) {
       return { x: 0, y: 0, w: CANVAS_W, h: CANVAS_H, rotation: 0 };
@@ -3292,7 +3577,7 @@
     const sysBg = getImageLayer(cfg, SYSTEM_BG_IMAGE_ID, "game");
     const name = trimStr(sysBg?.assetName) || trimStr(cfg.screens.game.editorPreview?.background);
     if (!name) return { x: 0, y: 0, w: CANVAS_W, h: CANVAS_H, rotation: 0 };
-    return getBgAssetLayoutRect(cfg, name);
+    return getBgGroupPlaneLayoutRect(cfg, name, getActiveBgPlaneId(cfg, name));
   }
 
   function setBgLayerRect(ui, rect, screenId) {
@@ -3301,7 +3586,7 @@
     const sysBg = getImageLayer(cfg, SYSTEM_BG_IMAGE_ID, "game");
     const name = trimStr(sysBg?.assetName) || trimStr(cfg.screens.game.editorPreview?.background);
     if (!name) return cfg;
-    return setBgAssetLayoutRect(cfg, name, rect);
+    return setBgGroupPlaneLayoutRect(cfg, name, getActiveBgPlaneId(cfg, name), rect);
   }
 
   function getImageAssetLayout(ui, name) {
@@ -4094,8 +4379,17 @@
           spriteLayers: [],
           spriteAssetLayout: {},
           bgAssetLayout: {},
+          bgGroupLayout: {},
           imageAssetLayout: {},
-          editorPreview: { character: "", expression: "", background: "", transitionFrom: "", transitionTo: "" },
+          spriteLayerDepth: 1,
+          editorPreview: {
+            character: "",
+            expression: "",
+            background: "",
+            backgroundPlane: "",
+            transitionFrom: "",
+            transitionTo: "",
+          },
           hudRuntimeCopy: buildDefaultRuntimeCopyMap(HUD_RUNTIME_COPY_BY_LOCALE),
           components,
         },
@@ -4301,6 +4595,86 @@
     }, def);
   }
 
+  /**
+   * 旧 game-hud：control-*-deco-* → 映射到 off 组；缺失的 on 组由默认补齐。
+   * 返回供 existingById 使用的别名表（新 id → 旧图层对象）。
+   */
+  function buildGameHudLegacyAliases(srcLayers) {
+    const byRole = Object.create(null);
+    const byId = Object.create(null);
+    for (const layer of srcLayers || []) {
+      if (!layer) continue;
+      if (layer.id) byId[layer.id] = layer;
+      if (layer.role) byRole[layer.role] = layer;
+    }
+    const aliases = Object.create(null);
+    const pairs = [
+      {
+        prefix: "control-auto",
+        idBase: "hud_auto",
+        legacyBg: "control-auto-deco-bg",
+        legacyLbl: "control-auto-deco-label",
+        legacyBgId: "hud_auto_deco_bg",
+        legacyLblId: "hud_auto_deco_lbl",
+      },
+      {
+        prefix: "control-skip",
+        idBase: "hud_skip",
+        legacyBg: "control-skip-deco-bg",
+        legacyLbl: "control-skip-deco-label",
+        legacyBgId: "hud_skip_deco_bg",
+        legacyLblId: "hud_skip_deco_lbl",
+      },
+    ];
+    for (const p of pairs) {
+      const hasOffBg = byRole[`${p.prefix}-off-deco-bg`] || byId[`${p.idBase}_off_deco_bg`];
+      const hasOffLbl = byRole[`${p.prefix}-off-deco-label`] || byId[`${p.idBase}_off_deco_lbl`];
+      if (!hasOffBg) {
+        const legacy = byRole[p.legacyBg] || byId[p.legacyBgId];
+        if (legacy) {
+          aliases[`${p.idBase}_off_deco_bg`] = legacy;
+        }
+      }
+      if (!hasOffLbl) {
+        const legacy = byRole[p.legacyLbl] || byId[p.legacyLblId];
+        if (legacy) {
+          aliases[`${p.idBase}_off_deco_lbl`] = legacy;
+        }
+      }
+      // on 组：若无独立图层，用 off（或旧单组）外观克隆加强边框
+      const hasOnBg = byRole[`${p.prefix}-on-deco-bg`] || byId[`${p.idBase}_on_deco_bg`];
+      const hasOnLbl = byRole[`${p.prefix}-on-deco-label`] || byId[`${p.idBase}_on_deco_lbl`];
+      if (!hasOnBg) {
+        const src =
+          aliases[`${p.idBase}_off_deco_bg`] ||
+          byRole[`${p.prefix}-off-deco-bg`] ||
+          byId[`${p.idBase}_off_deco_bg`] ||
+          byRole[p.legacyBg] ||
+          byId[p.legacyBgId];
+        if (src) {
+          const shape = src.shape && typeof src.shape === "object" ? { ...src.shape } : {};
+          shape.border = shape.border || "1px solid rgba(196, 168, 130, 0.85)";
+          if (!shape.background || String(shape.background).includes("20, 26, 34")) {
+            shape.background = "rgba(60, 48, 36, 0.92)";
+          }
+          aliases[`${p.idBase}_on_deco_bg`] = { ...src, shape };
+        }
+      }
+      if (!hasOnLbl) {
+        const src =
+          aliases[`${p.idBase}_off_deco_lbl`] ||
+          byRole[`${p.prefix}-off-deco-label`] ||
+          byId[`${p.idBase}_off_deco_lbl`] ||
+          byRole[p.legacyLbl] ||
+          byId[p.legacyLblId];
+        if (src) {
+          aliases[`${p.idBase}_on_deco_lbl`] = { ...src };
+        }
+      }
+    }
+    return aliases;
+  }
+
   function ensureInternalLayersForScreen(cfg, screenId) {
     const screen = getScreenData(cfg, screenId);
     if (!screen) return cfg;
@@ -4313,9 +4687,23 @@
       const defaultIds = new Set(defaults.map((d) => d.id));
       const srcLayers = Array.isArray(comp.internalLayers) ? comp.internalLayers : [];
       const existingById = Object.fromEntries(srcLayers.filter((l) => l?.id).map((l) => [l.id, l]));
+      if (componentId === "game-hud" && screenId === "game") {
+        const aliases = buildGameHudLegacyAliases(srcLayers);
+        for (const [id, layer] of Object.entries(aliases)) {
+          if (!existingById[id]) existingById[id] = layer;
+        }
+      }
       const userLayers = srcLayers.filter((l) => !l.system && !defaultIds.has(l.id));
+      // 丢弃已迁移的旧系统 id（hud_*_deco_bg / hud_*_deco_lbl），避免残留
+      const legacyHudIds = new Set([
+        "hud_auto_deco_bg",
+        "hud_auto_deco_lbl",
+        "hud_skip_deco_bg",
+        "hud_skip_deco_lbl",
+      ]);
       const systemLayers = defaults.map((def) => mergeSystemInternalLayer(def, existingById[def.id]));
-      comp.internalLayers = [...systemLayers, ...userLayers].slice(0, MAX_INTERNAL_LAYERS);
+      const keptUser = userLayers.filter((l) => !legacyHudIds.has(l.id));
+      comp.internalLayers = [...systemLayers, ...keptUser].slice(0, MAX_INTERNAL_LAYERS);
       const validIds = new Set(comp.internalLayers.map((l) => l.id));
       let order = Array.isArray(comp.internalLayerOrder)
         ? comp.internalLayerOrder.filter((id) => validIds.has(String(id)))
@@ -4326,7 +4714,7 @@
       for (const layer of comp.internalLayers) {
         if (!order.includes(layer.id)) order.push(layer.id);
       }
-      comp.internalLayerOrder = order;
+      comp.internalLayerOrder = order.filter((id) => !legacyHudIds.has(id));
     }
     return cfg;
   }
@@ -4673,9 +5061,12 @@
             parts.push("visibility: hidden !important");
           }
         }
-        if (kind === "logic") {
+        // *-control 承载运行时滑条/下拉，必须可点（不能当纯装饰禁用命中）
+        const role = String(layer?.role || "");
+        const allowPointer = kind === "logic" || role.endsWith("-control");
+        if (allowPointer) {
           parts.push("pointer-events: auto !important");
-          parts.push("cursor: pointer !important");
+          if (kind === "logic") parts.push("cursor: pointer !important");
         } else {
           parts.push("pointer-events: none !important");
         }
@@ -4753,8 +5144,10 @@
     ensureLayerOrder(merged);
     ensureSpriteAssetLayout(merged);
     ensureBgAssetLayout(merged);
+    ensureBgGroupLayout(merged);
     ensureImageAssetLayout(merged);
     ensureEditorPreview(merged);
+    ensureSpriteLayerDepth(merged);
     return merged;
   }
 
@@ -4793,8 +5186,17 @@
     return r;
   }
 
+  /** 图片层 / 立绘层 / 立绘点位：允许移出或放大超出画布 */
+  function layerAllowsOutOfCanvas(layerId) {
+    return !!(
+      parseImageLayerLayerId(layerId) ||
+      parseSpriteLayerLayerId(layerId) ||
+      parseSpriteSlotLayerId(layerId)
+    );
+  }
+
   function clampRectForLayer(ui, layerId, rect) {
-    if (parseImageLayerLayerId(layerId)) {
+    if (layerAllowsOutOfCanvas(layerId)) {
       return clampRectUnbounded(rect);
     }
     return clampRectToCanvas(rect);
@@ -4804,7 +5206,14 @@
     const threshold = options.threshold ?? SNAP_THRESHOLD;
     const canvasW = options.canvasW ?? CANVAS_W;
     const canvasH = options.canvasH ?? CANVAS_H;
-    const guides = getLayoutGuides(canvasW, canvasH);
+    let guides = getLayoutGuides(canvasW, canvasH);
+    // 可出画布的图层：不要吸附到画布四边，否则拖出/放大时会被「粘」在屏幕边缘
+    if (layerAllowsOutOfCanvas(layerId)) {
+      guides = {
+        vertical: guides.vertical.filter((g) => g !== 0 && g !== canvasW),
+        horizontal: guides.horizontal.filter((g) => g !== 0 && g !== canvasH),
+      };
+    }
     const r = normalizeRect(rect);
     if (rect?.rotation !== undefined) r.rotation = rect.rotation;
     const active = { vertical: [], horizontal: [] };
@@ -4856,7 +5265,7 @@
     return {
       rect: clampRectForLayer(ui, layerId, r),
       activeGuides: active,
-      allGuides: guides,
+      allGuides: getLayoutGuides(canvasW, canvasH),
     };
   }
 
@@ -5000,8 +5409,6 @@
     if (!screen) return rules.join("\n");
 
     const imageStore = cfg.screens?.game?.imageAssetLayout || {};
-    const bgStore = cfg.screens?.game?.bgAssetLayout || {};
-    const defaultBgFit = cfg.screens?.game?.components?.["bg-layer"]?.fit === "contain" ? "contain" : "cover";
     const imageKeys = new Set();
     for (const key of Object.keys(imageStore)) {
       const k = imageAssetKey(key);
@@ -5012,15 +5419,8 @@
       const k = imageAssetKey(layer.assetName);
       if (k) imageKeys.add(k);
     }
-    const systemBgAssets = new Set(
-      (screen.imageLayers || [])
-        .filter(isSystemBackgroundImageLayer)
-        .map((layer) => imageAssetKey(layer.assetName))
-        .filter(Boolean),
-    );
 
     for (const key of imageKeys) {
-      if (systemBgAssets.has(key)) continue;
       const layout = normalizeImageAssetLayout(imageStore[key] || {});
       const fit = layout.fit === "cover" ? "cover" : layout.fit === "fill" ? "fill" : "contain";
       const esc = key.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
@@ -5047,40 +5447,13 @@ ${rot ? `  ${rot}\n` : "  transform: none !important;\n"}}`);
 }`);
     }
 
-    for (const img of screen.imageLayers || []) {
-      if (!isSystemBackgroundImageLayer(img)) continue;
-      const assetName = trimStr(img.assetName);
-      if (!assetName) continue;
-      const layout = normalizeBgAssetLayout(bgStore[assetName] || {}, defaultBgFit);
-      const fit = layout.fit === "cover" ? "cover" : layout.fit === "fill" ? "fill" : "contain";
-      const esc = assetName.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const rot = layoutRotationCss(layout.rotation);
-      rules.push(`#image-layer .ui-image[data-image-id="${SYSTEM_BG_IMAGE_ID}"] {
-  position: absolute !important;
-  left: ${layout.x}px !important;
-  top: ${layout.y}px !important;
-  right: auto !important;
-  bottom: auto !important;
-  width: ${layout.width}px !important;
-  height: ${layout.height}px !important;
-  margin: 0 !important;
-  box-sizing: border-box !important;
-  overflow: hidden !important;
-  pointer-events: none !important;
-${rot ? `  ${rot}\n` : "  transform: none !important;\n"}}`);
-      rules.push(`#image-layer .ui-image[data-image-id="${SYSTEM_BG_IMAGE_ID}"] .ui-image__img {
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: ${fit} !important;
-  display: block !important;
-  pointer-events: none !important;
+    // 系统背景改由 #bg-layer .bg-plane 渲染，隐藏旧 img_bg
+    rules.push(`#image-layer .ui-image[data-image-id="${SYSTEM_BG_IMAGE_ID}"] {
+  display: none !important;
 }`);
-      rules.push(`#image-layer .ui-image[data-image-asset="${esc}"][data-image-id="${SYSTEM_BG_IMAGE_ID}"] .ui-image__img {
-  object-fit: ${fit} !important;
-}`);
-    }
 
     for (const img of screen.imageLayers || []) {
+      if (isSystemBackgroundImageLayer(img)) continue;
       if (trimStr(img.assetName)) continue;
       const r = img.rect;
       const fit = img.fit === "cover" ? "cover" : img.fit === "fill" ? "fill" : "contain";
@@ -5408,12 +5781,16 @@ ${rot ? `  ${rot}\n` : "  transform: none !important;\n"}}`);
   cursor: pointer !important;
   pointer-events: auto !important;
 }
-#settings-body [data-internal-role$="-control"] {
+#settings-body .ui-internal[data-internal-role$="-control"] {
   display: flex !important;
   align-items: center !important;
   padding: 0 12px !important;
   pointer-events: auto !important;
   box-sizing: border-box !important;
+}
+#settings-body .ui-internal[data-internal-role$="-control"] .settings-runtime-range,
+#settings-body .ui-internal[data-internal-role$="-control"] .settings-runtime-locale {
+  pointer-events: auto !important;
 }
 #settings-body .settings-runtime-range {
   width: 100% !important;
@@ -5552,8 +5929,6 @@ ${rot ? `  ${rot}\n` : "  transform: none !important;\n"}}`);
   }
 
   function buildGameHudRuntimeRules(cfg) {
-    const comp = getScreenData(cfg, "game")?.components?.["game-hud"];
-    if (!comp) return "";
     const rules = [`#game-hud {
   box-sizing: border-box !important;
   overflow: visible !important;
@@ -5566,18 +5941,28 @@ ${rot ? `  ${rot}\n` : "  transform: none !important;\n"}}`);
   cursor: pointer !important;
   pointer-events: auto !important;
 }`];
-    for (const layer of comp.internalLayers || []) {
-      if (layer.type !== "shape" || !String(layer.role || "").endsWith("-deco-bg")) continue;
-      const role = String(layer.role);
-      const btnSel = `[data-internal-role="${role}"]`;
-      const bg = layer.shape?.background || "rgba(20, 26, 34, 0.82)";
-      const activeBg = `color-mix(in srgb, ${bg} 55%, var(--color-accent) 45%)`;
-      rules.push(`#game-hud ${btnSel}.is-active {
-  background: ${activeBg} !important;
-  border-color: rgba(196, 168, 130, 0.65) !important;
-}`);
-    }
     return rules.join("\n");
+  }
+
+  /**
+   * 按自动/跳过开关显隐关/开装饰组（hit 始终可见）。
+   * @param {ParentNode|null} root
+   * @param {{ autoOn?: boolean, skipOn?: boolean }} state
+   */
+  function applyGameHudToggleVisibility(root, state = {}) {
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    const autoOn = state.autoOn === true;
+    const skipOn = state.skipOn === true;
+    const setGroup = (prefix, on) => {
+      root.querySelectorAll(`[data-internal-role^="${prefix}-off-"]`).forEach((el) => {
+        el.hidden = !!on;
+      });
+      root.querySelectorAll(`[data-internal-role^="${prefix}-on-"]`).forEach((el) => {
+        el.hidden = !on;
+      });
+    };
+    setGroup("control-auto", autoOn);
+    setGroup("control-skip", skipOn);
   }
 
   function buildLayoutRules(cfg, screenId) {
@@ -5666,26 +6051,16 @@ ${layoutRotationCss(layout.rotation) ? `  ${layoutRotationCss(layout.rotation)}\
     rules.push(buildScreenImageLayerRules(cfg, "game"));
 
     const defaultBgFit = cfg.screens.game.components?.["bg-layer"]?.fit === "contain" ? "contain" : "cover";
-    const bgStore = cfg.screens?.game?.bgAssetLayout || {};
-    const bgKeys = new Set();
-    for (const key of Object.keys(bgStore)) {
-      const k = bgAssetKey(key);
-      if (k) bgKeys.add(k);
-    }
-    const previewBg = bgAssetKey(cfg.screens?.game?.editorPreview?.background);
-    if (previewBg) bgKeys.add(previewBg);
-    for (const layer of cfg.screens?.game?.imageLayers || []) {
-      if (!isSystemBackgroundImageLayer(layer)) continue;
-      const k = bgAssetKey(layer.assetName);
-      if (k) bgKeys.add(k);
-    }
-
-    for (const key of bgKeys) {
-      const layout = normalizeBgAssetLayout(bgStore[key] || {}, defaultBgFit);
-      const fit = layout.fit === "cover" ? "cover" : layout.fit === "fill" ? "fill" : "contain";
-      const esc = key.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const rot = layoutRotationCss(layout.rotation);
-      rules.push(`#bg-layer .bg-image[data-bg-asset="${esc}"] {
+    const bgGroupStore = cfg.screens?.game?.bgGroupLayout || {};
+    for (const [groupName, planes] of Object.entries(bgGroupStore)) {
+      const gEsc = String(groupName).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      if (!planes || typeof planes !== "object") continue;
+      for (const [planeId, rawLayout] of Object.entries(planes)) {
+        const layout = normalizeBgAssetLayout(rawLayout || {}, defaultBgFit);
+        const fit = layout.fit === "cover" ? "cover" : layout.fit === "fill" ? "fill" : "contain";
+        const pEsc = String(planeId).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        const rot = layoutRotationCss(layout.rotation);
+        rules.push(`#bg-layer .bg-plane[data-bg-group="${gEsc}"][data-plane-id="${pEsc}"] {
   position: absolute !important;
   left: ${layout.x}px !important;
   top: ${layout.y}px !important;
@@ -5694,11 +6069,15 @@ ${layoutRotationCss(layout.rotation) ? `  ${layoutRotationCss(layout.rotation)}\
   width: ${layout.width}px !important;
   height: ${layout.height}px !important;
   inset: auto !important;
-  object-fit: ${fit} !important;
 ${rot ? `  ${rot}\n` : ""}}`);
+        rules.push(`#bg-layer .bg-plane[data-bg-group="${gEsc}"][data-plane-id="${pEsc}"] .bg-plane__img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: ${fit} !important;
+  display: block !important;
+}`);
+      }
     }
-
-    rules.push(buildScreenImageLayerRules(cfg, "game"));
 
     } else if (screenUsesSaveRuntime(screenId)) {
       rules.push(`#save-overlay, #save-header, #save-slot-grid, #save-slot-template, #save-hint, #save-toast {
@@ -6021,6 +6400,7 @@ ${buildLayerEditorRules(cfg, screenId)}
 }
 ${buildLayoutRules(cfg, sid)}
 ${buildInternalLayerRules(cfg, sid)}
+${buildSettingsRuntimeRules(cfg)}
 ${buildSettingsButtonHoverRules(cfg)}
 ${buildLayerZIndexRules(cfg, sid)}
 ${buildLayerEditorRules(cfg, sid)}
@@ -6086,6 +6466,10 @@ ${buildLayerEditorRules(cfg, sid)}
 
     for (const componentId of internalLayerComponentIdsForScreen(screenId)) {
       renderInternalLayers(doc, cfg, componentId, imageResolver, screenId);
+    }
+
+    if (screenUsesGameRuntime(screenId)) {
+      applySpriteLayerParallaxDepth(doc, cfg);
     }
 
     return cfg;
@@ -6188,6 +6572,8 @@ ${buildLayerEditorRules(cfg, sid)}
     TEXT_REVEAL_MODES,
     DEFAULT_TEXT_REVEAL,
     GAME_HUD_CONTROL_ROLES,
+    parseHudToggleDecoRole,
+    applyGameHudToggleVisibility,
     SPRITE_ASPECT,
     SYSTEM_LAYER_IDS,
     DEFAULT_SPRITE_ASSET_LAYOUT,
@@ -6232,6 +6618,7 @@ ${buildLayerEditorRules(cfg, sid)}
     isSystemLayer,
     isUserLayer,
     isSystemBackgroundImageLayerId,
+    isSystemBackgroundImageLayer,
     getLayerEditor,
     setLayerVisibility,
     setLayerOpacity,
@@ -6252,6 +6639,9 @@ ${buildLayerEditorRules(cfg, sid)}
     getTextReveal,
     setTextReveal,
     makeGameHudLayers,
+    getSpriteLayerDepth,
+    setSpriteLayerDepth,
+    applySpriteLayerParallaxDepth,
     getSpriteSlots,
     getSpriteSlot,
     resolveSpriteSlot,
@@ -6263,6 +6653,7 @@ ${buildLayerEditorRules(cfg, sid)}
     spriteAssetKey,
     getSpriteAssetLayout,
     setSpriteAssetLayout,
+    unifySpriteAssetLayoutSize,
     getSpriteAssetLayoutMap,
     bgAssetKey,
     getBgAssetLayout,
@@ -6270,6 +6661,13 @@ ${buildLayerEditorRules(cfg, sid)}
     getBgAssetLayoutMap,
     getBgAssetLayoutRect,
     setBgAssetLayoutRect,
+    getBgGroupPlaneLayout,
+    setBgGroupPlaneLayout,
+    getBgGroupPlaneLayoutRect,
+    setBgGroupPlaneLayoutRect,
+    ensureBgGroupPlanes,
+    getActiveBgPlaneId,
+    listUiBackgroundNames,
     imageAssetKey,
     getImageAssetLayout,
     setImageAssetLayout,

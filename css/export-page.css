@@ -210,6 +210,10 @@
   flex-wrap: wrap;
 }
 
+.ep-splash-video-row[hidden] {
+  display: none !important;
+}
+
 .ep-splash-video-name {
   font-size: 12px;
   color: var(--vn-muted);

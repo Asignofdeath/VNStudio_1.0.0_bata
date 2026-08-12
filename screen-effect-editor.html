@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-studio-key="screenEffectEditor.pageTitle">画面效果</title>
   <link rel="stylesheet" href="css/studio.css">
-  <link rel="stylesheet" href="css/screen-effect-editor.css?v=8">
+  <link rel="stylesheet" href="css/screen-effect-editor.css?v=10">
   <link rel="stylesheet" href="css/curve-editor.css?v=4">
+  <link rel="stylesheet" href="css/studio-module-tabs.css?v=1">
 </head>
 <body>
   <div class="se-app" id="se-app" data-editor-mode="effect">
@@ -15,7 +16,7 @@
         <a href="#" class="se-back" id="btn-back" data-studio-key="screenEffectEditor.back" data-studio-attr="title" title="返回工作台">‹</a>
         <div>
           <div class="se-title" id="page-title" data-studio-key="screenEffectEditor.pageTitle">画面效果</div>
-          <div class="se-subtitle" id="page-subtitle" data-studio-key="screenEffectEditor.pageSubtitle">调色、风格化、抖动、遮罩与粒子</div>
+          <div class="se-subtitle" id="page-subtitle" data-studio-key="screenEffectEditor.pageSubtitle">调色、风格化、抖动、遮罩、材质贴图与粒子</div>
         </div>
       </div>
       <div class="se-header-actions">
@@ -237,6 +238,55 @@
                   <label class="se-field">淡出 (秒)
                     <input type="number" id="overlay-fadeOut" min="0" max="10" step="0.01">
                   </label>
+                </div>
+              </details>
+
+              <details class="se-module-fold" data-module="material">
+                <summary class="se-module-fold-head">
+                  <span class="se-module-fold-title">材质贴图</span>
+                  <label class="se-module-fold-enable" title="启用材质贴图">
+                    <input type="checkbox" id="material-enabled">
+                  </label>
+                </summary>
+                <div class="se-module-fold-body">
+                  <label class="se-module-duration-field se-field">持续时间 (秒，0=持续)
+                    <input type="number" id="material-duration" min="0" max="600" step="0.1" value="0">
+                  </label>
+                  <label class="se-field">贴图
+                    <select id="material-texture">
+                      <option value="">(未选择)</option>
+                    </select>
+                  </label>
+                  <p class="se-field-hint">请在资源面板上传灰度图后，在此选择图片名称。</p>
+                  <label class="se-field">叠加模式
+                    <select id="material-blendMode">
+                      <option value="normal">Normal</option>
+                      <option value="multiply">Multiply</option>
+                      <option value="screen">Screen</option>
+                      <option value="overlay">Overlay</option>
+                      <option value="soft-light">Soft Light</option>
+                      <option value="additive">Additive</option>
+                    </select>
+                  </label>
+                  <label class="se-field">不透明度 <span class="se-field-row"><input type="range" id="material-opacity" min="0" max="1" step="0.01" value="1"><span class="se-field-value" id="material-opacity-val">1</span></span></label>
+                  <label class="se-field">缩放 <span class="se-field-row"><input type="range" id="material-scale" min="0.1" max="8" step="0.01" value="1"><span class="se-field-value" id="material-scale-val">1</span></span></label>
+                  <label class="se-field">适配
+                    <select id="material-fit">
+                      <option value="cover">Cover</option>
+                      <option value="contain">Contain</option>
+                      <option value="stretch">Stretch</option>
+                    </select>
+                  </label>
+                  <div class="se-field se-field-row-actions">
+                    <span class="se-field-label">色阶</span>
+                    <button type="button" class="se-btn se-btn-sm" id="btn-material-levels" title="调整贴图色阶">色阶…</button>
+                    <span class="se-field-hint-inline" id="material-levels-hint"></span>
+                  </div>
+                  <div class="se-field se-field-row-actions">
+                    <span class="se-field-label">混合颜色带</span>
+                    <button type="button" class="se-btn se-btn-sm" id="btn-material-blendIf" title="本图层混合颜色带">本图层…</button>
+                    <span class="se-field-hint-inline" id="material-blendIf-hint"></span>
+                  </div>
                 </div>
               </details>
 
@@ -1243,10 +1293,11 @@
   <script src="js/project-loader.js"></script>
   <script src="js/resource-core.js"></script>
   <script src="js/ui-core.js"></script>
-  <script src="js/ui-preview-host.js?v=2"></script>
-  <script src="js/locales/locales-bundle.js?v=6"></script>
+  <script src="js/ui-preview-host.js?v=3"></script>
+  <script src="js/locales/locales-bundle.js?v=31"></script>
   <script src="js/studio-locale.js?v=2"></script>
-  <script src="js/screen-effect-core.js?v=11"></script>
+  <script src="js/studio-module-tabs.js?v=1"></script>
+  <script src="js/screen-effect-core.js?v=14"></script>
   <script src="js/transition-core.js?v=7"></script>
   <script src="js/transition-runtime.js?v=5"></script>
   <script src="js/curve-eval.js?v=1"></script>
@@ -1254,8 +1305,8 @@
   <script src="js/screen-effect-particle.js?v=1"></script>
   <script src="js/screen-effect-postfx-hud.js?v=1"></script>
   <script src="js/screen-effect-postfx.js?v=11"></script>
-  <script src="js/screen-effect-preview.js?v=10"></script>
-  <script src="js/transition-preview.js?v=4"></script>
-  <script src="js/screen-effect-editor.js?v=27"></script>
+  <script src="js/screen-effect-preview.js?v=14"></script>
+  <script src="js/transition-preview.js?v=5"></script>
+  <script src="js/screen-effect-editor.js?v=30"></script>
 </body>
 </html>

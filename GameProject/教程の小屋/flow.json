@@ -1,0 +1,57 @@
+{
+  "version": 2,
+  "nodes": [
+    {
+      "id": "__start__",
+      "type": "start",
+      "x": -80,
+      "y": 0,
+      "title": "开始",
+      "systemNode": true
+    },
+    {
+      "id": "__end__",
+      "type": "end",
+      "x": 400,
+      "y": 0,
+      "title": "结束",
+      "systemNode": true
+    },
+    {
+      "id": "script_1785115115839_pa222",
+      "type": "script",
+      "x": 120,
+      "y": 80,
+      "title": "房间",
+      "config": {
+        "script": "房间"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "1785117156769_dti3b9",
+      "type": "normal",
+      "fromNodeId": "__start__",
+      "fromSide": "bottom",
+      "toNodeId": "script_1785115115839_pa222",
+      "toSide": "left",
+      "caption": ""
+    },
+    {
+      "id": "1785117160008_oiigld",
+      "type": "normal",
+      "fromNodeId": "script_1785115115839_pa222",
+      "fromSide": "right",
+      "toNodeId": "__end__",
+      "toSide": "bottom",
+      "caption": ""
+    }
+  ],
+  "storyChains": [],
+  "viewport": {
+    "scale": 1,
+    "offsetX": 298,
+    "offsetY": 166
+  }
+}

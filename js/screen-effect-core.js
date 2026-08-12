@@ -15,7 +15,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  const EFFECT_VERSION = 2;
+  const EFFECT_VERSION = 3;
 
   function getCurveEval() {
     if (typeof CurveEval !== "undefined") return CurveEval;
@@ -37,6 +37,7 @@
   const MODULE_GRADE = "grade";
   const MODULE_SHAKE = "shake";
   const MODULE_OVERLAY = "overlay";
+  const MODULE_MATERIAL = "material";
   const MODULE_PARTICLE = "particle";
   const MODULE_POSTFX = "postfx";
 
@@ -89,6 +90,26 @@
 
   const PARTICLE_BLEND_NORMAL = "normal";
   const PARTICLE_BLEND_ADDITIVE = "additive";
+
+  const MATERIAL_BLEND_NORMAL = "normal";
+  const MATERIAL_BLEND_MULTIPLY = "multiply";
+  const MATERIAL_BLEND_SCREEN = "screen";
+  const MATERIAL_BLEND_OVERLAY = "overlay";
+  const MATERIAL_BLEND_SOFT_LIGHT = "soft-light";
+  const MATERIAL_BLEND_ADDITIVE = "additive";
+  const MATERIAL_BLEND_IDS = [
+    MATERIAL_BLEND_NORMAL,
+    MATERIAL_BLEND_MULTIPLY,
+    MATERIAL_BLEND_SCREEN,
+    MATERIAL_BLEND_OVERLAY,
+    MATERIAL_BLEND_SOFT_LIGHT,
+    MATERIAL_BLEND_ADDITIVE,
+  ];
+
+  const MATERIAL_FIT_COVER = "cover";
+  const MATERIAL_FIT_CONTAIN = "contain";
+  const MATERIAL_FIT_STRETCH = "stretch";
+  const MATERIAL_FIT_IDS = [MATERIAL_FIT_COVER, MATERIAL_FIT_CONTAIN, MATERIAL_FIT_STRETCH];
 
   /** 小数 EmissionRate 的发射模式：固定间隔 / 随机 */
   const EMISSION_MODE_EXACTING = "exacting";
@@ -143,6 +164,7 @@
     [MODULE_GRADE]: "调色",
     [MODULE_SHAKE]: "抖动",
     [MODULE_OVERLAY]: "遮罩",
+    [MODULE_MATERIAL]: "材质贴图",
     [MODULE_PARTICLE]: "Particles",
     [MODULE_POSTFX]: "风格化",
   };
@@ -286,6 +308,10 @@
     overlay: {
       peakOpacity: { min: 0, max: 1, neutral: 1 },
     },
+    material: {
+      opacity: { min: 0, max: 1, neutral: 1 },
+      scale: { min: 0.1, max: 8, neutral: 1 },
+    },
   };
 
   function defaultGradeModule() {
@@ -321,6 +347,41 @@
       fadeOut: 0.3,
       hold: 0,
       paramCurves: {},
+    };
+  }
+
+  function defaultMaterialModule() {
+    return {
+      enabled: false,
+      duration: 0,
+      texture: "",
+      blendMode: MATERIAL_BLEND_MULTIPLY,
+      opacity: 1,
+      scale: 1,
+      fit: MATERIAL_FIT_COVER,
+      levels: defaultMaterialLevels(),
+      blendIf: defaultMaterialBlendIf(),
+      paramCurves: {},
+    };
+  }
+
+  function defaultMaterialLevels() {
+    return {
+      inBlack: 0,
+      inGamma: 1,
+      inWhite: 255,
+      outBlack: 0,
+      outWhite: 255,
+    };
+  }
+
+  /** 本图层混合颜色带（PS Blend If · This Layer） */
+  function defaultMaterialBlendIf() {
+    return {
+      thisBlackMin: 0,
+      thisBlackMax: 0,
+      thisWhiteMin: 255,
+      thisWhiteMax: 255,
     };
   }
 
@@ -688,6 +749,7 @@
       grade: defaultGradeModule(),
       shake: defaultShakeModule(),
       overlay: defaultOverlayModule(),
+      material: defaultMaterialModule(),
       particle: defaultParticleModule(),
       postfx: defaultPostfxModule(),
     };
@@ -827,6 +889,286 @@
       hold: clampNumber(src?.hold, 0, 60, 0),
       paramCurves: normalizeParamCurves(src?.paramCurves, MODULE_OVERLAY, duration),
     };
+  }
+
+  function normalizeMaterialBlendMode(value) {
+    const raw = String(value || MATERIAL_BLEND_MULTIPLY).trim();
+    return MATERIAL_BLEND_IDS.includes(raw) ? raw : MATERIAL_BLEND_MULTIPLY;
+  }
+
+  function normalizeMaterialFit(value) {
+    const raw = String(value || MATERIAL_FIT_COVER).trim();
+    return MATERIAL_FIT_IDS.includes(raw) ? raw : MATERIAL_FIT_COVER;
+  }
+
+  function normalizeMaterialLevels(src) {
+    const defaults = defaultMaterialLevels();
+    let inBlack = Math.round(clampNumber(src?.inBlack, 0, 254, defaults.inBlack));
+    let inWhite = Math.round(clampNumber(src?.inWhite, 1, 255, defaults.inWhite));
+    if (inWhite <= inBlack) inWhite = Math.min(255, inBlack + 1);
+    return {
+      inBlack,
+      inGamma: clampNumber(src?.inGamma, 0.1, 9.99, defaults.inGamma),
+      inWhite,
+      outBlack: Math.round(clampNumber(src?.outBlack, 0, 255, defaults.outBlack)),
+      outWhite: Math.round(clampNumber(src?.outWhite, 0, 255, defaults.outWhite)),
+    };
+  }
+
+  function isNeutralMaterialLevels(levels) {
+    const n = normalizeMaterialLevels(levels);
+    return n.inBlack === 0
+      && n.inWhite === 255
+      && Math.abs(n.inGamma - 1) < 1e-4
+      && n.outBlack === 0
+      && n.outWhite === 255;
+  }
+
+  function materialLevelsCacheKey(levels) {
+    const n = normalizeMaterialLevels(levels);
+    return `${n.inBlack},${n.inGamma.toFixed(3)},${n.inWhite},${n.outBlack},${n.outWhite}`;
+  }
+
+  function normalizeMaterialBlendIf(src) {
+    const defaults = defaultMaterialBlendIf();
+    let thisBlackMin = Math.round(clampNumber(src?.thisBlackMin, 0, 255, defaults.thisBlackMin));
+    let thisBlackMax = Math.round(clampNumber(src?.thisBlackMax, 0, 255, defaults.thisBlackMax));
+    let thisWhiteMin = Math.round(clampNumber(src?.thisWhiteMin, 0, 255, defaults.thisWhiteMin));
+    let thisWhiteMax = Math.round(clampNumber(src?.thisWhiteMax, 0, 255, defaults.thisWhiteMax));
+    if (thisBlackMax < thisBlackMin) thisBlackMax = thisBlackMin;
+    if (thisWhiteMax < thisWhiteMin) thisWhiteMax = thisWhiteMin;
+    if (thisWhiteMin < thisBlackMax) {
+      const mid = Math.round((thisBlackMax + thisWhiteMin) / 2);
+      thisBlackMax = mid;
+      thisWhiteMin = mid;
+    }
+    return { thisBlackMin, thisBlackMax, thisWhiteMin, thisWhiteMax };
+  }
+
+  function isNeutralMaterialBlendIf(blendIf) {
+    const n = normalizeMaterialBlendIf(blendIf);
+    return n.thisBlackMin === 0
+      && n.thisBlackMax === 0
+      && n.thisWhiteMin === 255
+      && n.thisWhiteMax === 255;
+  }
+
+  function materialBlendIfCacheKey(blendIf) {
+    const n = normalizeMaterialBlendIf(blendIf);
+    return `${n.thisBlackMin},${n.thisBlackMax},${n.thisWhiteMin},${n.thisWhiteMax}`;
+  }
+
+  /** 按本图层亮度返回混合权重 0..1（与 PS This Layer 一致） */
+  function materialBlendIfFactor(luma, blendIf) {
+    const cfg = normalizeMaterialBlendIf(blendIf);
+    const v = luma < 0 ? 0 : luma > 255 ? 255 : luma;
+    if (v < cfg.thisBlackMin) return 0;
+    if (v < cfg.thisBlackMax) {
+      return (v - cfg.thisBlackMin) / Math.max(1e-6, cfg.thisBlackMax - cfg.thisBlackMin);
+    }
+    if (v <= cfg.thisWhiteMin) return 1;
+    if (v < cfg.thisWhiteMax) {
+      return (cfg.thisWhiteMax - v) / Math.max(1e-6, cfg.thisWhiteMax - cfg.thisWhiteMin);
+    }
+    return 0;
+  }
+
+  /** 输入中间调滑块位置（黑白之间 0..1）↔ 伽马；与 PS 一致：伽马↑滑块← */
+  function materialGammaToInputPos(gamma) {
+    const g = clampNumber(gamma, 0.1, 9.99, 1);
+    return Math.min(0.99, Math.max(0.01, Math.pow(0.5, g)));
+  }
+
+  function materialInputPosToGamma(pos) {
+    const t = clampNumber(pos, 0.01, 0.99, 0.5);
+    const g = Math.log(t) / Math.log(0.5);
+    return clampNumber(g, 0.1, 9.99, 1);
+  }
+
+  function buildMaterialLevelsLut(levels) {
+    const cfg = normalizeMaterialLevels(levels);
+    const lut = new Uint8Array(256);
+    const range = Math.max(1e-6, cfg.inWhite - cfg.inBlack);
+    const invGamma = 1 / Math.max(1e-6, cfg.inGamma);
+    const outRange = cfg.outWhite - cfg.outBlack;
+    for (let i = 0; i < 256; i++) {
+      let n = (i - cfg.inBlack) / range;
+      if (n < 0) n = 0;
+      else if (n > 1) n = 1;
+      n = Math.pow(n, invGamma);
+      const out = cfg.outBlack + n * outRange;
+      lut[i] = Math.round(out < 0 ? 0 : out > 255 ? 255 : out);
+    }
+    return lut;
+  }
+
+  function applyMaterialLevelsToImageData(imageData, levels) {
+    if (!imageData?.data || isNeutralMaterialLevels(levels)) return imageData;
+    const lut = buildMaterialLevelsLut(levels);
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = lut[data[i]];
+      data[i + 1] = lut[data[i + 1]];
+      data[i + 2] = lut[data[i + 2]];
+    }
+    return imageData;
+  }
+
+  /** 色阶 + 本图层混合颜色带（先 levels 再按亮度调制 alpha） */
+  function applyMaterialPixelAdjustments(imageData, levels, blendIf) {
+    if (!imageData?.data) return imageData;
+    const needLevels = levels && !isNeutralMaterialLevels(levels);
+    const needBlendIf = blendIf && !isNeutralMaterialBlendIf(blendIf);
+    if (!needLevels && !needBlendIf) return imageData;
+
+    const lut = needLevels ? buildMaterialLevelsLut(levels) : null;
+    const bif = needBlendIf ? normalizeMaterialBlendIf(blendIf) : null;
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      let r = data[i];
+      let g = data[i + 1];
+      let b = data[i + 2];
+      let a = data[i + 3];
+      if (lut) {
+        r = lut[r];
+        g = lut[g];
+        b = lut[b];
+      }
+      if (bif) {
+        const y = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+        a = Math.round(a * materialBlendIfFactor(y, bif));
+      }
+      data[i] = r;
+      data[i + 1] = g;
+      data[i + 2] = b;
+      data[i + 3] = a;
+    }
+    return imageData;
+  }
+
+  /** 采样灰度直方图（256 bins），大图自动降采样 */
+  function computeGrayscaleHistogram(image, maxSide = 512) {
+    const hist = new Uint32Array(256);
+    if (!image) return hist;
+    const iw = Number(image.naturalWidth || image.width) || 0;
+    const ih = Number(image.naturalHeight || image.height) || 0;
+    if (iw <= 0 || ih <= 0) return hist;
+    const scale = Math.min(1, maxSide / Math.max(iw, ih));
+    const w = Math.max(1, Math.round(iw * scale));
+    const h = Math.max(1, Math.round(ih * scale));
+    const canvas = typeof document !== "undefined"
+      ? document.createElement("canvas")
+      : null;
+    if (!canvas) return hist;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return hist;
+    try {
+      ctx.drawImage(image, 0, 0, w, h);
+      const { data } = ctx.getImageData(0, 0, w, h);
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 8) continue;
+        const y = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+        hist[y < 0 ? 0 : y > 255 ? 255 : y] += 1;
+      }
+    } catch (_) {
+      /* tainted */
+    }
+    return hist;
+  }
+
+  function normalizeMaterialModule(src) {
+    const duration = clampNumber(src?.duration, 0, 600, 0);
+    return {
+      enabled: !!src?.enabled,
+      duration,
+      texture: String(src?.texture || "").trim(),
+      blendMode: normalizeMaterialBlendMode(src?.blendMode),
+      opacity: clampNumber(src?.opacity, 0, 1, 1),
+      scale: clampNumber(src?.scale, 0.1, 8, 1),
+      fit: normalizeMaterialFit(src?.fit),
+      levels: normalizeMaterialLevels(src?.levels),
+      blendIf: normalizeMaterialBlendIf(src?.blendIf),
+      paramCurves: normalizeParamCurves(src?.paramCurves, MODULE_MATERIAL, duration),
+    };
+  }
+
+  /** CSS mix-blend-mode；additive 映射为 plus-lighter（不支持时由调用方回退） */
+  function materialBlendToCssMixBlendMode(blendMode) {
+    const mode = normalizeMaterialBlendMode(blendMode);
+    if (mode === MATERIAL_BLEND_ADDITIVE) return "plus-lighter";
+    return mode;
+  }
+
+  function drawMaterialTexture(ctx, image, canvasW, canvasH, fit = MATERIAL_FIT_COVER, levels = null, scale = 1, blendIf = null) {
+    if (!ctx || !image) return;
+    const mode = normalizeMaterialFit(fit);
+    const zoom = clampNumber(scale, 0.1, 8, 1);
+    const iw = Number(image.naturalWidth || image.width) || 0;
+    const ih = Number(image.naturalHeight || image.height) || 0;
+    if (iw <= 0 || ih <= 0) return;
+
+    let cellW;
+    let cellH;
+    if (mode === MATERIAL_FIT_STRETCH) {
+      cellW = canvasW * zoom;
+      cellH = canvasH * zoom;
+    } else {
+      const base = mode === MATERIAL_FIT_CONTAIN
+        ? Math.min(canvasW / iw, canvasH / ih)
+        : Math.max(canvasW / iw, canvasH / ih);
+      cellW = iw * base * zoom;
+      cellH = ih * base * zoom;
+    }
+
+    const pw = Math.max(1, Math.round(cellW));
+    const ph = Math.max(1, Math.round(cellH));
+    const coversCanvas = pw >= canvasW && ph >= canvasH;
+
+    if (coversCanvas || typeof document === "undefined") {
+      const dx = (canvasW - cellW) / 2;
+      const dy = (canvasH - cellH) / 2;
+      ctx.drawImage(image, dx, dy, cellW, cellH);
+    } else {
+      // 缩小时平铺填满画面，避免边缘空洞
+      const off = document.createElement("canvas");
+      off.width = pw;
+      off.height = ph;
+      const octx = off.getContext("2d");
+      if (!octx) {
+        const dx = (canvasW - cellW) / 2;
+        const dy = (canvasH - cellH) / 2;
+        ctx.drawImage(image, dx, dy, cellW, cellH);
+      } else {
+        octx.drawImage(image, 0, 0, pw, ph);
+        const pattern = ctx.createPattern(off, "repeat");
+        if (!pattern) {
+          const dx = (canvasW - cellW) / 2;
+          const dy = (canvasH - cellH) / 2;
+          ctx.drawImage(image, dx, dy, cellW, cellH);
+        } else {
+          const ox = (canvasW - pw) / 2;
+          const oy = (canvasH - ph) / 2;
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.fillStyle = pattern;
+          ctx.fillRect(-ox, -oy, canvasW, canvasH);
+          ctx.restore();
+        }
+      }
+    }
+
+    const needLevels = levels && !isNeutralMaterialLevels(levels);
+    const needBlendIf = blendIf && !isNeutralMaterialBlendIf(blendIf);
+    if (!needLevels && !needBlendIf) return;
+    try {
+      const imageData = ctx.getImageData(0, 0, canvasW, canvasH);
+      applyMaterialPixelAdjustments(imageData, levels, blendIf);
+      ctx.putImageData(imageData, 0, 0);
+    } catch (_) {
+      /* tainted canvas — skip pixel adjustments */
+    }
   }
 
   function normalizePostfxPreset(value) {
@@ -1772,6 +2114,7 @@
       grade: normalizeGradeModule(input.grade),
       shake: normalizeShakeModule(input.shake),
       overlay: normalizeOverlayModule(input.overlay),
+      material: normalizeMaterialModule(input.material),
       particle: normalizeParticleModule(input.particle),
       postfx: normalizePostfxModule(input.postfx),
     };
@@ -1885,12 +2228,29 @@
     return resolved;
   }
 
+  function resolveMaterialAtTime(material, elapsedSec = 0, intensity = 1) {
+    const cfg = normalizeMaterialModule(material);
+    const duration = cfg.duration;
+    const boundsMap = CURVE_PARAM_BOUNDS.material;
+    const resolved = { ...cfg };
+
+    for (const [path, bounds] of Object.entries(boundsMap)) {
+      const curve = cfg.paramCurves[path];
+      resolved[path] = resolveAnimatedScalar(path, cfg[path], curve, elapsedSec, duration, bounds.neutral);
+    }
+
+    const t = clampNumber(intensity, 0, 1, 1);
+    resolved.opacity = lerp(0, resolved.opacity, t);
+    return resolved;
+  }
+
   function getEffectAnimationDuration(effect) {
     const modules = normalizeModules(effect?.modules);
     return Math.max(
       modules.grade.duration || 0,
       modules.postfx.duration || 0,
       modules.overlay.duration || 0,
+      modules.material.duration || 0,
       modules.shake.duration || 0,
     );
   }
@@ -1960,6 +2320,7 @@
         },
         shake: resolveShakeModuleAtTime(modules.shake, elapsedSec),
         overlay: resolveOverlayAtTime(modules.overlay, elapsedSec, intensity),
+        material: resolveMaterialAtTime(modules.material, elapsedSec, intensity),
         particle: modules.particle,
       },
       scope: {
@@ -2014,6 +2375,7 @@
     if (modules.grade.enabled) kinds.push(MODULE_GRADE);
     if (modules.shake.enabled) kinds.push(MODULE_SHAKE);
     if (modules.overlay.enabled) kinds.push(MODULE_OVERLAY);
+    if (modules.material.enabled) kinds.push(MODULE_MATERIAL);
     if (modules.particle.enabled) kinds.push(MODULE_PARTICLE);
     if (modules.postfx.enabled) kinds.push(MODULE_POSTFX);
     return kinds;
@@ -2439,6 +2801,7 @@
     MODULE_GRADE,
     MODULE_SHAKE,
     MODULE_OVERLAY,
+    MODULE_MATERIAL,
     MODULE_PARTICLE,
     MODULE_POSTFX,
     POSTFX_PRESET_NONE,
@@ -2469,6 +2832,17 @@
     PARTICLE_SHAPE_CONE,
     PARTICLE_BLEND_NORMAL,
     PARTICLE_BLEND_ADDITIVE,
+    MATERIAL_BLEND_NORMAL,
+    MATERIAL_BLEND_MULTIPLY,
+    MATERIAL_BLEND_SCREEN,
+    MATERIAL_BLEND_OVERLAY,
+    MATERIAL_BLEND_SOFT_LIGHT,
+    MATERIAL_BLEND_ADDITIVE,
+    MATERIAL_BLEND_IDS,
+    MATERIAL_FIT_COVER,
+    MATERIAL_FIT_CONTAIN,
+    MATERIAL_FIT_STRETCH,
+    MATERIAL_FIT_IDS,
     EMISSION_MODE_EXACTING,
     EMISSION_MODE_RANDOM,
     defaultParticleEmission,
@@ -2489,6 +2863,9 @@
     defaultGradeModule,
     defaultShakeModule,
     defaultOverlayModule,
+    defaultMaterialModule,
+    defaultMaterialLevels,
+    defaultMaterialBlendIf,
     defaultPostfxModule,
     defaultParticleModule,
     defaultParticleEmitter,
@@ -2509,6 +2886,24 @@
     normalizeGradeModule,
     normalizeShakeModule,
     normalizeOverlayModule,
+    normalizeMaterialModule,
+    normalizeMaterialBlendMode,
+    normalizeMaterialFit,
+    normalizeMaterialLevels,
+    isNeutralMaterialLevels,
+    materialLevelsCacheKey,
+    normalizeMaterialBlendIf,
+    isNeutralMaterialBlendIf,
+    materialBlendIfCacheKey,
+    materialBlendIfFactor,
+    materialGammaToInputPos,
+    materialInputPosToGamma,
+    buildMaterialLevelsLut,
+    applyMaterialLevelsToImageData,
+    applyMaterialPixelAdjustments,
+    computeGrayscaleHistogram,
+    materialBlendToCssMixBlendMode,
+    drawMaterialTexture,
     normalizePostfxModule,
     normalizePostfxParams,
     normalizeLayerPostfxParams,
@@ -2593,6 +2988,7 @@
     resolvePostfxParamsAtTime,
     resolveShakeModuleAtTime,
     resolveOverlayAtTime,
+    resolveMaterialAtTime,
     getEffectAnimationDuration,
     effectAtTime,
     scaleModuleParamCurves,

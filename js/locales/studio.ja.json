@@ -1,5 +1,19 @@
 {
   "version": 1,
+  "moduleTabs": {
+    "aria": "モジュールナビ",
+    "leaveConfirm": "未保存の変更があります。このページを離れますか？",
+    "scripts": "脚本",
+    "writing": "執筆",
+    "flow": "フロー",
+    "resources": "素材",
+    "ui": "UI",
+    "animation": "アニメ",
+    "screenEffect": "効果",
+    "variables": "変数",
+    "playExt": "玩法",
+    "aiChat": "AI"
+  },
   "locale": "ja",
   "label": "日本語",
   "scriptEditor": {
@@ -28,10 +42,12 @@
       "charTitle": "キャラクター",
       "noChar": "（キャラなし）",
       "addChar": "キャラを追加",
+      "removeChar": "現在のキャラを削除",
       "noCharYet": "（先にキャラを追加）",
       "exprTitle": "表情",
       "noExpr": "（表情なし）",
       "addExpr": "表情を追加",
+      "removeExpr": "現在の表情を削除",
       "noExprYet": "（先に表情を追加）"
     },
     "syntaxKind": "構文",
@@ -139,6 +155,8 @@
       "promptExprName": "表情名を入力：",
       "exprNameRequired": "表情名を入力してください",
       "exprExists": "その表情は既に存在します",
+      "removeCharConfirm": "プロジェクトからキャラクター「{name}」を削除しますか？\n（既存の脚本本文は自動では変更されません）",
+      "removeExprConfirm": "プロジェクトから表情「{name}」を削除しますか？\n（既存の脚本本文は自動では変更されません）",
       "nameExists": "その名前は既に存在します",
       "renameFailed": "名前変更に失敗：{message}",
       "promptRename": "名前を変更：",
@@ -340,11 +358,11 @@
       },
       "screenEffect": {
         "label": "画面効果",
-        "desc": "カラーグレード、画面シェイク、フラッシュオーバーレイ"
+        "desc": "カラーグレード、スタイル化、マテリアルマップ、パーティクル"
       },
       "playExt": {
         "label": "玩法拡張",
-        "desc": "HTML / Godot 4.x 2D ミニゲームの埋め込みと剧本指令"
+        "desc": "カスタム玩法屏、埋め込みインタラクションと脚本指令"
       },
       "aiChat": {
         "label": "AI アシスタント",
@@ -724,7 +742,9 @@
       "image": "画像",
       "bgm": "BGM",
       "se": "効果音",
-      "voice": "语音"
+      "voice": "语音",
+      "bgGroup": "背景グループ",
+      "video": "動画"
     },
     "form": {
       "displayName": "表示名",
@@ -741,7 +761,15 @@
       "addSpineExpression": "マップを追加",
       "removeSpineExpression": "削除",
       "spineLicenseNote": "Spine を含むゲームを配布する前に、Esoteric Software の Spine ライセンスを確認してください。",
-      "upload": "アップロードして登録"
+      "upload": "アップロードして登録",
+      "saveBgGroup": "背景グループを保存",
+      "bgGroupLayers": "平面（遠→近）",
+      "planeId": "平面 ID",
+      "planeImage": "画像名",
+      "planeZ": "Z",
+      "planeDepth": "Depth",
+      "addBgLayer": "平面を追加",
+      "removeBgLayer": "平面を削除"
     },
     "tabsMeta": {
       "sprite": {
@@ -754,9 +782,9 @@
       },
       "image": {
         "nameLabel": "画像名",
-        "namePlaceholder": "脚本の [背景：…] / [图片打开：…] の名称と一致させる",
+        "namePlaceholder": "[图片打开：…] または背景グループ平面の名前",
         "fileLabel": "画像ファイル",
-        "hint": "<strong>画像名</strong>を登録してアップロード。脚本は <code>[背景：名称]</code>、<code>[图片打开：名称]</code> / <code>[图片关闭：名称]</code>；UI エディタの画像レイヤーでレイアウト調整。"
+        "hint": "<strong>画像名</strong>を登録してアップロード。<code>[图片打开：名称]</code>、または<strong>背景グループ</strong>の平面素材に使用。"
       },
       "bgm": {
         "nameLabel": "BGM 名",
@@ -775,6 +803,18 @@
         "namePlaceholder": "セリフの — 语音：… と一致させる",
         "fileLabel": "音声ファイル",
         "hint": "<strong>语音名</strong>を登録して音声をアップロード。セリフは <code>角色：「…」— 语音：名称</code>。对话历史の头像は、<strong>画像名を角色名と一致</strong>させた图片素材を导入すれば自動表示。"
+      },
+      "bgGroup": {
+        "nameLabel": "背景グループ名",
+        "namePlaceholder": "脚本の [背景：…] と同じ名前",
+        "fileLabel": "",
+        "hint": "<strong>背景グループ</strong>を登録：アップロード済み画像を遠/中/近平面に割り当て。脚本は <code>[背景：组名]</code>；UI エディタの「背景」で各平面を調整。"
+      },
+      "video": {
+        "nameLabel": "動画名",
+        "namePlaceholder": "[视频播放：…] と同じ",
+        "fileLabel": "動画ファイル",
+        "hint": "<strong>動画名</strong>を登録してアップロード。脚本は <code>[视频播放：名称]</code>。"
       }
     },
     "empty": {
@@ -783,13 +823,26 @@
       "image": "画像はありません。画像をアップロードして名称を入力してください。",
       "bgm": "BGM はありません。",
       "se": "効果音はありません。",
-      "voice": "语音はありません。"
+      "voice": "语音はありません。",
+      "bgGroup": "背景グループがありません。先に「画像」で平面をアップロードしてから組んでください。",
+      "video": "動画がありません。"
     },
     "delete": "削除",
     "editSpine": "マップを編集",
     "spineCard": {
       "expressions": "表情マップ {count} 件"
     },
+    "newGroup": "新規グループ",
+    "uploadToGroup": "アップロード先",
+    "ungrouped": "未分组",
+    "moveToGroup": "移動先",
+    "newSubGroup": "サブグループ",
+    "renameGroup": "名前変更",
+    "deleteGroup": "グループ削除",
+    "groupEmpty": "（空）",
+    "groupItemCount": "{count} 件",
+    "promptNewGroupName": "グループ名",
+    "promptRenameGroupName": "新しいグループ名",
     "messages": {
       "gameNotFound": "ゲームが見つかりません。<a href=\"studio.html\" style=\"color:#c4a882\">ゲーム一覧</a> から開いてください。",
       "needServerUpload": "リソースをアップロードするには start.bat で Wheel of Fate を起動してください。",
@@ -808,13 +861,33 @@
       "needServerDelete": "削除する前に start.bat で Studio を起動してください。",
       "deleted": "削除しました。",
       "deleteFailed": "削除に失敗しました",
-      "readFileFailed": "ファイルの読み込みに失敗しました"
+      "readFileFailed": "ファイルの読み込みに失敗しました",
+      "deleteBgGroupConfirm": "この背景グループを削除しますか？参照画像ファイルは削除しません。",
+      "noImagesForBgLayer": "（先に画像をアップロード）",
+      "bgGroupNeedLayers": "画像を選んだ平面を1つ以上追加してください。",
+      "bgGroupUnknownImage": "平面画像「{name}」は未登録です。",
+      "savingBgGroup": "背景グループを保存中…",
+      "bgGroupSaved": "背景グループを保存しました。脚本をコンパイルし、UI エディタでレイアウトを調整してください。",
+      "saveBgGroupFailed": "背景グループの保存に失敗",
+      "bgGroupEditHint": "背景グループを読み込みました。編集後「保存」を押してください。",
+      "groupCreated": "グループ「{name}」を作成しました",
+      "groupRenamed": "「{name}」に名前変更しました",
+      "groupDeleted": "グループを削除しました",
+      "deleteGroupConfirm": "このグループを削除しますか？中のリソースは親グループまたは未分组へ移動します。",
+      "groupNameRequired": "グループ名を入力してください",
+      "saveGroupsFailed": "グループの保存に失敗しました",
+      "itemMoved": "移動しました"
+    },
+    "hintBgGroupSave": "保存後、ハブで<strong>脚本をコンパイル</strong>；平面レイアウトは UI エディタで調整。",
+    "editBgGroup": "編集",
+    "bgGroupCard": {
+      "layers": "{count} 平面"
     }
   },
   "play": {
     "documentTitle": "玩法拡張",
     "pageTitle": "{name} · 玩法拡張",
-    "pageSubtitle": "HTML / Godot 4.x 2D ミニゲームを埋め込み",
+    "pageSubtitle": "カスタム玩法屏（UI編集可）と HTML / Godot 埋め込み玩法",
     "back": "‹ ハブ",
     "hint": "<code>extensions/manifest.json</code> に <code>type: play</code> を登録後、<code>[玩法开始：snake-game]</code> で開始（脚本はブロックしない）、<code>[玩法结束：…]</code> でスコア取得と終了。旧式 <code>[玩法：…]</code> は終了までブロックします。旧プロジェクトはルートの <code>play-manifest.json</code> も利用可。<br><br><strong>Godot 4.x 2D</strong>：Web エクスポートを <code>play/&lt;playId&gt;/</code> に配置し、manifest の入口は <code>tools/godot-play-template/</code> のアダプター <code>index.html</code> を使用（Godot 標準 HTML は不可）。詳細は <code>docs/play-godot-bridge.md</code>。",
     "godotNote": "玩法フォルダに Godot Web エクスポート（<code>index.wasm</code> / <code>index.pck</code> 等）を含む場合、配布時は <a href=\"https://github.com/godotengine/godot/blob/master/LICENSE.txt\" target=\"_blank\" rel=\"noopener\">Godot MIT ライセンス</a> に従い著作権表示を残してください。Godot 本体の購入は不要です。VN Studio は法的保証を提供しません。",
@@ -833,7 +906,7 @@
   "screenEffectEditor": {
     "documentTitle": "{name} · 画面効果",
     "pageTitle": "画面効果",
-    "pageSubtitle": "カラーグレード、スタイル化、シェイク、オーバーレイ、パーティクル",
+    "pageSubtitle": "カラーグレード、スタイル化、シェイク、オーバーレイ、マテリアルマップ、パーティクル",
     "pageSubtitleEditing": "編集中：{name}",
     "back": "ハブに戻る",
     "save": "保存",
@@ -961,11 +1034,17 @@
     "propPanX": "パン X",
     "propPanY": "パン Y",
     "propZoom": "ズーム",
+    "propOriginX": "原点 X%",
+    "propOriginY": "原点 Y%",
     "timeline": "タイムライン",
     "addImageClip": "Image クリップを追加",
     "captureLayerState": "レイヤーからサンプル",
     "insertKeyframe": "キーフレーム挿入",
     "insertKeyframeTitle": "ショートカット K",
+    "autoKey": "自動キー",
+    "autoKeyTitle": "オン：変形時に再生ヘッドへ自動挿入/更新；オフ：既存キーのみ更新",
+    "autoKeyOn": "自動キー：オン",
+    "autoKeyOff": "自動キー：オフ",
     "zoomOut": "タイムラインを縮小 (−)",
     "zoomIn": "タイムラインを拡大 (+)",
     "zoomFit": "ウィンドウに合わせる",
@@ -1043,6 +1122,7 @@
       "deleted": "削除しました",
       "deleteFailed": "削除失敗",
       "keyframeInserted": "キーフレームを挿入しました",
+      "autoKeyDisabled": "自動キーオフ：再生ヘッドにキーがありません。挿入するか自動キーをオンにしてください",
       "selectClipFirst": "先にクリップを選択してください",
       "playheadOutsideClip": "再生ヘッドが選択クリップ外です",
       "keepOneKeyframe": "キーフレームは 1 つ以上必要です",
@@ -1115,7 +1195,8 @@
     "canvas": {
       "page": "画面",
       "zoom": "ズーム",
-      "previewTitle": "UI プレビュー"
+      "previewTitle": "UI プレビュー",
+      "previewZoomTitle": "プレビュー内でホイールスクロールして細かくズーム（約 5%/目盛）；上部のズーム選択も可"
     },
     "coord": {
       "position": "位置",
@@ -1197,6 +1278,7 @@
       "assetKey": "素材キー",
       "slotId": "スロット ID",
       "showLabelWhenNoSprite": "立ち絵がないとき文字ラベルを表示",
+      "spriteLayerDepth": "立ち絵レイヤー深度",
       "placeholderColor": "プレースホルダ色",
       "bgFit": "背景フィット",
       "gridCols": "列数",
@@ -1205,13 +1287,17 @@
       "slotsPerPage": "ページあたりスロット",
       "deleteInternal": "内部レイヤーを削除",
       "deleteSlot": "スロットを削除",
+      "deleteSpriteLayer": "立ち絵レイヤーを削除",
+      "unifySpriteSize": "サイズを統一",
       "deleteImage": "レイヤーを削除",
       "deleteVideo": "動画レイヤーを削除",
       "runtimeCopy": "実行時文案",
       "runtimeCopyLocale": "文案言語",
       "hudPreviewAuto": "AUTO プレビュー",
       "hudPreviewSkip": "SKIP プレビュー",
-      "historyMaxEntries": "履歴件数上限"
+      "historyMaxEntries": "履歴件数上限",
+      "previewBgGroup": "プレビュー背景グループ",
+      "editBgPlane": "平面を編集"
     },
     "layerPrefix": {
       "image": "画像·{name}",
@@ -1300,7 +1386,8 @@
       "none": "（なし）",
       "noSpritesInResources": "（先にリソース面板で立ち絵を导入）",
       "noImagesInResources": "（先にリソース面板で画像を导入）",
-      "noExpression": "（表情なし）"
+      "noExpression": "（表情なし）",
+      "noBgGroupsInResources": "（先にリソースで背景グループを登録）"
     },
     "defaults": {
       "slotName": "スロット",
@@ -1313,15 +1400,18 @@
       "systemLayer": "システムレイヤー：位置と外観は調整可、名前変更・削除不可。",
       "dialogueBox": "外枠をドラッグして对话框を移動。内部子レイヤーをクリックして個別調整。下で文字表示プリセット（即時／タイプライター）を設定。",
       "choiceBox": "外枠をドラッグして選択肢层を移動。内部レイヤーでマスク・質問・选项样式を定制。",
-      "gameHud": "外枠をドラッグして HUD 領域を調整。内部レイヤーで AUTO / SKIP ボタンの样式と位置を定制。下のトグルでハイライト状態をプレビュー。",
+      "gameHud": "外枠をドラッグして HUD 領域を調整。各ボタンは共有ヒット＋オフ/オンの装飾レイヤー（背景と文字）を個別編集可能。下のトグルでオフ/オン見た目をプレビュー。",
       "titleComponent": "外枠をドラッグ。下の内部レイヤー一覧で子层を選択して編集。",
       "saveComponent": "外枠をドラッグ。内部レイヤーが样式を決定。プレビューに示例スロット。",
       "settingsComponent": "外枠をドラッグ。内部レイヤーが样式を決定。プレビューに示例スライダー。",
       "titleBgLayer": "プレースホルダ色とフィットは下記。背景图はレイヤー面板の「背景」で素材を绑定。",
       "spriteSlot": "アンカーをドラッグして站位調整。「立ち絵サイズ」枠選択後に拡大縮小・回転。位置・サイズはプレビューまたは座標バー。",
+      "spriteLayerDepth": "整層 #sprite-layer に適用（全スロット共通）。1=カメラと同速、>1 で手前・パンが速い、<1 で奥・遅い。視差オン（既定）が必要。",
       "spriteSlotScript": "脚本：<code>[立绘出现：角色 @{slot} — 普通]</code>{legacy}",
+      "spriteLayer": "角色と表情を選び、プレビューでサイズ調整（位置は编辑器内のみ、ゲーム站位には影響しません）、または座標バー。",
+      "unifySpriteSize": "現在の表情の width/height/fit を、リソース登録済みの同角色の他表情に同期（点位站位・x/y/rotation は変更しません）。",
       "legacyPos": "（互換：左/右 の「{pos}」）",
-      "sysBgImage": "システム背景レイヤー。画像素材選択後、プレビューで位置/拡大/回転、または座標バー。",
+      "sysBgImage": "システム背景。背景グループと平面を選び、プレビューで位置/拡大/回転。",
       "sysBgScript": "脚本：<code>[背景：{name}]</code>",
       "userImage": "画像素材選択後、プレビューで位置/拡大/回転、または座標バー。",
       "userImageScript": "脚本：<code>[图片打开：{name}]</code>、<code>[图片关闭：{name}]</code>",
@@ -1330,7 +1420,8 @@
       "draggable": "ドラッグで移動、角で拡大縮小。Shift+角ドラッグで自由比率。",
       "paletteOnly": "左の配色パレットを使用。",
       "saveGrid": "グリッドがページあたりスロット数（列×行）を決定。変更はスロット模板サイズに同期。",
-      "historyComponent": "外枠をドラッグ。内部レイヤーが条目样式を決定。プレビューに示例对话。子レイヤー「头像」で枠の位置・サイズ・底色・角丸を調整。"
+      "historyComponent": "外枠をドラッグ。内部レイヤーが条目样式を決定。プレビューに示例对话。子レイヤー「头像」で枠の位置・サイズ・底色・角丸を調整。",
+      "sysBgGroup": "システム背景は<strong>背景グループ</strong>（リソース登録）。平面レイアウトは ui.json の bgGroupLayout。"
     },
     "rename": {
       "imageLayer": "画像レイヤーの名前変更",
@@ -1361,6 +1452,9 @@
       "addedImageLayer": "画像レイヤー「{name}」を追加しました",
       "addedVideoLayer": "動画レイヤー「{name}」を追加しました",
       "addedSpriteSlot": "立ち絵スロット「{name}」を追加しました",
+      "unifySpriteSizeDone": "「{expr}」のサイズを他 {count} 表情に同期しました",
+      "unifySpriteSizeNeedExpr": "先に角色と表情を選択してください",
+      "unifySpriteSizeNoOthers": "同期できる他の表情がありません",
       "needServerSave": "ローカルサーバー未接続（{origin}）。start.bat で起動してから保存してください。",
       "noFolder": "プロジェクトフォルダを解決できません。",
       "savedOk": "✓ ui.json を保存しました",

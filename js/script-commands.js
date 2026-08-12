@@ -1723,10 +1723,24 @@
       );
     }
 
+    // 第 5 槽：fromCurrent（从当前镜头姿态接戏）
+    let fromCurrent = false;
+    const extraTokens = String(paramStr || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (extraTokens.length >= 5) {
+      const token = extraTokens[4];
+      if (token !== "-") {
+        fromCurrent = parseAnimationBoolToken(token, "5", lineNo, fail);
+      }
+    }
+
     const cmd = { type: "sceneCameraPlay", desc: name, animId: entry?.id || "", blocking };
     if (duration != null) cmd.duration = duration;
     if (loop) cmd.loop = true;
     if (holdLastFrame) cmd.holdLastFrame = true;
+    if (fromCurrent) cmd.fromCurrent = true;
     return cmd;
   }
 
@@ -1752,6 +1766,33 @@
       );
     }
     return { type: "sceneCameraStop", desc: arg, animId: entry?.id || "" };
+  }
+
+  function parseParallaxSet(norm, lineNo, fail) {
+    const pack = getLocalePack(activeLocale);
+    const cmdDef = (pack.commands || []).find((c) => c.compileType === "parallaxSet");
+    const tags = cmdDef?.tags || ["视差"];
+    const tag = tags.find((t) => norm.startsWith(`[${t}`));
+    if (!tag) {
+      fail(formatCompilerMessage("bracketParseFail", { tag: tags[0] || "视差", line: norm }), lineNo);
+    }
+    const arg = extractBracketArg(norm, tag);
+    if (!arg) fail(formatCompilerMessage("argNameEmpty", { tag }), lineNo);
+    const token = String(arg).trim();
+    const onWords = new Set(
+      (cmdDef?.onValues || ["开", "开启", "on", "true", "1"]).map((s) => String(s).toLowerCase()),
+    );
+    const offWords = new Set(
+      (cmdDef?.offValues || ["关", "关闭", "off", "false", "0"]).map((s) => String(s).toLowerCase()),
+    );
+    const lower = token.toLowerCase();
+    let enabled = null;
+    if (onWords.has(lower) || onWords.has(token)) enabled = true;
+    else if (offWords.has(lower) || offWords.has(token)) enabled = false;
+    if (enabled == null) {
+      fail(formatCompilerMessage("parallaxSetParseFail", { line: norm }), lineNo);
+    }
+    return { type: "parallaxSet", enabled };
   }
 
   function parseLayerCommand(compileType, norm, lineNo, fail, ctx) {
@@ -1945,6 +1986,10 @@
 
     if (compileType === "sceneCameraStop") {
       return parseSceneCameraStop(norm, lineNo, fail, ctx);
+    }
+
+    if (compileType === "parallaxSet") {
+      return parseParallaxSet(norm, lineNo, fail);
     }
 
     if (compileType === "layerHide" || compileType === "layerShow") {

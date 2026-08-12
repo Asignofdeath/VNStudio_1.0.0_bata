@@ -295,7 +295,7 @@
 
 
 
-      // 镜头预览需显示背景（UI 图层动画预览会清掉 bg，这里按 UI 编辑器 editorPreview 补回）
+      // 镜头预览：按 UI 编辑器 editorPreview 显示背景
 
       const scene = UICore.getEditorPreview(ui);
 

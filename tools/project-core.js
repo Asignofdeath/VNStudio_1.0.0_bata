@@ -217,6 +217,7 @@ function upsertSpriteEntry(resources, entry) {
   );
   if (idx >= 0) {
     normalized.id = resources.sprites[idx].id;
+    normalized.groupId = normalized.groupId || resources.sprites[idx].groupId || "";
     resources.sprites[idx] = normalized;
   } else {
     resources.sprites.push(normalized);
@@ -230,6 +231,7 @@ function upsertImageEntry(resources, entry) {
   const idx = resources.images.findIndex((img) => img.name === normalized.name);
   if (idx >= 0) {
     normalized.id = resources.images[idx].id;
+    normalized.groupId = normalized.groupId || resources.images[idx].groupId || "";
     resources.images[idx] = normalized;
   } else {
     resources.images.push(normalized);
@@ -245,6 +247,7 @@ function upsertAudioEntry(resources, entry) {
   );
   if (idx >= 0) {
     normalized.id = resources.audio[idx].id;
+    normalized.groupId = normalized.groupId || resources.audio[idx].groupId || "";
     resources.audio[idx] = normalized;
   } else {
     resources.audio.push(normalized);
@@ -258,6 +261,7 @@ function upsertVideoEntry(resources, entry) {
   const idx = resources.videos.findIndex((v) => v.name === normalized.name);
   if (idx >= 0) {
     normalized.id = resources.videos[idx].id;
+    normalized.groupId = normalized.groupId || resources.videos[idx].groupId || "";
     resources.videos[idx] = normalized;
   } else {
     resources.videos.push(normalized);
@@ -326,6 +330,7 @@ function upsertSpineCharacterEntry(resources, entry) {
   );
   if (idx >= 0) {
     normalized.id = resources.spineCharacters[idx].id;
+    normalized.groupId = normalized.groupId || resources.spineCharacters[idx].groupId || "";
     resources.spineCharacters[idx] = normalized;
   } else {
     resources.spineCharacters.push(normalized);
@@ -507,6 +512,11 @@ function deleteResource(payload) {
       const dir = path.join(gameRoot, ResourceCore.ASSET_DIRS.spine, removed.character);
       if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
     }
+  } else if (kind === "bgGroup" || kind === "backgroundGroup") {
+    const idx = resources.backgroundGroups.findIndex((g) => g.id === id || g.name === id);
+    if (idx === -1) throw new Error("资源不存在");
+    removed = resources.backgroundGroups.splice(idx, 1)[0];
+    // 背景组只引用 images[]，不删磁盘文件
   } else {
     throw new Error(`未知资源类型: ${kind}`);
   }
@@ -664,7 +674,8 @@ function createAnimation(folder, nameOrOptions) {
       opts.targetScreenId || AnimationCore.DEFAULT_UI_LAYER_SCREEN_ID,
     );
     if (!targetLayerId) throw new Error("UI 图层动画需要 targetLayerId");
-    const { ui } = readUi(folder);
+    // readUi 直接返回 ui 对象（不是 { ui }）
+    const ui = readUi(folder);
     if (!AnimationCore.isUiLayerAnimatable(targetLayerId, targetScreenId, ui)) {
       throw new Error(`暂不支持对该图层制作 UI 动画: ${targetScreenId}/${targetLayerId}`);
     }
@@ -1080,7 +1091,7 @@ function listTransitionEntriesForCompile(folder) {
 
 function listGameLayersForCompile(folder) {
   try {
-    const { ui } = readUi(folder);
+    const ui = readUi(folder);
     return UICore.listScriptGameLayers(ui);
   } catch {
     return [];
@@ -1542,6 +1553,175 @@ function buildScriptLanSkeletonForProject(folder, scriptName, locale) {
   return { ok: true, scriptName: name, locale: loc, sites: sites.length, baseHash };
 }
 
+const MAX_LAN_APPLY_ENTRIES = 80;
+
+/**
+ * 列出剧本可译点与现有译文（供 AI 翻译 Tool）。
+ * @param {{ folder: string, scriptName: string, locale: string, onlyMissing?: boolean }} options
+ */
+function listScriptLanSitesForProject({ folder, scriptName, locale, onlyMissing = false }) {
+  const name = String(scriptName || "").trim();
+  const loc = String(locale || "").trim();
+  if (!name) throw new Error("剧本名称不能为空");
+  if (!loc) throw new Error("缺少 locale");
+  if (!ScriptLocale.isLanLocale(loc)) {
+    throw new Error(`不支持的 locale: ${loc}（可选：${ScriptLocale.CONTENT_LOCALES.join(", ")}）`);
+  }
+
+  const src = readScriptSource(folder, name);
+  if (!src.exists) throw new Error(`缺少主本 文本/${name}.script.txt`);
+
+  const meta = buildScriptCompileMeta(folder, name);
+  const compiled = compileSafe(src.text, meta);
+  if (!compiled.ok) throw new Error(compiled.error || "主本编译失败");
+
+  const sites = ScriptLocale.scanTranslatableSites(compiled.script);
+  const baseHash = ScriptLocale.structuralFingerprint(compiled.script);
+  const lan = readScriptLan(folder, name, loc);
+  let currentMap = new Map();
+  let fileBaseHash = "";
+  if (lan.exists && lan.text != null) {
+    const parsed = ScriptLocale.parseScriptLanFile(lan.text);
+    currentMap = parsed.entries instanceof Map ? parsed.entries : new Map();
+    fileBaseHash = parsed.baseHash || "";
+  }
+
+  let rows = sites.map((site) => {
+    const current = currentMap.has(site.ref) ? String(currentMap.get(site.ref) ?? "") : "";
+    const missing = !trimStrLan(current);
+    return {
+      ref: site.ref,
+      kind: site.kind,
+      default: site.default,
+      current,
+      line: site.line,
+      missing,
+    };
+  });
+  const missingCount = rows.filter((r) => r.missing).length;
+  if (onlyMissing) rows = rows.filter((r) => r.missing);
+
+  return {
+    ok: true,
+    scriptName: name,
+    locale: loc,
+    lanExists: !!lan.exists,
+    lanPath: ScriptLocale.scriptLanRelPath(name, loc),
+    baseHash,
+    fileBaseHash: fileBaseHash || null,
+    hashMismatch: !!(fileBaseHash && fileBaseHash !== baseHash),
+    siteCount: sites.length,
+    missingCount,
+    returnedCount: rows.length,
+    sites: rows,
+  };
+}
+
+function trimStrLan(v) {
+  return String(v ?? "").trim();
+}
+
+/**
+ * 按 ref 合并写入译本（不手写 lan 格式）。
+ * @param {{ folder: string, scriptName: string, locale: string, entries: Array<{ref:string,text?:string}>, merge?: boolean, syncI18n?: boolean }} options
+ */
+function applyScriptLanEntriesForProject({
+  folder,
+  scriptName,
+  locale,
+  entries,
+  merge = true,
+  syncI18n = true,
+}) {
+  const name = String(scriptName || "").trim();
+  const loc = String(locale || "").trim();
+  if (!name) throw new Error("剧本名称不能为空");
+  if (!loc) throw new Error("缺少 locale");
+  if (!ScriptLocale.isLanLocale(loc)) {
+    throw new Error(`不支持的 locale: ${loc}（可选：${ScriptLocale.CONTENT_LOCALES.join(", ")}）`);
+  }
+  if (!Array.isArray(entries) || !entries.length) {
+    throw new Error("缺少 entries");
+  }
+  if (entries.length > MAX_LAN_APPLY_ENTRIES) {
+    throw new Error(`单次 entries 最多 ${MAX_LAN_APPLY_ENTRIES} 条，请分批 apply_script_lan`);
+  }
+
+  const src = readScriptSource(folder, name);
+  if (!src.exists) throw new Error(`缺少主本 文本/${name}.script.txt`);
+
+  const meta = buildScriptCompileMeta(folder, name);
+  const compiled = compileSafe(src.text, meta);
+  if (!compiled.ok) throw new Error(compiled.error || "主本编译失败");
+
+  const sites = ScriptLocale.scanTranslatableSites(compiled.script);
+  const baseHash = ScriptLocale.structuralFingerprint(compiled.script);
+  const validRefs = new Set(sites.map((s) => s.ref));
+
+  const patch = new Map();
+  const unknownRefs = [];
+  for (const item of entries) {
+    const ref = String(item?.ref || "").trim();
+    if (!ref) continue;
+    if (!validRefs.has(ref)) {
+      unknownRefs.push(ref);
+      continue;
+    }
+    patch.set(ref, item.text == null ? "" : String(item.text));
+  }
+  if (unknownRefs.length) {
+    const err = new Error(`含有未知引用：${unknownRefs.join(", ")}`);
+    err.unknownRefs = unknownRefs;
+    throw err;
+  }
+  if (!patch.size) throw new Error("entries 中无有效 ref");
+
+  const merged = new Map();
+  if (merge !== false) {
+    const lan = readScriptLan(folder, name, loc);
+    if (lan.exists && lan.text != null) {
+      const parsed = ScriptLocale.parseScriptLanFile(lan.text);
+      for (const [ref, text] of parsed.entries || []) {
+        if (validRefs.has(ref)) merged.set(ref, text);
+      }
+    }
+  }
+  for (const [ref, text] of patch) {
+    merged.set(ref, text);
+  }
+
+  // 保证所有可译点都有条目（缺的留空 = 回退主本）
+  for (const site of sites) {
+    if (!merged.has(site.ref)) merged.set(site.ref, "");
+  }
+
+  const toSave = ScriptLocale.entriesForLanSave(sites, merged);
+  const text = ScriptLocale.serializeScriptLanFile(
+    { scriptId: name, locale: loc, baseHash },
+    toSave,
+  );
+  const written = writeScriptLan(folder, name, loc, text);
+
+  let sync = null;
+  if (syncI18n !== false) {
+    const gameRoot = resolveProjectDir(folder);
+    sync = syncScriptLocaleOutputs(gameRoot, name, compiled.script);
+  }
+
+  const validation = ScriptLocale.validateLanEntries(sites, toSave);
+  return {
+    ok: true,
+    scriptName: name,
+    locale: loc,
+    path: written.path,
+    baseHash,
+    applied: patch.size,
+    missingCount: validation.missingRefs.length,
+    siteCount: sites.length,
+    syncWarnings: sync?.warnings || [],
+  };
+}
+
 function compileScriptOnline({ folder, scriptName, text, saveSource = true }) {
   const gameRoot = resolveProjectDir(folder);
   const name = String(scriptName || "").trim();
@@ -1757,6 +1937,42 @@ function addExpression(folder, name) {
   if (proj.expressions.includes(trimmed)) throw new Error("该表情已存在");
 
   proj.expressions.push(trimmed);
+  proj.lastEdited = new Date().toLocaleDateString("zh-CN");
+  writeProjectJson(folder, proj);
+
+  return { expressions: proj.expressions };
+}
+
+function removeCharacter(folder, name) {
+  const trimmed = String(name || "").trim();
+  if (!trimmed) throw new Error("角色名不能为空");
+
+  const proj = readProjectJson(folder);
+  if (!proj) throw new Error(`项目不存在: ${folder}`);
+
+  if (!Array.isArray(proj.characters)) proj.characters = [];
+  const idx = proj.characters.indexOf(trimmed);
+  if (idx === -1) throw new Error("该角色不存在");
+
+  proj.characters.splice(idx, 1);
+  proj.lastEdited = new Date().toLocaleDateString("zh-CN");
+  writeProjectJson(folder, proj);
+
+  return { characters: proj.characters };
+}
+
+function removeExpression(folder, name) {
+  const trimmed = String(name || "").trim();
+  if (!trimmed) throw new Error("表情名不能为空");
+
+  const proj = readProjectJson(folder);
+  if (!proj) throw new Error(`项目不存在: ${folder}`);
+
+  if (!Array.isArray(proj.expressions)) proj.expressions = [];
+  const idx = proj.expressions.indexOf(trimmed);
+  if (idx === -1) throw new Error("该表情不存在");
+
+  proj.expressions.splice(idx, 1);
   proj.lastEdited = new Date().toLocaleDateString("zh-CN");
   writeProjectJson(folder, proj);
 
@@ -2284,6 +2500,8 @@ module.exports = {
   compileAllScripts,
   addCharacter,
   addExpression,
+  removeCharacter,
+  removeExpression,
   readFlowGraph,
   writeFlowGraph,
   syncFlowJumps,
@@ -2295,6 +2513,8 @@ module.exports = {
   readScriptLan,
   writeScriptLan,
   buildScriptLanSkeletonForProject,
+  listScriptLanSitesForProject,
+  applyScriptLanEntriesForProject,
   syncScriptLocaleOutputs,
   createScriptEntry,
   renameScriptEntry,

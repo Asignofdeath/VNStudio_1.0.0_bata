@@ -291,60 +291,8 @@
       if (this._systemBgEl) this._systemBgEl.hidden = true;
     }
 
-    _showSystemBackgroundImage(cmd) {
-      const name = String(cmd?.desc ?? "").trim();
-      const assetFile = String(cmd?.assetFile ?? "").trim();
-      if (!this.imageLayer || !name || !assetFile) {
-        this._hideSystemBackgroundImage();
-        return;
-      }
-
-      const bgId = UICore.SYSTEM_BG_IMAGE_ID;
-      let el = this._systemBgEl;
-      if (!el) {
-        el = this.imageLayer.querySelector(`.ui-image[data-image-id="${bgId}"]`);
-      }
-      if (!el) {
-        el = document.createElement("div");
-        el.className = "ui-image";
-        el.dataset.imageId = bgId;
-        const img = document.createElement("img");
-        img.className = "ui-image__img";
-        el.appendChild(img);
-        this.imageLayer.insertBefore(el, this.imageLayer.firstChild);
-      }
-      this._systemBgEl = el;
-      el.dataset.imageAsset = name;
-      const img = el.querySelector(".ui-image__img");
-      if (img) {
-        img.alt = name;
-        img.src = assetFile;
-      }
-      el.hidden = false;
-    }
-
     setBackground(input) {
-      const desc =
-        input && typeof input === "object"
-          ? String(input.desc ?? "").trim()
-          : String(input ?? "").trim();
-      const assetFile =
-        input && typeof input === "object"
-          ? String(input.assetFile ?? "").trim()
-          : "";
-
-      if (assetFile) {
-        if (this.bgLabel) this.bgLabel.textContent = desc;
-        if (this.bgImage) {
-          this.bgImage.hidden = true;
-          this.bgImage.removeAttribute("src");
-          this.bgImage.removeAttribute("data-bg-asset");
-        }
-        if (this.bgPlaceholder) this.bgPlaceholder.style.background = "#0a0e12";
-        this._showSystemBackgroundImage({ desc, assetFile });
-        return;
-      }
-
+      // 背景组走基类 #bg-layer 平面渲染；隐藏旧 img_bg
       this._hideSystemBackgroundImage();
       super.setBackground(input);
     }

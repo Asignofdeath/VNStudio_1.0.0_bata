@@ -26,6 +26,8 @@
 
 2. **不做旧数据迁移**：无 `version: 3` 或格式非法时，`read()` 回退默认值；`normalize()` 对显式传入的非法对象抛错。
 
+3. **会话态不落盘**：`autoMode` / `skipMode` 只存在于当前页面会话（内存）。刷新或重新进入游戏一律关闭。持久化仅含语言与音量、文字速度。磁盘上若仍有旧字段会被忽略，并在下次 `write`/`patch` 时剔除。
+
 
 
 ---
@@ -33,6 +35,10 @@
 
 
 ## 设置 Schema（v3）
+
+
+
+运行时完整对象：
 
 
 
@@ -60,23 +66,47 @@
 
 
 
+`localStorage` 实际写入（无 auto / skip）：
+
+
+
+```json
+
+{
+
+  "version": 3,
+
+  "locale": "zh",
+
+  "bgmVolume": 80,
+
+  "seVolume": 80,
+
+  "textSpeed": 5
+
+}
+
+```
+
+
+
 | 字段 | 类型 | 范围 | 说明 |
 
 |------|------|------|------|
 
 | `version` | number | 固定 `3` | Schema 版本 |
 
-| `locale` | string | 见项目 `SUPPORTED_LOCALES`（`_template` 为 `zh` / `en` / `ja` / `ru`） | 玩家界面语言 |
+| `locale` | string | 见项目 `SUPPORTED_LOCALES`（`_template` 为 `zh` / `en` / `ja` / `ru`） | 玩家界面语言（持久化） |
 
-| `bgmVolume` | number | 0–100 | BGM 音量百分比 |
+| `bgmVolume` | number | 0–100 | BGM 音量百分比（持久化） |
 
-| `seVolume` | number | 0–100 | 音效音量百分比 |
+| `seVolume` | number | 0–100 | 音效音量百分比（持久化） |
 
-| `textSpeed` | number | 1–10 | 文字速度档位（1 最慢，10 最快） |
+| `textSpeed` | number | 1–10 | 文字速度档位（1 最慢，10 最快；持久化） |
 
-| `autoMode` | boolean | — | 自动播放 |
+| `autoMode` | boolean | — | 自动播放（**仅会话**；跳过优先于自动，见 engine） |
 
-| `skipMode` | string | `off` / `all` / `read` | 跳过模式：关闭 / 全部 / 仅已读 |
+| `skipMode` | string | `off` / `all` / `read` | 跳过模式（**仅会话**）：关闭 / 全部 / 仅已读 |
 
 
 
@@ -275,6 +305,8 @@ const VNSettings = require("./settings-core.js");
 const s = VNSettings.patch({ bgmVolume: 50, autoMode: true, skipMode: "read" });
 
 console.log(s.bgmVolume); // 50
+
+console.log(s.autoMode); // true（本会话有效；不会写入 localStorage）
 
 console.log(VNSettings.textSpeedToCharDelayMs(10)); // 0
 

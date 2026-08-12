@@ -41,7 +41,8 @@
 
 | 用户可能说                 | VN Studio 中对应                          |
 | --------------------- | -------------------------------------- |
-| 章节 / 幕 / 场景文件         | `文本/*.script.txt` 剧本                   |
+| 章节 / 幕 / 场景文件         | `文本/*.script.txt` **主本**                   |
+| 译本 / lan / 多语言台词       | `文本/*.<locale>.script.lan.txt`（用译本 Tool，见 script-locale.md） |
 | 路线 / 结局 / 分支          | Flow 导图节点与选择分支（`flow.json`）            |
 | 好感度 / 点数 / flag       | `project.json` 中声明的**变量**（`variables`） |
 | CG / 差分 / 立绘          | `resources.json` 登记的角色表情、背景、图片资源       |

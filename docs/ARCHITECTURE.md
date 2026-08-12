@@ -15,7 +15,7 @@ Wheel of Fate — VN Studio 的模块地图、数据流向与开发入口指南�
 | `script-editor.html` | `js/script-editor.js` | 剧本编辑器，指令补全，编译与跃进调试 |
 | `flow.html` | `js/flow-editor.js` | 剧本导图，节点画布、分支连线、双向脚本同步 |
 | `animation-editor.html` | `js/animation-editor.js` | 关键帧动画，时间轴、片段、缓动曲线 |
-| `screen-effect-editor.html` | `js/screen-effect-editor.js` | 画面效果，调色/风格化/抖动/遮罩/粒子 |
+| `screen-effect-editor.html` | `js/screen-effect-editor.js` | 画面效果，调色/风格化/抖动/遮罩/材质贴图/粒子 |
 | `ui-editor.html` | `js/ui-editor.js` | UI 界面编辑器，图层拖拽、坐标面板 |
 | `resources-panel.html` | `js/resources-panel.js` | 资源管理，立绘/图片/BGM/音效上传与登记 |
 | `variables-panel.html` | `js/variables-panel.js` | 变量管理，key/bool/int/double 声明与同步 |

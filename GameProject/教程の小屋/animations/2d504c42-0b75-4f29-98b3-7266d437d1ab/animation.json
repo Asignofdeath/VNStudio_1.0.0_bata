@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "kind": "fullscreen",
+  "duration": 10,
+  "fps": 30,
+  "tracks": [
+    {
+      "id": "914de631-8e4f-49d2-8cb2-c6b4d4fb92e6",
+      "clips": [
+        {
+          "id": "8fbfb41b-e25b-4554-a706-b70c62d06c60",
+          "assetId": "img_1785115030446_tofnt",
+          "start": 0,
+          "duration": 3,
+          "keyframes": [
+            {
+              "time": 0,
+              "x": 760,
+              "y": 390,
+              "w": 400,
+              "h": 300,
+              "rotation": 0,
+              "opacity": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

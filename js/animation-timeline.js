@@ -14,7 +14,7 @@
   const DEFAULT_PX_PER_SEC = 80;
   const MIN_PX_PER_SEC = 12;
   const MAX_PX_PER_SEC = 960;
-  const SNAP_SEC = 0.1;
+  const SNAP_SEC = 0.001;
   const RULER_NICE_STEPS = [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
 
   function snapTime(time) {

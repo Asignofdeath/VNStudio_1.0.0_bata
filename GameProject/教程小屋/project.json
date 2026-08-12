@@ -1,0 +1,19 @@
+{
+  "id": "game_1785125831948",
+  "name": "教程小屋",
+  "tagline": "",
+  "description": "",
+  "version": "0.1.0",
+  "scripts": [
+    "房间"
+  ],
+  "characters": [
+    "羽月 莉可",
+    "星宫 亚亚"
+  ],
+  "expressions": [
+    "普通"
+  ],
+  "variables": [],
+  "lastEdited": "2026/8/12"
+}

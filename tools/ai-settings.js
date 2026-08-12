@@ -175,7 +175,10 @@ function writeAiSettings(partial = {}) {
       partial.contextWindow != null
         ? parseContextWindow(partial.contextWindow)
         : current.contextWindow,
-    modelContextWindows: current.modelContextWindows,
+    modelContextWindows:
+      partial.modelContextWindows != null
+        ? normalizeModelContextWindows(partial.modelContextWindows)
+        : current.modelContextWindows,
   };
 
   if (partial.apiKey != null && String(partial.apiKey).trim()) {

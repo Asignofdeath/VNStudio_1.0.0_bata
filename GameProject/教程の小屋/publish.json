@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "gameName": "教程の小屋",
+  "gameVersion": "0.1.0",
+  "icon": "",
+  "staff": {
+    "planning": "",
+    "art": "",
+    "music": "",
+    "script": "",
+    "programming": ""
+  },
+  "splash": {
+    "mode": "none",
+    "videoFile": "",
+    "skippable": true
+  }
+}

@@ -67,6 +67,16 @@
       return iframe.contentDocument;
     }
 
+    /** 变换框叠层与 iframe 同步 scale，避免只露出一条黄边 */
+    function layoutUiOverlay(scale) {
+      const overlay = els.previewScaler?.querySelector(".ae-preview-overlay-ui");
+      if (!overlay) return;
+      overlay.style.width = `${AnimationCore.CANVAS_W}px`;
+      overlay.style.height = `${AnimationCore.CANVAS_H}px`;
+      overlay.style.transform = `scale(${scale})`;
+      overlay.style.transformOrigin = "top left";
+    }
+
     function layoutPreview() {
       const vp = els.previewViewport;
       const scaler = els.previewScaler;
@@ -85,6 +95,7 @@
       frame.style.height = `${AnimationCore.CANVAS_H}px`;
       frame.style.transform = `scale(${scale})`;
       frame.style.transformOrigin = "top left";
+      layoutUiOverlay(scale);
     }
 
     function render() {
@@ -114,25 +125,41 @@
       const doc = ensurePreviewFrame(targetScreenId);
       if (!doc) return;
 
-      const visibleLayerIds = AnimationCore.listUiAnimatableLayerIdsForScreen(
+      const allAnimatable = AnimationCore.listUiAnimatableLayerIdsForScreen(
         targetScreenId,
         ui,
       );
-      UiPreviewHost.applyPreview(doc, {
-        ui,
-        screenId: targetScreenId,
+      // 预览只保留：目标层 + 系统 UI 层；其它立绘/图片层不显示
+      const scriptIds = new Set(AnimationCore.UI_SCRIPT_LAYER_IDS || []);
+      const visibleLayerIds = allAnimatable.filter(
+        (id) => id === targetLayerId || scriptIds.has(id),
+      );
+      const previewOpts = {
         imageResolver: getImageResolver?.(),
         registry: getRegistry?.(),
         assetUrl: getAssetUrl,
+      };
+
+      UiPreviewHost.applyPreview(doc, {
+        ui,
+        screenId: targetScreenId,
         targetLayerId,
         visibleLayerIds,
+        ...previewOpts,
       });
+
+      // applyPreview 会清掉 bg；游戏内预览按 editorPreview 补回
+      if (UICore.screenUsesGameRuntime(targetScreenId)) {
+        const scene = UICore.getEditorPreview(ui);
+        UiPreviewHost.applyPreviewSceneBackground(doc, ui, scene, previewOpts);
+      }
 
       const targetEl = UiPreviewHost.getLayerElement(doc, targetLayerId, targetScreenId, ui);
       if (targetEl) {
         UiPreviewHost.applyLayerMotion(targetEl, sampled);
       }
 
+      layoutUiOverlay(displayScale);
       onAfterRender?.();
     }
 

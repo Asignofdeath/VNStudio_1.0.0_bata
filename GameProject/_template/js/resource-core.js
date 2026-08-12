@@ -1,8 +1,10 @@
 /**
  * 游戏资源注册表与名称解析 — 浏览器 + Node 共用
  *
- * 立绘 / 图片 / BGM / SE：剧本用可读名称，注册表映射到 assets/ 相对路径。
- * [背景：名称] 与 [图片打开：名称] 均解析 images[]。
+ * 立绘 / 图片 / 视频 / BGM / SE / 语音：剧本用可读名称，注册表映射到 assets/ 相对路径。
+ * [背景：名称] 解析 backgroundGroups[]（多层背景组）；平面图引用 images[].name。
+ * [图片打开：名称] 解析 images[]。
+ * [视频播放：名称] 解析 videos[]。
  */
 (function (root, factory) {
   const api = factory();
@@ -20,6 +22,7 @@
     sprite: "assets/sprite",
     spine: "assets/spine",
     img: "assets/img",
+    video: "assets/video",
     bgm: "assets/audio/bgm",
     se: "assets/audio/se",
     voice: "assets/audio/voice",
@@ -33,6 +36,19 @@
 
   const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
   const AUDIO_EXTS = new Set([".mp3", ".ogg", ".wav", ".m4a", ".aac"]);
+  const VIDEO_EXTS = new Set([".mp4", ".webm", ".mov", ".avi", ".mkv"]);
+
+  /** 资源面板分组 Tab（与 resources-panel activeTab 一致） */
+  const RESOURCE_GROUP_TABS = [
+    "sprite",
+    "spine",
+    "image",
+    "bgGroup",
+    "video",
+    "bgm",
+    "se",
+    "voice",
+  ];
 
   function newResourceId(prefix) {
     return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -56,7 +72,94 @@
       sprites: [],
       spineCharacters: [],
       images: [],
+      videos: [],
       audio: [],
+      backgroundGroups: [],
+      resourceGroups: normalizeResourceGroups({}),
+    };
+  }
+
+  function normalizeGroupId(value) {
+    return trimName(value);
+  }
+
+  function normalizeResourceGroup(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const name = trimName(raw.name);
+    if (!name) return null;
+    return {
+      id: trimName(raw.id) || newResourceId("rg"),
+      name,
+      parentId: normalizeGroupId(raw.parentId),
+    };
+  }
+
+  function normalizeResourceGroups(raw) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    const store = {};
+    for (const tab of RESOURCE_GROUP_TABS) {
+      const list = [];
+      const seen = new Set();
+      for (const item of Array.isArray(src[tab]) ? src[tab] : []) {
+        const group = normalizeResourceGroup(item);
+        if (!group || seen.has(group.id)) continue;
+        seen.add(group.id);
+        list.push(group);
+      }
+      const ids = new Set(list.map((g) => g.id));
+      for (const group of list) {
+        if (group.parentId && !ids.has(group.parentId)) group.parentId = "";
+        if (group.parentId === group.id) group.parentId = "";
+      }
+      list.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+      store[tab] = list;
+    }
+    return store;
+  }
+
+  function sanitizeItemGroupId(groupId, groups) {
+    const id = normalizeGroupId(groupId);
+    if (!id) return "";
+    const ids = new Set((groups || []).map((g) => g.id));
+    return ids.has(id) ? id : "";
+  }
+
+  function normalizeBgGroupLayer(raw, index) {
+    if (!raw || typeof raw !== "object") return null;
+    const id = trimName(raw.id) || `layer_${index + 1}`;
+    const assetName = trimName(raw.assetName || raw.image || raw.name);
+    if (!assetName) return null;
+    const z = Number(raw.z);
+    const depth = Number(raw.depth);
+    return {
+      id,
+      assetName,
+      z: Number.isFinite(z) ? z : index,
+      depth: Number.isFinite(depth) ? depth : 1,
+    };
+  }
+
+  function normalizeBackgroundGroup(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const name = trimName(raw.name);
+    if (!name) return null;
+    const layersIn = Array.isArray(raw.layers) ? raw.layers : [];
+    const layers = [];
+    const seenIds = new Set();
+    layersIn.forEach((item, i) => {
+      const layer = normalizeBgGroupLayer(item, i);
+      if (!layer || seenIds.has(layer.id)) return;
+      seenIds.add(layer.id);
+      layers.push(layer);
+    });
+    if (!layers.length) return null;
+    layers.sort((a, b) => a.z - b.z || a.id.localeCompare(b.id, "zh-CN"));
+    return {
+      id: trimName(raw.id) || newResourceId("bg"),
+      name,
+      layers,
+      note: trimName(raw.note),
+      groupId: normalizeGroupId(raw.groupId),
     };
   }
 
@@ -72,6 +175,7 @@
       expression,
       file,
       note: trimName(raw.note),
+      groupId: normalizeGroupId(raw.groupId),
     };
   }
 
@@ -85,6 +189,7 @@
       name,
       file,
       note: trimName(raw.note),
+      groupId: normalizeGroupId(raw.groupId),
     };
   }
 
@@ -106,6 +211,24 @@
       file,
       loop,
       note: trimName(raw.note),
+      groupId: normalizeGroupId(raw.groupId),
+    };
+  }
+
+  function normalizeVideo(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const name = trimName(raw.name);
+    const file = normalizeFilePath(raw.file);
+    if (!name || !file) return null;
+    const loop =
+      raw.loop === true || raw.loop === "true" || raw.loop === 1 || raw.loop === "1";
+    return {
+      id: trimName(raw.id) || newResourceId("vid"),
+      name,
+      file,
+      loop,
+      note: trimName(raw.note),
+      groupId: normalizeGroupId(raw.groupId),
     };
   }
 
@@ -121,10 +244,14 @@
     const sprites = [];
     const spineCharacters = normalizeSpineCharactersList(raw.spineCharacters);
     const images = [];
+    const videos = [];
     const audio = [];
+    const backgroundGroups = [];
     const seenSprite = new Set();
     const seenImage = new Set();
+    const seenVideo = new Set();
     const seenAudio = new Set();
+    const seenBgGroup = new Set();
 
     for (const item of Array.isArray(raw.sprites) ? raw.sprites : []) {
       const sp = normalizeSprite(item);
@@ -142,6 +269,13 @@
       images.push(img);
     }
 
+    for (const item of Array.isArray(raw.videos) ? raw.videos : []) {
+      const vid = normalizeVideo(item);
+      if (!vid || seenVideo.has(vid.name)) continue;
+      seenVideo.add(vid.name);
+      videos.push(vid);
+    }
+
     for (const item of Array.isArray(raw.audio) ? raw.audio : []) {
       const aud = normalizeAudio(item);
       if (!aud) continue;
@@ -151,22 +285,57 @@
       audio.push(aud);
     }
 
+    for (const item of Array.isArray(raw.backgroundGroups) ? raw.backgroundGroups : []) {
+      const group = normalizeBackgroundGroup(item);
+      if (!group || seenBgGroup.has(group.name)) continue;
+      seenBgGroup.add(group.name);
+      backgroundGroups.push(group);
+    }
+
     sprites.sort((a, b) => {
       const c = a.character.localeCompare(b.character, "zh-CN");
       return c !== 0 ? c : a.expression.localeCompare(b.expression, "zh-CN");
     });
     images.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+    videos.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
     audio.sort((a, b) => {
       const k = a.kind.localeCompare(b.kind);
       return k !== 0 ? k : a.name.localeCompare(b.name, "zh-CN");
     });
+    backgroundGroups.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+
+    const resourceGroups = normalizeResourceGroups(raw.resourceGroups);
+    const tabGroups = (tab) => resourceGroups[tab] || [];
+
+    for (const sp of sprites) {
+      sp.groupId = sanitizeItemGroupId(sp.groupId, tabGroups("sprite"));
+    }
+    for (const img of images) {
+      img.groupId = sanitizeItemGroupId(img.groupId, tabGroups("image"));
+    }
+    for (const vid of videos) {
+      vid.groupId = sanitizeItemGroupId(vid.groupId, tabGroups("video"));
+    }
+    for (const aud of audio) {
+      const tab = aud.kind === "bgm" ? "bgm" : aud.kind === "se" ? "se" : "voice";
+      aud.groupId = sanitizeItemGroupId(aud.groupId, tabGroups(tab));
+    }
+    for (const bg of backgroundGroups) {
+      bg.groupId = sanitizeItemGroupId(bg.groupId, tabGroups("bgGroup"));
+    }
+    for (const spine of spineCharacters) {
+      spine.groupId = sanitizeItemGroupId(spine.groupId, tabGroups("spine"));
+    }
 
     return {
       version: RESOURCE_VERSION,
       sprites,
       spineCharacters,
       images,
+      videos,
       audio,
+      backgroundGroups,
+      resourceGroups,
     };
   }
 
@@ -201,8 +370,34 @@
     return null;
   }
 
+  /**
+   * 解析背景组。返回 { name, layers: [{ id, assetName, assetFile, z, depth }] }。
+   * 不回退到单张 images[]。
+   */
   function resolveBackground(registry, desc) {
-    return resolveImage(registry, desc);
+    const n = trimName(desc);
+    if (!n) return null;
+    const reg = normalizeRegistry(registry);
+    const group = (reg.backgroundGroups || []).find((g) => g.name === n);
+    if (!group) return null;
+    const layers = [];
+    for (const layer of group.layers) {
+      const img = reg.images.find((item) => item.name === layer.assetName);
+      if (!img) continue;
+      layers.push({
+        id: layer.id,
+        assetName: layer.assetName,
+        assetFile: img.file,
+        z: layer.z,
+        depth: layer.depth,
+      });
+    }
+    if (!layers.length) return null;
+    return {
+      id: group.id,
+      name: group.name,
+      layers,
+    };
   }
 
   function resolveSprite(registry, character, expression) {
@@ -256,8 +451,31 @@
     };
   }
 
+  function resolveVideo(registry, name) {
+    const n = trimName(name);
+    if (!n) return null;
+    const reg = normalizeRegistry(registry);
+    const item = reg.videos.find((v) => v.name === n);
+    if (!item) return null;
+    return {
+      id: item.id,
+      name: item.name,
+      file: item.file,
+      loop: item.loop,
+    };
+  }
+
   function listBackgroundNames(registry) {
-    return listImageNames(registry);
+    return normalizeRegistry(registry).backgroundGroups.map((g) => g.name);
+  }
+
+  function listBackgroundGroups(registry) {
+    return normalizeRegistry(registry).backgroundGroups.map((g) => ({
+      id: g.id,
+      name: g.name,
+      layers: g.layers.map((l) => ({ ...l })),
+      note: g.note,
+    }));
   }
 
   function listSpritePairs(registry) {
@@ -269,6 +487,10 @@
 
   function listImageNames(registry) {
     return normalizeRegistry(registry).images.map((img) => img.name);
+  }
+
+  function listVideoNames(registry) {
+    return normalizeRegistry(registry).videos.map((v) => v.name);
   }
 
   function listAudioNames(registry, kind) {
@@ -302,14 +524,17 @@
     const refs = {
       sprites: new Set(),
       images: new Set(),
+      backgroundGroups: new Set(),
       bgm: new Set(),
       se: new Set(),
       voice: new Set(),
+      videos: new Set(),
     };
 
     walkCommands(steps, (cmd) => {
-      if (cmd.type === "bg" && cmd.desc) refs.images.add(trimName(cmd.desc));
+      if (cmd.type === "bg" && cmd.desc) refs.backgroundGroups.add(trimName(cmd.desc));
       if (cmd.type === "imageShow" && cmd.desc) refs.images.add(trimName(cmd.desc));
+      if (cmd.type === "video" && cmd.desc) refs.videos.add(trimName(cmd.desc));
       if (cmd.type === "say" && cmd.voice) refs.voice.add(trimName(cmd.voice));
       if (
         (cmd.type === "spriteShow" || cmd.type === "spriteChange") &&
@@ -328,9 +553,11 @@
         return { character, expression };
       }),
       images: [...refs.images],
+      backgroundGroups: [...refs.backgroundGroups],
       bgm: [...refs.bgm],
       se: [...refs.se],
       voice: [...refs.voice],
+      videos: [...refs.videos],
     };
   }
 
@@ -339,14 +566,19 @@
     const warnings = [];
 
     if (cmd.type === "bg") {
-      const hit = resolveImage(registry, cmd.desc);
-      if (hit) out.assetFile = hit.file;
-      else if (trimName(cmd.desc)) {
+      delete out.assetFile;
+      delete out.layers;
+      const hit = resolveBackground(registry, cmd.desc);
+      if (hit) {
+        out.layers = hit.layers.map((l) => ({ ...l }));
+        // 转场兼容：保留首层文件作单图快照回退
+        out.assetFile = hit.layers[0]?.assetFile || "";
+      } else if (trimName(cmd.desc)) {
         warnings.push({
-          kind: "image",
+          kind: "backgroundGroup",
           ref: cmd.desc,
           line: cmd.line ?? null,
-          message: `未找到图片资源「${cmd.desc}」`,
+          message: `未找到背景组「${cmd.desc}」`,
         });
       }
     }
@@ -424,6 +656,21 @@
             message: `未找到语音资源「${cmd.voice}」`,
           });
         }
+      }
+    }
+
+    if (cmd.type === "video") {
+      const hit = resolveVideo(registry, cmd.desc);
+      if (hit) {
+        out.assetFile = hit.file;
+        out.loop = out.loop ?? hit.loop;
+      } else if (trimName(cmd.desc)) {
+        warnings.push({
+          kind: "video",
+          ref: cmd.desc,
+          line: cmd.line ?? null,
+          message: `未找到视频资源「${cmd.desc}」`,
+        });
       }
     }
 
@@ -507,6 +754,21 @@
         missing.push({ kind: "image", ref: name });
       }
     }
+    for (const name of refs.backgroundGroups || []) {
+      const group = (reg.backgroundGroups || []).find((g) => g.name === name);
+      if (!group) {
+        missing.push({ kind: "backgroundGroup", ref: name });
+        continue;
+      }
+      for (const layer of group.layers) {
+        if (!reg.images.some((img) => img.name === layer.assetName)) {
+          missing.push({
+            kind: "backgroundGroupLayer",
+            ref: `${name} / ${layer.id} → ${layer.assetName}`,
+          });
+        }
+      }
+    }
     for (const name of refs.bgm) {
       if (!reg.audio.some((a) => a.kind === "bgm" && a.name === name)) {
         missing.push({ kind: "bgm", ref: name });
@@ -522,8 +784,176 @@
         missing.push({ kind: "voice", ref: name });
       }
     }
+    for (const name of refs.videos) {
+      if (!reg.videos.some((v) => v.name === name)) {
+        missing.push({ kind: "video", ref: name });
+      }
+    }
 
     return missing;
+  }
+
+  function upsertBackgroundGroup(registry, entry) {
+    const reg = normalizeRegistry(registry);
+    const normalized = normalizeBackgroundGroup(entry);
+    if (!normalized) throw new Error("背景组无效：需要名称与至少一层平面");
+    const idx = reg.backgroundGroups.findIndex(
+      (g) => g.name === normalized.name || (normalized.id && g.id === normalized.id),
+    );
+    if (idx >= 0) {
+      normalized.id = reg.backgroundGroups[idx].id;
+      normalized.groupId = normalized.groupId || reg.backgroundGroups[idx].groupId || "";
+      reg.backgroundGroups[idx] = normalized;
+    } else {
+      reg.backgroundGroups.push(normalized);
+    }
+    reg.backgroundGroups.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+    return { registry: reg, group: normalized };
+  }
+
+  function removeBackgroundGroup(registry, idOrName) {
+    const reg = normalizeRegistry(registry);
+    const key = trimName(idOrName);
+    const idx = reg.backgroundGroups.findIndex((g) => g.id === key || g.name === key);
+    if (idx < 0) return { registry: reg, removed: null };
+    const removed = reg.backgroundGroups.splice(idx, 1)[0];
+    return { registry: reg, removed };
+  }
+
+  function getResourceGroups(registry, tab) {
+    const reg = normalizeRegistry(registry);
+    const key = trimName(tab);
+    return [...(reg.resourceGroups?.[key] || [])];
+  }
+
+  function getRegistryItemsForTab(registry, tab) {
+    const reg = normalizeRegistry(registry);
+    return listRegistryItemsForTab(reg, tab);
+  }
+
+  function listRegistryItemsForTab(reg, tab) {
+    const key = trimName(tab);
+    if (key === "sprite") return reg.sprites;
+    if (key === "spine") return reg.spineCharacters || [];
+    if (key === "image") return reg.images;
+    if (key === "bgGroup") return reg.backgroundGroups || [];
+    if (key === "video") return reg.videos || [];
+    if (key === "bgm") return reg.audio.filter((a) => a.kind === "bgm");
+    if (key === "se") return reg.audio.filter((a) => a.kind === "se");
+    if (key === "voice") return reg.audio.filter((a) => a.kind === "voice");
+    return [];
+  }
+
+  function findRegistryItemInTab(reg, tab, itemId) {
+    const id = trimName(itemId);
+    if (!id) return null;
+    const key = trimName(tab);
+    if (key === "bgm" || key === "se" || key === "voice") {
+      return reg.audio.find((row) => row.id === id && row.kind === key) || null;
+    }
+    return listRegistryItemsForTab(reg, key).find((row) => row.id === id) || null;
+  }
+
+  function forEachRegistryItemInTab(reg, tab, fn) {
+    const key = trimName(tab);
+    if (key === "bgm" || key === "se" || key === "voice") {
+      for (const row of reg.audio) {
+        if (row.kind === key) fn(row);
+      }
+      return;
+    }
+    for (const row of listRegistryItemsForTab(reg, key)) fn(row);
+  }
+
+  function buildResourceGroupTree(groups) {
+    const byParent = new Map();
+    for (const group of groups || []) {
+      const parentKey = group.parentId || "";
+      if (!byParent.has(parentKey)) byParent.set(parentKey, []);
+      byParent.get(parentKey).push(group);
+    }
+    const out = [];
+    function walk(parentId, depth) {
+      const nodes = byParent.get(parentId || "") || [];
+      nodes.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+      for (const group of nodes) {
+        out.push({ group, depth });
+        walk(group.id, depth + 1);
+      }
+    }
+    walk("", 0);
+    return out;
+  }
+
+  function addResourceGroup(registry, tab, opts) {
+    const reg = normalizeRegistry(registry);
+    const key = trimName(tab);
+    if (!RESOURCE_GROUP_TABS.includes(key)) throw new Error("无效分组类型");
+    const options = opts && typeof opts === "object" ? opts : {};
+    const name = trimName(options.name);
+    if (!name) throw new Error("分组名称不能为空");
+    const groups = [...(reg.resourceGroups[key] || [])];
+    let parentId = normalizeGroupId(options.parentId);
+    if (parentId && !groups.some((g) => g.id === parentId)) parentId = "";
+    const group = normalizeResourceGroup({ name, parentId });
+    if (!group) throw new Error("分组无效");
+    groups.push(group);
+    reg.resourceGroups[key] = groups;
+    return { registry: normalizeRegistry(reg), group };
+  }
+
+  function renameResourceGroup(registry, tab, groupId, name) {
+    const reg = normalizeRegistry(registry);
+    const key = trimName(tab);
+    const id = trimName(groupId);
+    const nextName = trimName(name);
+    if (!id || !nextName) throw new Error("分组名称不能为空");
+    const groups = reg.resourceGroups[key] || [];
+    const group = groups.find((g) => g.id === id);
+    if (!group) throw new Error("分组不存在");
+    group.name = nextName;
+    reg.resourceGroups[key] = groups;
+    return normalizeRegistry(reg);
+  }
+
+  function deleteResourceGroup(registry, tab, groupId) {
+    const reg = normalizeRegistry(registry);
+    const key = trimName(tab);
+    const id = trimName(groupId);
+    if (!id) throw new Error("无效分组");
+    const groups = [...(reg.resourceGroups[key] || [])];
+    const target = groups.find((g) => g.id === id);
+    if (!target) throw new Error("分组不存在");
+    const parentId = target.parentId || "";
+    const remaining = groups.filter((g) => g.id !== id);
+    for (const group of remaining) {
+      if (group.parentId === id) group.parentId = parentId;
+    }
+    reg.resourceGroups[key] = remaining;
+    const validIds = new Set(remaining.map((g) => g.id));
+    const items = getRegistryItemsForTab(reg, key);
+    for (const item of items) {
+      if (item.groupId === id) item.groupId = parentId;
+      else if (item.groupId && !validIds.has(item.groupId)) item.groupId = "";
+    }
+    return normalizeRegistry(reg);
+  }
+
+  function setResourceItemGroupId(registry, tab, itemId, groupId) {
+    const reg = normalizeRegistry(registry);
+    const key = trimName(tab);
+    const id = trimName(itemId);
+    if (!id) throw new Error("无效资源");
+    let nextGroupId = normalizeGroupId(groupId);
+    const groups = reg.resourceGroups[key] || [];
+    if (nextGroupId && !groups.some((g) => g.id === nextGroupId)) {
+      nextGroupId = "";
+    }
+    const items = getRegistryItemsForTab(reg, key);
+    const item = items.find((row) => row.id === id);
+    if (!item) throw new Error("资源不存在");
+    item.groupId = nextGroupId;
+    return normalizeRegistry(reg);
   }
 
   function guessAssetSubdir(kind, fileName) {
@@ -533,6 +963,9 @@
     if (IMAGE_EXTS.has(ext)) {
       if (kind === "sprite") return ASSET_DIRS.sprite;
       return ASSET_DIRS.img;
+    }
+    if (VIDEO_EXTS.has(ext)) {
+      return ASSET_DIRS.video;
     }
     if (AUDIO_EXTS.has(ext)) {
       if (kind === "se") return ASSET_DIRS.se;
@@ -548,12 +981,27 @@
     AUDIO_KINDS,
     IMAGE_EXTS,
     AUDIO_EXTS,
+    VIDEO_EXTS,
     newResourceId,
     defaultRegistry,
     normalizeRegistry,
     normalizeSprite,
     normalizeImage,
     normalizeAudio,
+    normalizeVideo,
+    normalizeBackgroundGroup,
+    normalizeBgGroupLayer,
+    upsertBackgroundGroup,
+    removeBackgroundGroup,
+    RESOURCE_GROUP_TABS,
+    normalizeResourceGroups,
+    getResourceGroups,
+    getRegistryItemsForTab,
+    buildResourceGroupTree,
+    addResourceGroup,
+    renameResourceGroup,
+    deleteResourceGroup,
+    setResourceItemGroupId,
     normalizeFilePath,
     resolveBackground,
     resolveSprite,
@@ -570,9 +1018,12 @@
     },
     resolveImage,
     resolveAudio,
+    resolveVideo,
     listBackgroundNames,
+    listBackgroundGroups,
     listSpritePairs,
     listImageNames,
+    listVideoNames,
     listAudioNames,
     collectResourceRefs,
     resolveAssetsInScript,

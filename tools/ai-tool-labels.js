@@ -55,6 +55,12 @@ function formatToolLabel(name, args) {
       return `读取剧本 IR${detail}`;
     case "patch_script":
       return `Patch 剧本${detail}`;
+    case "list_script_lan_sites":
+      return a ? `列出译本可译点 ${a}` : "列出译本可译点";
+    case "ensure_script_lan":
+      return a ? `确保译本文件 ${a}` : "确保译本文件";
+    case "apply_script_lan":
+      return a ? `写入译本 ${a}` : "写入译本";
     case "create_script":
       return `创建剧本${detail}`;
     case "rename_script":

@@ -203,6 +203,17 @@
   line-height: 1;
 }
 
+.se-btn-icon--minus {
+  color: #e8a090;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.se-btn-icon:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .se-script-list {
   list-style: none;
   overflow-y: auto;

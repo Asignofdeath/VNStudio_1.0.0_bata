@@ -15,9 +15,8 @@
 GameProject/<游戏名>/
 ├── resources.json
 └── assets/
-    ├── bg/                 # 背景图
-    ├── sprite/<角色名>/    # 立绘（建议 角色/表情.png）
-    ├── img/                # 通用图片（界面图层等）
+    ├── img/                # 通用图片（背景组平面、界面图层等）
+    ├── video/
     └── audio/
         ├── bgm/
         └── se/
@@ -32,57 +31,57 @@ GameProject/<游戏名>/
 ```json
 {
   "version": 1,
-  "backgrounds": [
-    {
-      "id": "bg_001",
-      "name": "林间小道",
-      "file": "assets/bg/forest.jpg",
-      "note": ""
-    }
-  ],
-  "sprites": [
-    {
-      "id": "sp_001",
-      "character": "葵",
-      "expression": "普通",
-      "file": "assets/sprite/葵/普通.png",
-      "note": ""
-    }
-  ],
+  "sprites": [],
   "images": [
     {
       "id": "img_001",
-      "name": "装饰框",
-      "file": "assets/img/frame.png",
+      "name": "林间_天空",
+      "file": "assets/img/sky.png",
       "note": ""
     }
   ],
-  "audio": [
+  "videos": [],
+  "audio": [],
+  "backgroundGroups": [
     {
-      "id": "aud_001",
-      "name": "木吉他",
-      "kind": "bgm",
-      "file": "assets/audio/bgm/guitar.mp3",
-      "loop": true,
-      "note": ""
-    },
-    {
-      "id": "aud_002",
-      "name": "鸟鸣",
-      "kind": "se",
-      "file": "assets/audio/se/bird.mp3",
-      "loop": false,
+      "id": "bg_001",
+      "name": "林间小道",
+      "layers": [
+        { "id": "sky", "assetName": "林间_天空", "z": 0, "depth": 0.2 },
+        { "id": "ground", "assetName": "林间_地面", "z": 1, "depth": 1 }
+      ],
       "note": ""
     }
   ]
 }
 ```
 
+| 数组 | 说明 |
+|------|------|
+| `images[]` | 通用图片；背景组平面与 `[图片打开]` 均引用其 `name` |
+| `backgroundGroups[]` | 背景组；`[背景：名称]` **只**解析组名，不回退单张图片 |
+| `sprites[]` / `spineCharacters[]` / `videos[]` / `audio[]` | 立绘 / Spine / 视频 / 音频 |
+
+### backgroundGroups[].layers
+
+| 字段 | 说明 |
+|------|------|
+| `id` | 平面稳定 id（组内唯一） |
+| `assetName` | 引用 `images[].name` |
+| `z` | 叠放顺序（小=更远） |
+| `depth` | 景深系数（视差差速；默认 `1` 与镜头同速；`<1` 更远，`>1` 更近） |
+
+平面在游戏中的位置/缩放见 `ui.json` → `screens.game.bgGroupLayout[组名][平面id]`。
+
+---
+
+旧版文档中的独立 `backgrounds[]`（单张背景表）**已废弃**，请改用 `backgroundGroups`。
+
 ### 唯一性规则
 
 | 类型 | 唯一键 |
 |------|--------|
-| 背景 | `name` |
+| 背景组 | `name` |
 | 立绘 | `character` + `expression` |
 | 图片 | `name` |
 | 音频 | `kind`（`bgm` / `se`）+ `name` |
@@ -97,7 +96,7 @@ GameProject/<游戏名>/
 
 | 剧本命令 | 匹配字段 |
 |----------|----------|
-| `[背景：林间小道]` | `backgrounds[].name` |
+| `[背景：林间小道]` | `backgroundGroups[].name`（平面图在 `images[]`） |
 | `[图片打开：装饰框]` | `images[].name`；布局见 `ui.json` → `imageAssetLayout` |
 | `[图片关闭：装饰框]` | 同上（隐藏，不需资源文件校验） |
 | `[立绘出现：葵 @主位 — 表情：普通]` | `sprites` 角色+表情；`@主位` → `ui.json` 立绘点位 |
@@ -125,13 +124,13 @@ GameProject/<游戏名>/
 
 #### `defaultRegistry()`
 
-返回空注册表 `{ version: 1, backgrounds: [], sprites: [], images: [], audio: [] }`。
+返回空注册表 `{ version: 1, sprites: [], images: [], videos: [], audio: [], backgroundGroups: [] }`。
 
 #### `normalizeRegistry(raw)`
 
 校验并规范化整个 `resources.json`。非法版本抛错。
 
-#### `normalizeBackground(raw)` / `normalizeSprite(raw)` / `normalizeImage(raw)` / `normalizeAudio(raw)`
+#### `normalizeBackgroundGroup(raw)` / `normalizeSprite(raw)` / `normalizeImage(raw)` / `normalizeAudio(raw)`
 
 规范化单条条目；无效返回 `null`。
 
@@ -139,13 +138,17 @@ GameProject/<游戏名>/
 
 校验相对路径（须以 `assets/` 开头，无 `..`）。
 
+#### `upsertBackgroundGroup(registry, entry)` / `removeBackgroundGroup(registry, idOrName)`
+
+写入或删除背景组（返回规范化后的 registry）。
+
 ---
 
 ### 名称解析（运行时 / 编译后处理）
 
 #### `resolveBackground(registry, desc)`
 
-→ `{ id, name, file }` 或 `null`
+→ `{ id, name, layers: [{ id, assetName, assetFile, z, depth }] }` 或 `null`（不回退到 `images[]`）
 
 #### `resolveSprite(registry, character, expression)`
 
@@ -181,15 +184,15 @@ GameProject/<游戏名>/
 // 编译前
 { "type": "bg", "desc": "林间小道", "line": 12 }
 
-// 编译后（已注册资源时）
-{ "type": "bg", "desc": "林间小道", "assetFile": "assets/bg/forest.jpg", "line": 12 }
+// 编译后（已注册背景组时）
+{ "type": "bg", "desc": "林间小道", "layers": [{ "id": "sky", "assetName": "林间_天空", "assetFile": "assets/img/sky.png", "z": 0, "depth": 0.2 }], "assetFile": "assets/img/sky.png", "line": 12 }
 ```
 
 返回：
 
 ```js
 {
-  script,      // 注入 assetFile 后的剧本对象
+  script,      // 注入 layers / assetFile 后的剧本对象
   warnings,    // 未绑定的资源列表
 }
 ```
@@ -198,10 +201,10 @@ GameProject/<游戏名>/
 
 ```js
 {
-  kind: "background",
+  kind: "backgroundGroup",
   ref: "林间小道",
   line: 12,
-  message: "未找到背景资源「林间小道」",
+  message: "未找到背景组「林间小道」",
 }
 ```
 

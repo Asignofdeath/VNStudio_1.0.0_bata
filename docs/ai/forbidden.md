@@ -13,6 +13,9 @@
 ## 剧本与编译
 
 - **禁止**长期直接编辑 `data/*.json`、`js/<章>.js` 作为剧情源（会被下次编译覆盖）
+- **禁止**手写或用 `write_project_file` / `search_replace` 编辑 `文本/*.script.lan.txt`（须用 `list_script_lan_sites` / `ensure_script_lan` / `apply_script_lan`）
+- **禁止**手改 `data/*.i18n.*.json` 当作译文源
+- **禁止**用 `patch_script` 把翻译写进主本当「永久某语言版」
 - **禁止**发明未在 `commands.zh.json` 或 `extensions/manifest.json` 登记的 `[剧本指令]`（扩展指令须用 `[扩展：id]` 并在 manifest 声明）
 
 ## 资源

@@ -15,6 +15,7 @@ const { formatToolLabel } = require("./ai-tool-labels.js");
 const {
   summarizeToolResult,
   mergeClientMessagesWithToolTraces,
+  compactToolResultForApi,
 } = require("./ai-chat-tool-history.js");
 
 const chatHistory = require("./ai-chat-history.js");
@@ -156,11 +157,21 @@ function summarizeToolArgs(name, args) {
 
       name === "create_script" ||
 
-      name === "delete_script"
+      name === "delete_script" ||
+
+      name === "list_script_lan_sites" ||
+
+      name === "ensure_script_lan" ||
+
+      name === "apply_script_lan"
 
     ) {
 
-      return p.scriptName || "";
+      const sn = p.scriptName || "";
+
+      const loc = p.locale ? ` ${p.locale}` : "";
+
+      return sn ? `${sn}${loc}` : "";
 
     }
 
@@ -316,7 +327,7 @@ function runToolCalls(toolCalls, relFolder, toolTrace, emit, traceRecorder, chat
 
       tool_call_id: tc.id,
 
-      content: JSON.stringify(result),
+      content: compactToolResultForApi(name, result),
 
     });
 
@@ -448,7 +459,6 @@ function buildChatContext({ folder, messages, context = {}, chatId = "" }) {
   }
 
   return {
-
     relFolder,
 
     credentials,
@@ -489,15 +499,10 @@ function buildChatContext({ folder, messages, context = {}, chatId = "" }) {
 async function runChat({ folder, messages, context = {}, chatId = "" }) {
 
   const { relFolder, credentials, client, apiMessages, tools, chatMode, effectiveToolMode, maxToolSteps } = buildChatContext({
-
     folder,
-
     messages,
-
     context,
-
     chatId,
-
   });
 
   const toolTrace = [];

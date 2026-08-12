@@ -16,6 +16,8 @@ const {
   compileAllScripts,
   addCharacter,
   addExpression,
+  removeCharacter,
+  removeExpression,
   readFlowGraph,
   writeFlowGraph,
   syncFlowJumps,
@@ -385,6 +387,32 @@ async function handleApi(req, res) {
     try {
       const body = await readBody(req);
       const result = addExpression(body.folder, body.name);
+      return sendJson(res, 200, result);
+    } catch (e) {
+      return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  if (req.url === "/api/characters/delete" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder || !body.name) {
+        return sendJson(res, 400, { error: "缺少 folder 或 name" });
+      }
+      const result = removeCharacter(body.folder, body.name);
+      return sendJson(res, 200, result);
+    } catch (e) {
+      return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  if (req.url === "/api/expressions/delete" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder || !body.name) {
+        return sendJson(res, 400, { error: "缺少 folder 或 name" });
+      }
+      const result = removeExpression(body.folder, body.name);
       return sendJson(res, 200, result);
     } catch (e) {
       return sendJson(res, 400, { error: e.message });

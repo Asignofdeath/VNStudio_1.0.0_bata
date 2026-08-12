@@ -1,5 +1,9 @@
 /**
  * 剧本编辑器 — 已注册资源名称高亮
+ * 与 ResourceCore / 编译器约定对齐：
+ * - [背景] → backgroundGroups（兼容旧 images）
+ * - 名称在 `—` 参数之前
+ * - 指令标签走 ScriptCommands.collectCommandTags（全 locale）
  */
 (function (global) {
   "use strict";
@@ -13,10 +17,37 @@
       .replace(/>/g, "&gt;");
   }
 
+  function escapeRegex(str) {
+    return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function commandTags(compileType, fallback) {
+    const SC = global.ScriptCommands;
+    if (SC && typeof SC.collectCommandTags === "function") {
+      try {
+        const tags = SC.collectCommandTags(compileType);
+        if (Array.isArray(tags) && tags.length) return tags;
+      } catch {
+        /* ignore */
+      }
+    }
+    return fallback;
+  }
+
+  /** 长标签优先，避免 BGM 吃掉 BGM关闭 / 音效 吃掉 音效停止 */
+  function tagAlternation(tags) {
+    return [...tags]
+      .filter(Boolean)
+      .sort((a, b) => b.length - a.length || a.localeCompare(b))
+      .map(escapeRegex)
+      .join("|");
+  }
+
   function buildRegistrySets(registry) {
     if (!ResourceCore) {
       return {
         images: new Set(),
+        backgroundGroups: new Set(),
         bgm: new Set(),
         se: new Set(),
         sprites: new Set(),
@@ -29,6 +60,7 @@
     }
     return {
       images: new Set(reg.images.map((img) => img.name)),
+      backgroundGroups: new Set((reg.backgroundGroups || []).map((g) => g.name)),
       bgm: new Set(reg.audio.filter((a) => a.kind === "bgm").map((a) => a.name)),
       se: new Set(reg.audio.filter((a) => a.kind === "se").map((a) => a.name)),
       sprites,
@@ -44,88 +76,105 @@
     ranges.push({ start, end, class: className });
   }
 
-  function collectSpriteRanges(line, sets, ranges) {
-    // 新语法：— 后第一词为表情；角色段去掉 @点位 / 遗留左右
-    const patterns = [
-      /^\[立绘出现[：:]\s*(.+)\s*—\s*(\S+)/,
-      /^\[立绘(?:切换)?[：:]\s*(.+?)\s*—\s*(\S+)/,
-      /^\[Show[：:]\s*(.+)\s*—\s*(\S+)/i,
-      /^\[(?:Change\s+)?Sprite[：:]\s*(.+?)\s*—\s*(\S+)/i,
-      /^\[立绘表示[：:]\s*(.+)\s*—\s*(\S+)/,
-      /^\[立绘変更[：:]\s*(.+?)\s*—\s*(\S+)/,
-    ];
+  /** 与 compile parseBg / parseImageShowHide 一致：取 `—` 前名称 */
+  function nameSpanInBody(body) {
+    const raw = String(body ?? "");
+    const dashIndex = raw.search(/\s*—\s*/);
+    const namePart = dashIndex >= 0 ? raw.slice(0, dashIndex) : raw;
+    const name = namePart.trim();
+    if (!name) return null;
+    const lead = namePart.length - namePart.trimStart().length;
+    return {
+      name,
+      startInBody: lead,
+      endInBody: lead + name.length,
+    };
+  }
 
-    for (const re of patterns) {
-      const m = line.match(re);
-      if (!m) continue;
-      let charRaw = m[1].trim();
-      const expr = m[2].trim();
-      const atIdx = charRaw.lastIndexOf("@");
-      if (atIdx >= 0) charRaw = charRaw.slice(0, atIdx).trim();
-      else charRaw = charRaw.replace(/\s+(左|右|left|right)$/i, "").trim();
-      if (!sets.sprites.has(spritePairKey(charRaw, expr))) return;
+  function matchTaggedArg(line, tags) {
+    if (!tags.length) return null;
+    const alt = tagAlternation(tags);
+    if (!alt) return null;
+    const re = new RegExp(`\\[(?:${alt})[：:]([^\\]]*)\\]`);
+    return line.match(re);
+  }
 
-      const charNeedle = m[1];
-      const exprNeedle = m[2];
-      const charStart = line.indexOf(charNeedle);
-      const exprStart = line.lastIndexOf(exprNeedle);
-      if (charStart >= 0) addRange(ranges, charStart, charStart + charNeedle.length, "se-res-sprite");
-      if (exprStart >= 0) addRange(ranges, exprStart, exprStart + exprNeedle.length, "se-res-sprite");
-      return;
+  function isTaggedCommand(trimmed, tags) {
+    for (const tag of tags) {
+      if (!tag) continue;
+      if (trimmed === `[${tag}]` || trimmed.startsWith(`[${tag}]`)) return true;
+      if (trimmed.startsWith(`[${tag}：`) || trimmed.startsWith(`[${tag}:`)) return true;
     }
+    return false;
+  }
+
+  function tryHighlightNamedArg(line, tags, nameSet, className, ranges) {
+    const m = matchTaggedArg(line, tags);
+    if (!m) return;
+    const span = nameSpanInBody(m[1]);
+    if (!span || !nameSet.has(span.name)) return;
+    const bodyStart = m.index + m[0].indexOf(m[1]);
+    addRange(ranges, bodyStart + span.startInBody, bodyStart + span.endInBody, className);
+  }
+
+  function collectSpriteRanges(line, sets, ranges) {
+    const showTags = commandTags("spriteShow", ["立绘出现", "Show", "立绘表示"]);
+    const changeTags = commandTags("spriteChange", [
+      "立绘切换",
+      "立绘",
+      "Change Sprite",
+      "Sprite",
+      "立绘変更",
+    ]);
+    const tags = [...showTags, ...changeTags];
+    const alt = tagAlternation(tags);
+    if (!alt) return;
+
+    // 表情取 — 后首个 token，且不可吞掉行尾 ]
+    const re = new RegExp(`^\\[(?:${alt})[：:]\\s*(.+?)\\s*—\\s*([^\\s\\]]+)`);
+    const m = line.match(re);
+    if (!m) return;
+
+    let charRaw = m[1].trim();
+    const expr = m[2].trim();
+    const atIdx = charRaw.lastIndexOf("@");
+    if (atIdx >= 0) charRaw = charRaw.slice(0, atIdx).trim();
+    else charRaw = charRaw.replace(/\s+(左|右|left|right)$/i, "").trim();
+    if (!sets.sprites.has(spritePairKey(charRaw, expr))) return;
+
+    const charNeedle = m[1];
+    const exprNeedle = m[2];
+    const charStart = line.indexOf(charNeedle);
+    const exprStart = line.lastIndexOf(exprNeedle);
+    if (charStart >= 0) addRange(ranges, charStart, charStart + charNeedle.length, "se-res-sprite");
+    if (exprStart >= 0) addRange(ranges, exprStart, exprStart + exprNeedle.length, "se-res-sprite");
   }
 
   function collectLineRanges(line, sets) {
     const ranges = [];
     const trimmed = line.trim();
 
-    const bg = line.match(/\[背景[：:]([^\]]+)\]/);
-    if (bg) {
-      const name = bg[1].trim();
-      if (sets.images.has(name)) {
-        const innerStart = bg.index + bg[0].indexOf(bg[1]);
-        addRange(ranges, innerStart, innerStart + bg[1].length, "se-res-bg");
-      }
-    }
+    const bgTags = commandTags("bg", ["背景", "Background"]);
+    const imageShowTags = commandTags("imageShow", ["图片打开", "Show Image"]);
+    const imageHideTags = commandTags("imageHide", ["图片关闭", "Hide Image"]);
+    const bgmTags = commandTags("bgm", ["BGM"]);
+    const bgmStopTags = commandTags("bgmStop", ["BGM关闭", "BGM停止", "Stop BGM", "BGM Stop"]);
+    const seTags = commandTags("se", ["音效", "効果音", "SE", "Sound Effect"]);
+    const seStopTags = commandTags("seStop", ["音效停止", "効果音停止", "Stop SE"]);
 
-    const imageShow = line.match(/\[图片打开[：:]([^\]]+)\]/);
-    if (imageShow) {
-      const name = imageShow[1].trim();
-      if (sets.images.has(name)) {
-        const innerStart = imageShow.index + imageShow[0].indexOf(imageShow[1]);
-        addRange(ranges, innerStart, innerStart + imageShow[1].length, "se-res-image");
-      }
-    }
+    const bgNames = new Set([
+      ...(sets.backgroundGroups || []),
+      ...(sets.images || []),
+    ]);
+    tryHighlightNamedArg(line, bgTags, bgNames, "se-res-bg", ranges);
+    tryHighlightNamedArg(line, imageShowTags, sets.images, "se-res-image", ranges);
+    tryHighlightNamedArg(line, imageHideTags, sets.images, "se-res-image", ranges);
 
-    const imageHide = line.match(/\[图片关闭[：:]([^\]]+)\]/);
-    if (imageHide) {
-      const name = imageHide[1].trim();
-      if (sets.images.has(name)) {
-        const innerStart = imageHide.index + imageHide[0].indexOf(imageHide[1]);
-        addRange(ranges, innerStart, innerStart + imageHide[1].length, "se-res-image");
-      }
+    if (!isTaggedCommand(trimmed, bgmStopTags)) {
+      tryHighlightNamedArg(line, bgmTags, sets.bgm, "se-res-bgm", ranges);
     }
-
-    if (!trimmed.startsWith("[BGM关闭")) {
-      const bgm = line.match(/\[BGM[：:]([^\]]+)\]/);
-      if (bgm) {
-        const name = bgm[1].trim();
-        if (sets.bgm.has(name)) {
-          const innerStart = bgm.index + bgm[0].indexOf(bgm[1]);
-          addRange(ranges, innerStart, innerStart + bgm[1].length, "se-res-bgm");
-        }
-      }
-    }
-
-    if (!trimmed.startsWith("[音效停止")) {
-      const se = line.match(/\[音效[：:]([^\]]+)\]/);
-      if (se) {
-        const name = se[1].trim();
-        if (sets.se.has(name)) {
-          const innerStart = se.index + se[0].indexOf(se[1]);
-          addRange(ranges, innerStart, innerStart + se[1].length, "se-res-se");
-        }
-      }
+    if (!isTaggedCommand(trimmed, seStopTags)) {
+      tryHighlightNamedArg(line, seTags, sets.se, "se-res-se", ranges);
     }
 
     collectSpriteRanges(line, sets, ranges);

@@ -322,14 +322,15 @@
       "bracket": true,
       "hasArg": true,
       "template": "[シーンカメラ再生：]",
-      "insertTemplate": "[シーンカメラ再生：{sceneCamera} — true 3s false false]",
-      "hint": "非 UI シーン層全体にカメラ運動（パン/ズーム）；— 以降は [アニメ再生] と同じ",
-      "example": "[シーンカメラ再生：プッシュイン — true 3s false false]",
+      "insertTemplate": "[シーンカメラ再生：{sceneCamera} — true 3s false false false]",
+      "hint": "非 UI シーン層全体にカメラ運動（パン/ズーム/原点）；— 以降：阻塞 时长 循环 保持末帧 現在位置から",
+      "example": "[シーンカメラ再生：プッシュイン — true 3s false false true]",
       "paramSlots": [
         { "id": "blocking", "type": "bool", "default": true },
         { "id": "duration", "type": "duration", "default": null },
         { "id": "loop", "type": "bool", "default": false },
-        { "id": "holdLastFrame", "type": "bool", "default": false }
+        { "id": "holdLastFrame", "type": "bool", "default": false },
+        { "id": "fromCurrent", "type": "bool", "default": false }
       ]
     },
     {
@@ -343,6 +344,20 @@
       "insertTemplate": "[シーンカメラ停止：{sceneCamera}]",
       "hint": "再生中のシーンカメラアニメを停止",
       "example": "[シーンカメラ停止：プッシュイン]"
+    },
+    {
+      "id": "parallaxSet",
+      "compileType": "parallaxSet",
+      "tags": ["視差"],
+      "label": "視差スイッチ",
+      "bracket": true,
+      "hasArg": true,
+      "template": "[視差：]",
+      "insertTemplate": "[視差：開]",
+      "hint": "背景グループ平面と立ち絵レイヤーの視差（depth による差速パン）を切替；開/閉",
+      "example": "[視差：閉]",
+      "onValues": ["開", "开启", "on", "true", "1", "开"],
+      "offValues": ["閉", "关闭", "off", "false", "0", "关"]
     },
     {
       "id": "layerHide",
@@ -667,6 +682,7 @@
       "sceneCameraPlayUnknown": "シーンカメラアニメ「{name}」は animations/index.json にありません（{known}）",
       "sceneCameraPlayParseFail": "シーンカメラ再生を解析できません: {line}",
       "sceneCameraStopUnknown": "シーンカメラアニメ「{name}」は存在しません（{known}）",
+      "parallaxSetParseFail": "視差スイッチを解析できません（開/閉）: {line}",
       "effectUnknown": "画面効果「{name}」は screen-effects/index.json にありません（{known}）",
       "effectParseFail": "画面効果を解析できません: {line}",
       "effectParamInvalid": "画面効果パラメータ「{token}」が無効です（{slot}：{expected}）",
@@ -766,6 +782,7 @@
       "uiAnimationStop": "UIアニメ停止",
       "sceneCameraPlay": "シーンカメラ再生",
       "sceneCameraStop": "シーンカメラ停止",
+      "parallaxSet": "視差",
       "layerHide": "レイヤー非表示",
       "layerShow": "レイヤー表示",
       "bgm": "BGM",

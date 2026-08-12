@@ -1,5 +1,5 @@
 /**
- * 画面效果 — 游戏运行时（调色 / 抖动 / 遮罩 / 粒子）
+ * 画面效果 — 游戏运行时（调色 / 抖动 / 遮罩 / 材质贴图 / 粒子）
  */
 (function (global) {
   "use strict";
@@ -40,6 +40,7 @@
     const gradeOverlay = options.gradeOverlay;
     const effectLayer = options.effectLayer;
     const particleCanvas = options.particleCanvas || null;
+    let materialCanvas = options.materialCanvas || null;
     const postfxHudCanvas = options.postfxHudCanvas || null;
     const resolveTextureUrl = typeof options.resolveTextureUrl === "function"
       ? options.resolveTextureUrl
@@ -148,10 +149,35 @@
     let particleTextureCache = new Map();
     let sustainedParticleKey = "";
 
+    let materialTextureCache = new Map();
+    let materialDrawKey = "";
+    let materialLoadToken = 0;
+
     function ensureDom() {
       if (!shakeHost || !sceneStack) {
         throw new Error("VNScreenEffect 缺少 scene-shake-host / scene-stack");
       }
+    }
+
+    function ensureMaterialCanvas() {
+      if (materialCanvas) return materialCanvas;
+      const doc = sceneStack?.ownerDocument || document;
+      const container = doc.getElementById("game-container");
+      if (!container) return null;
+      let canvas = doc.getElementById("material-layer");
+      if (!canvas) {
+        canvas = doc.createElement("canvas");
+        canvas.id = "material-layer";
+        canvas.className = "material-layer";
+        canvas.width = ScreenEffectCore.CANVAS_W;
+        canvas.height = ScreenEffectCore.CANVAS_H;
+        canvas.hidden = true;
+        const effectEl = effectLayer || doc.getElementById("effect-layer");
+        if (effectEl) container.insertBefore(canvas, effectEl);
+        else container.appendChild(canvas);
+      }
+      materialCanvas = canvas;
+      return canvas;
     }
 
     function getParticleApi() {
@@ -216,6 +242,82 @@
       const result = await loaded;
       particleTextureCache.set(name, result);
       return result;
+    }
+
+    async function loadMaterialTexture(textureName) {
+      const name = String(textureName || "").trim();
+      if (!name) return null;
+      if (materialTextureCache.has(name)) {
+        return materialTextureCache.get(name);
+      }
+
+      let url = "";
+      if (resolveTextureUrl) {
+        url = String(resolveTextureUrl(name) || "").trim();
+      }
+      if (!url) return null;
+
+      const image = new Image();
+      const loaded = new Promise((resolve) => {
+        image.onload = () => resolve(image);
+        image.onerror = () => resolve(null);
+      });
+      image.src = url;
+      const result = await loaded;
+      materialTextureCache.set(name, result);
+      return result;
+    }
+
+    function resetMaterialVisual() {
+      materialLoadToken += 1;
+      materialDrawKey = "";
+      const canvas = ensureMaterialCanvas();
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.hidden = true;
+      canvas.style.opacity = "";
+      canvas.style.mixBlendMode = "";
+    }
+
+    function paintMaterialCanvas(canvas, image, cfg) {
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!image || !cfg?.enabled || !cfg.texture) {
+        canvas.hidden = true;
+        canvas.style.opacity = "";
+        canvas.style.mixBlendMode = "";
+        return;
+      }
+      ScreenEffectCore.drawMaterialTexture(ctx, image, canvas.width, canvas.height, cfg.fit, cfg.levels, cfg.scale, cfg.blendIf);
+      canvas.hidden = false;
+      canvas.style.opacity = String(clamp01(cfg.opacity, 1));
+      canvas.style.mixBlendMode = ScreenEffectCore.materialBlendToCssMixBlendMode(cfg.blendMode);
+    }
+
+    async function applyMaterialVisual(materialModule, intensity = 1, elapsed = 0) {
+      const canvas = ensureMaterialCanvas();
+      if (!canvas) return;
+      const timed = ScreenEffectCore.resolveMaterialAtTime(materialModule, elapsed, intensity);
+      if (!timed.enabled || !timed.texture) {
+        resetMaterialVisual();
+        return;
+      }
+
+      const drawKey = `${timed.texture}|${timed.fit}|${Number(timed.scale).toFixed(3)}|${ScreenEffectCore.materialLevelsCacheKey(timed.levels)}|${ScreenEffectCore.materialBlendIfCacheKey(timed.blendIf)}`;
+      if (drawKey === materialDrawKey && !canvas.hidden) {
+        canvas.style.opacity = String(clamp01(timed.opacity, 1));
+        canvas.style.mixBlendMode = ScreenEffectCore.materialBlendToCssMixBlendMode(timed.blendMode);
+        return;
+      }
+
+      const token = ++materialLoadToken;
+      const image = await loadMaterialTexture(timed.texture);
+      if (token !== materialLoadToken) return;
+      paintMaterialCanvas(canvas, image, timed);
+      materialDrawKey = image ? drawKey : "";
     }
 
     async function applyParticleTexture(particleModule) {
@@ -536,10 +638,12 @@
         stopSustainedAnimationLoop();
         applyGradeVisual({ modules: ScreenEffectCore.defaultModules() }, 0);
         resetParticleVisual();
+        resetMaterialVisual();
         return;
       }
       const elapsed = getSustainedElapsedSec();
       applyGradeVisual(sustained.effect, sustained.intensity, elapsed);
+      applyMaterialVisual(sustained.effect.modules.material, sustained.intensity, elapsed);
       const shake = sustained.effect.modules.shake;
       if (shake.enabled && shake.duration <= 0) {
         startShakeLoop(shake, sustained.intensity, elapsed);
@@ -642,14 +746,16 @@
       return modules.overlay.enabled
         && !modules.grade.enabled
         && !modules.shake.enabled
+        && !modules.material?.enabled
         && !modules.particle.enabled
         && !modules.postfx.enabled;
     }
 
     function isSustainedEffect(effect) {
-      const { grade, shake, particle, postfx } = effect.modules;
+      const { grade, shake, particle, postfx, material } = effect.modules;
       if (grade.enabled) return true;
       if (postfx.enabled) return true;
+      if (material?.enabled) return true;
       if (shake.enabled && shake.duration <= 0) return true;
       if (isParticleSustained(particle)) return true;
       return false;
@@ -711,6 +817,7 @@
       if (!sustained) {
         stopShakeLoop();
         resetParticleVisual();
+        resetMaterialVisual();
         resetPostfxVisual();
         applyGradeVisual({ modules: ScreenEffectCore.defaultModules() }, 0);
         return;
@@ -724,6 +831,7 @@
       sustainedStartedAt = 0;
       stopShakeLoop();
       resetParticleVisual();
+      resetMaterialVisual();
       resetPostfxVisual();
       applyGradeVisual({ modules: ScreenEffectCore.defaultModules() }, 0);
     }

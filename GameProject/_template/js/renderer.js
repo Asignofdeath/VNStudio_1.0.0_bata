@@ -27,9 +27,24 @@
     return "";
   }
 
+  function readBgLayers(input) {
+    if (!input || typeof input !== "object") return [];
+    if (!Array.isArray(input.layers)) return [];
+    return input.layers
+      .map((layer, i) => ({
+        id: String(layer?.id || `layer_${i + 1}`).trim(),
+        assetName: String(layer?.assetName || "").trim(),
+        assetFile: String(layer?.assetFile || "").trim(),
+        z: Number.isFinite(Number(layer?.z)) ? Number(layer.z) : i,
+        depth: Number.isFinite(Number(layer?.depth)) ? Number(layer.depth) : 1,
+      }))
+      .filter((layer) => layer.assetFile);
+  }
+
   class GameRenderer {
     constructor(root) {
       this.root = root;
+      this.bgLayer = root.querySelector("#bg-layer");
       this.bgPlaceholder = root.querySelector("#bg-placeholder");
       this.bgLabel = root.querySelector("#bg-label");
       this.effectLayer = root.querySelector("#effect-layer");
@@ -56,7 +71,8 @@
       this._typewriterToken = 0;
       this._typing = false;
       this._typewriterState = null;
-      this._ensureBgImage();
+      this._bgGroupEl = null;
+      this._currentBgDesc = "";
     }
 
     _sleep(ms) {
@@ -127,14 +143,35 @@
       return { speakerEl, textEl, hintEl };
     }
 
-    _ensureBgImage() {
-      if (!this.bgPlaceholder || this.bgImage) return;
-      const img = document.createElement("img");
-      img.className = "bg-image";
-      img.alt = "";
-      img.hidden = true;
-      this.bgPlaceholder.appendChild(img);
-      this.bgImage = img;
+    _clearBgGroup() {
+      this.bgPlaceholder?.querySelectorAll(".bg-group").forEach((el) => el.remove());
+      this._bgGroupEl = null;
+    }
+
+    _mountBgGroup(desc, layers) {
+      this._clearBgGroup();
+      const host = this.bgPlaceholder;
+      if (!host) return null;
+      const sorted = [...layers].sort((a, b) => a.z - b.z || a.id.localeCompare(b.id));
+      const group = document.createElement("div");
+      group.className = "bg-group";
+      if (desc) group.dataset.bgGroup = desc;
+      for (const layer of sorted) {
+        const plane = document.createElement("div");
+        plane.className = "bg-plane";
+        plane.dataset.planeId = layer.id;
+        if (desc) plane.dataset.bgGroup = desc;
+        plane.dataset.depth = String(layer.depth);
+        const img = document.createElement("img");
+        img.className = "bg-plane__img";
+        img.alt = layer.assetName || layer.id;
+        img.src = layer.assetFile;
+        plane.appendChild(img);
+        group.appendChild(plane);
+      }
+      host.appendChild(group);
+      this._bgGroupEl = group;
+      return group;
     }
 
     /** 全场景双缓冲：转场期间克隆 #scene-stack（背景+图片+立绘），并隐藏 UI */
@@ -183,65 +220,74 @@
 
     _cmdToBgVisualState(input) {
       const desc = readDesc(input);
-      const assetFile = readAssetFile(input);
-      if (assetFile) {
-        return { desc, assetFile, kind: "image" };
+      const layers = readBgLayers(input);
+      if (layers.length) {
+        return { desc, layers, kind: "group" };
       }
-      return { desc, assetFile: "", kind: "color", color: guessBgColor(desc) };
+      return { desc, layers: [], kind: "color", color: guessBgColor(desc) };
     }
 
     _readBgVisualState() {
-      if (this.bgImage && !this.bgImage.hidden && this.bgImage.src) {
-        return {
-          desc: this.bgLabel?.textContent || "",
-          assetFile: this.bgImage.src,
-          kind: "image",
-        };
+      const desc = this.bgLabel?.textContent || this._currentBgDesc || "";
+      const group = this._bgGroupEl || this.bgPlaceholder?.querySelector(".bg-group");
+      if (group) {
+        const layers = [...group.querySelectorAll(".bg-plane")].map((plane, i) => {
+          const img = plane.querySelector(".bg-plane__img");
+          return {
+            id: plane.dataset.planeId || `layer_${i + 1}`,
+            assetName: img?.alt || "",
+            assetFile: img?.getAttribute("src") || "",
+            z: i,
+            depth: Number(plane.dataset.depth) || 1,
+          };
+        }).filter((l) => l.assetFile);
+        if (layers.length) return { desc, layers, kind: "group" };
       }
-      const desc = this.bgLabel?.textContent || "";
       const color =
         this.bgPlaceholder?.style?.background ||
         (this.bgPlaceholder ? getComputedStyle(this.bgPlaceholder).backgroundColor : "") ||
         guessBgColor(desc);
-      return { desc, assetFile: "", kind: "color", color };
+      return { desc, layers: [], kind: "color", color };
     }
 
     _applyBgStateToSnapshot(snapshotRoot, state) {
       if (!snapshotRoot || !state) return;
       const placeholder = snapshotRoot.querySelector(".bg-placeholder");
-      const bgImg = placeholder?.querySelector(".bg-image");
+      if (!placeholder) return;
+      placeholder.querySelectorAll(".bg-group").forEach((el) => el.remove());
+      const legacyImg = placeholder.querySelector(".bg-image");
+      if (legacyImg) {
+        legacyImg.hidden = true;
+        legacyImg.removeAttribute("src");
+      }
       const systemBg = snapshotRoot.querySelector('.ui-image[data-image-id="img_bg"]');
-      const systemBgImg = systemBg?.querySelector(".ui-image__img");
+      if (systemBg) systemBg.hidden = true;
 
-      if (state.kind === "image" && state.assetFile) {
-        if (systemBg && systemBgImg) {
-          systemBg.hidden = false;
-          systemBgImg.src = state.assetFile;
-          systemBgImg.alt = state.desc || "";
-          if (placeholder) placeholder.style.background = "#0a0e12";
-          if (bgImg) {
-            bgImg.hidden = true;
-            bgImg.removeAttribute("src");
-          }
-        } else if (placeholder) {
-          placeholder.style.background = "#0a0e12";
-          if (bgImg) {
-            bgImg.src = state.assetFile;
-            bgImg.hidden = false;
-          }
-          if (systemBg) systemBg.hidden = true;
-        }
+      if (state.kind === "group" && Array.isArray(state.layers) && state.layers.length) {
+        placeholder.style.background = "#0a0e12";
+        const group = document.createElement("div");
+        group.className = "bg-group";
+        if (state.desc) group.dataset.bgGroup = state.desc;
+        const sorted = [...state.layers].sort((a, b) => (a.z || 0) - (b.z || 0));
+        sorted.forEach((layer, i) => {
+          if (!layer.assetFile) return;
+          const plane = document.createElement("div");
+          plane.className = "bg-plane";
+          plane.dataset.planeId = layer.id || `layer_${i + 1}`;
+          if (state.desc) plane.dataset.bgGroup = state.desc;
+          plane.dataset.depth = String(layer.depth ?? 1);
+          const img = document.createElement("img");
+          img.className = "bg-plane__img";
+          img.alt = layer.assetName || plane.dataset.planeId;
+          img.src = layer.assetFile;
+          plane.appendChild(img);
+          group.appendChild(plane);
+        });
+        placeholder.appendChild(group);
         return;
       }
 
-      if (systemBg) systemBg.hidden = true;
-      if (placeholder) {
-        placeholder.style.background = state.color || guessBgColor(state.desc);
-      }
-      if (bgImg) {
-        bgImg.hidden = true;
-        bgImg.removeAttribute("src");
-      }
+      placeholder.style.background = state.color || guessBgColor(state.desc);
     }
 
     _setSceneStackLiveHidden(hidden) {
@@ -398,23 +444,22 @@
 
     setBackground(input) {
       const desc = readDesc(input);
-      const assetFile = readAssetFile(input);
-      this.bgLabel.textContent = desc;
+      const layers = readBgLayers(input);
+      this._currentBgDesc = desc;
+      if (this.bgLabel) this.bgLabel.textContent = desc;
 
-      if (assetFile && this.bgImage) {
-        this.bgImage.src = assetFile;
-        this.bgImage.hidden = false;
-        if (desc) this.bgImage.dataset.bgAsset = desc;
-        else this.bgImage.removeAttribute("data-bg-asset");
-        this.bgPlaceholder.style.background = "#0a0e12";
-      } else {
-        if (this.bgImage) {
-          this.bgImage.hidden = true;
-          this.bgImage.removeAttribute("src");
-          this.bgImage.removeAttribute("data-bg-asset");
-        }
+      if (layers.length) {
+        if (this.bgPlaceholder) this.bgPlaceholder.style.background = "#0a0e12";
+        this._mountBgGroup(desc, layers);
+        this.onBackgroundApplied?.(desc, layers);
+        return;
+      }
+
+      this._clearBgGroup();
+      if (this.bgPlaceholder) {
         this.bgPlaceholder.style.background = guessBgColor(desc);
       }
+      this.onBackgroundApplied?.(desc, []);
     }
 
     logAudio(tag, desc) {

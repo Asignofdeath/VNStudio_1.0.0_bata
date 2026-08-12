@@ -8,6 +8,10 @@
   let characters = [];
   let expressions = [];
   let pendingResourceId = null;
+  let editingBgGroupId = null;
+  /** @type {Record<string, Set<string>>} */
+  let collapsedGroupsByTab = {};
+  let uploadTargetGroupId = "";
 
   const els = {
     btnBack: document.getElementById("btn-back"),
@@ -33,10 +37,18 @@
     fieldVideoLoop: document.getElementById("field-video-loop"),
     inputVideoLoop: document.getElementById("input-video-loop"),
     inputFile: document.getElementById("input-file"),
+    fieldFile: document.getElementById("field-file"),
     fieldFileLabel: document.querySelector("#field-file > span"),
+    fieldBgGroupLayers: document.getElementById("field-bg-group-layers"),
+    bgGroupLayerRows: document.getElementById("bg-group-layer-rows"),
+    btnAddBgLayer: document.getElementById("btn-add-bg-layer"),
+    btnUpload: document.getElementById("btn-upload"),
     characterList: document.getElementById("character-list"),
     expressionList: document.getElementById("expression-list"),
     listHost: document.getElementById("list-host"),
+    listToolbar: document.getElementById("list-toolbar"),
+    btnNewGroup: document.getElementById("btn-new-group"),
+    uploadGroupSelect: document.getElementById("upload-group-select"),
     statusLine: document.getElementById("status-line"),
   };
 
@@ -185,10 +197,86 @@
     renderSpineExpressionRows(rows);
   }
 
+  function imageNameOptionsHtml(selected) {
+    const names = (resources.images || []).map((img) => img.name);
+    if (!names.length) {
+      return `<option value="">${escapeHtml(t("messages.noImagesForBgLayer"))}</option>`;
+    }
+    const sel = String(selected || "").trim();
+    return names
+      .map(
+        (name) =>
+          `<option value="${escapeHtml(name)}"${name === sel ? " selected" : ""}>${escapeHtml(name)}</option>`,
+      )
+      .join("");
+  }
+
+  function readBgGroupLayers() {
+    if (!els.bgGroupLayerRows) return [];
+    const out = [];
+    for (const rowEl of els.bgGroupLayerRows.querySelectorAll(".rp-bg-layer-row")) {
+      const id = rowEl.querySelector('[data-field="id"]')?.value?.trim() || "";
+      const assetName = rowEl.querySelector('[data-field="assetName"]')?.value?.trim() || "";
+      const z = Number(rowEl.querySelector('[data-field="z"]')?.value);
+      const depth = Number(rowEl.querySelector('[data-field="depth"]')?.value);
+      if (!id && !assetName) continue;
+      out.push({
+        id,
+        assetName,
+        z: Number.isFinite(z) ? z : out.length,
+        depth: Number.isFinite(depth) ? depth : 1,
+      });
+    }
+    return out;
+  }
+
+  function renderBgGroupLayerRows(rows) {
+    if (!els.bgGroupLayerRows) return;
+    const list =
+      Array.isArray(rows) && rows.length
+        ? rows
+        : [{ id: "far", assetName: "", z: 0, depth: 0.3 }];
+    els.bgGroupLayerRows.innerHTML = list
+      .map((row, index) => {
+        const id = escapeHtml(row.id || `layer_${index + 1}`);
+        const z = Number.isFinite(Number(row.z)) ? Number(row.z) : index;
+        const depth = Number.isFinite(Number(row.depth)) ? Number(row.depth) : 1;
+        return `<div class="rp-bg-layer-row" data-index="${index}">
+          <input type="text" data-field="id" value="${id}" autocomplete="off">
+          <select data-field="assetName">${imageNameOptionsHtml(row.assetName)}</select>
+          <input type="number" data-field="z" step="1" value="${z}">
+          <input type="number" data-field="depth" step="0.05" min="0" max="5" value="${depth}">
+          <button type="button" class="rp-btn rp-btn-ghost rp-spine-expr-remove" data-action="remove-bg-layer" title="${escapeHtml(t("form.removeBgLayer"))}">×</button>
+        </div>`;
+      })
+      .join("");
+  }
+
+  function resetBgGroupEditor() {
+    editingBgGroupId = null;
+    renderBgGroupLayerRows([{ id: "far", assetName: "", z: 0, depth: 0.3 }]);
+  }
+
+  function loadBgGroupIntoForm(item) {
+    if (!item) return;
+    editingBgGroupId = item.id;
+    els.inputName.value = item.name || "";
+    renderBgGroupLayerRows(
+      (item.layers || []).map((layer, i) => ({
+        id: layer.id || `layer_${i + 1}`,
+        assetName: layer.assetName || "",
+        z: layer.z,
+        depth: layer.depth,
+      })),
+    );
+    setStatus(t("messages.bgGroupEditHint"), "ok");
+  }
+
   function updateUploadForm() {
     const isSprite = activeTab === "sprite";
     const isSpine = activeTab === "spine";
     const isVideo = activeTab === "video";
+    const isBgGroup = activeTab === "bgGroup";
 
     els.fieldName.hidden = isSprite || isSpine;
     els.fieldCharacter.hidden = !isSprite && !isSpine;
@@ -197,12 +285,14 @@
     if (els.fieldSpineExpressions) els.fieldSpineExpressions.hidden = !isSpine;
     if (els.spineLicenseNote) els.spineLicenseNote.hidden = !isSpine;
     if (els.fieldVideoLoop) els.fieldVideoLoop.hidden = !isVideo;
+    if (els.fieldFile) els.fieldFile.hidden = isBgGroup;
+    if (els.fieldBgGroupLayers) els.fieldBgGroupLayers.hidden = !isBgGroup;
 
     els.inputName.required = !isSprite && !isSpine;
     els.inputCharacter.required = isSprite || isSpine;
     els.inputExpression.required = isSprite;
     if (els.inputDefaultAnimation) els.inputDefaultAnimation.required = false;
-    els.inputFile.required = isSpine ? false : true;
+    els.inputFile.required = isBgGroup ? false : isSpine ? false : true;
     els.inputFile.multiple = isSpine;
 
     if (!isSprite && !isSpine) {
@@ -210,102 +300,293 @@
       els.inputName.placeholder = t(`tabsMeta.${activeTab}.namePlaceholder`);
     }
 
-    if (els.fieldFileLabel) {
+    if (els.fieldFileLabel && !isBgGroup) {
       els.fieldFileLabel.textContent = t(`tabsMeta.${activeTab}.fileLabel`);
     }
-    els.inputFile.accept = TAB_ACCEPT[activeTab] || TAB_ACCEPT.image;
+    if (!isBgGroup) {
+      els.inputFile.accept = TAB_ACCEPT[activeTab] || TAB_ACCEPT.image;
+    }
+
+    if (els.btnUpload) {
+      els.btnUpload.textContent = isBgGroup ? t("form.saveBgGroup") : t("form.upload");
+    }
 
     if (isSpine) {
       renderSpineExpressionRows();
     }
+    if (isBgGroup) {
+      if (!els.bgGroupLayerRows?.children?.length) resetBgGroupEditor();
+      else renderBgGroupLayerRows(readBgGroupLayers());
+    } else {
+      editingBgGroupId = null;
+    }
 
     if (els.hint) {
-      els.hint.innerHTML = `${t(`tabsMeta.${activeTab}.hint`)} ${t("hintCompile")}`;
+      const compileHint = isBgGroup ? t("hintBgGroupSave") : t("hintCompile");
+      els.hint.innerHTML = `${t(`tabsMeta.${activeTab}.hint`)} ${compileHint}`;
     }
   }
 
-  function renderList() {
-    let items = [];
+  function getCollapsedGroups() {
+    if (!collapsedGroupsByTab[activeTab]) collapsedGroupsByTab[activeTab] = new Set();
+    return collapsedGroupsByTab[activeTab];
+  }
 
-    if (activeTab === "sprite") {
-      items = resources.sprites;
-    } else if (activeTab === "spine") {
-      items = resources.spineCharacters || [];
-    } else if (activeTab === "image") {
-      items = resources.images;
+  function isGroupCollapsed(groupId) {
+    return getCollapsedGroups().has(groupId);
+  }
+
+  function toggleGroupCollapsed(groupId) {
+    const set = getCollapsedGroups();
+    if (set.has(groupId)) set.delete(groupId);
+    else set.add(groupId);
+  }
+
+  function getTabGroups() {
+    return ResourceCore.getResourceGroups(resources, activeTab);
+  }
+
+  function getTabItems() {
+    return ResourceCore.getRegistryItemsForTab(resources, activeTab);
+  }
+
+  async function persistResources(nextRegistry, statusMsg, statusKind) {
+    if (!(await ProjectLoader.isServerMode())) {
+      alert(t("messages.needServerUpload"));
+      return false;
+    }
+    if (!game?.folder) {
+      alert(t("messages.noFolder"));
+      return false;
+    }
+    try {
+      const result = await ProjectLoader.saveResources(game.folder, nextRegistry);
+      resources = ResourceCore.normalizeRegistry(result?.resources || nextRegistry);
+      renderList();
+      if (statusMsg) setStatus(statusMsg, statusKind || "ok");
+      return true;
+    } catch (err) {
+      setStatus(err.message || t("messages.saveGroupsFailed"), "err");
+      return false;
+    }
+  }
+
+  function buildGroupSelectOptions(groups, selectedId, { includeRoot = true } = {}) {
+    const tree = ResourceCore.buildResourceGroupTree(groups);
+    let html = "";
+    if (includeRoot) {
+      html += `<option value="">${escapeHtml(t("ungrouped"))}</option>`;
+    }
+    for (const { group, depth } of tree) {
+      const prefix = depth ? `${"　".repeat(depth)}└ ` : "";
+      const sel = group.id === selectedId ? " selected" : "";
+      html += `<option value="${escapeHtml(group.id)}"${sel}>${escapeHtml(prefix + group.name)}</option>`;
+    }
+    return html;
+  }
+
+  function syncUploadGroupSelect() {
+    if (!els.uploadGroupSelect) return;
+    const groups = getTabGroups();
+    els.uploadGroupSelect.innerHTML = buildGroupSelectOptions(groups, uploadTargetGroupId);
+    els.uploadGroupSelect.value = uploadTargetGroupId || "";
+  }
+
+  function buildResourceCardHtml(item) {
+    const url = assetUrl(item.file);
+    let preview = "";
+    let title = "";
+    let meta = escapeHtml(item.file || "");
+
+    if (activeTab === "image") {
+      title = escapeHtml(item.name);
+      preview = `<img src="${escapeHtml(url)}" alt="">`;
+    } else if (activeTab === "bgGroup") {
+      title = escapeHtml(item.name);
+      const planes = (item.layers || [])
+        .map((layer) => `${layer.id}→${layer.assetName}`)
+        .join(" · ");
+      meta = escapeHtml(t("bgGroupCard.layers", { count: (item.layers || []).length }));
+      preview = `<div class="rp-bg-group-badge">BG GROUP</div><div class="rp-bg-group-planes">${escapeHtml(planes || "—")}</div>`;
     } else if (activeTab === "video") {
-      items = resources.videos || [];
-    } else if (activeTab === "bgm") {
-      items = resources.audio.filter((a) => a.kind === "bgm");
-    } else if (activeTab === "se") {
-      items = resources.audio.filter((a) => a.kind === "se");
-    } else if (activeTab === "voice") {
-      items = resources.audio.filter((a) => a.kind === "voice");
+      title = escapeHtml(item.name);
+      const loopLabel = item.loop ? ` · ${escapeHtml(t("videoLoop"))}` : "";
+      meta = escapeHtml(item.file) + loopLabel;
+      preview = `<video preload="metadata" src="${escapeHtml(url)}" style="width:100%;height:100%;background:#000;"></video>`;
+    } else if (activeTab === "sprite") {
+      title = `${escapeHtml(item.character)} · ${escapeHtml(item.expression)}`;
+      preview = `<img src="${escapeHtml(url)}" alt="">`;
+    } else if (activeTab === "spine") {
+      title = escapeHtml(item.character);
+      const exprCount = Object.keys(item.expressions || {}).length;
+      meta = `${escapeHtml(item.skeleton)}<br>${escapeHtml(item.atlas)}<br>${escapeHtml(t("spineCard.expressions", { count: exprCount }))}`;
+      preview = `<div class="rp-spine-card-icon">Spine 3.8</div>`;
+    } else {
+      title = escapeHtml(item.name);
+      preview = `<audio controls preload="none" src="${escapeHtml(url)}"></audio>`;
     }
 
-    if (!items.length) {
+    const previewClass =
+      activeTab === "sprite"
+        ? "rp-card-preview rp-card-preview--sprite"
+        : activeTab === "spine"
+          ? "rp-card-preview rp-card-preview--spine"
+          : activeTab === "bgGroup"
+            ? "rp-card-preview rp-card-preview--bg-group"
+            : "rp-card-preview";
+
+    const editBtn =
+      activeTab === "spine"
+        ? `<button type="button" class="rp-btn" data-action="edit-spine">${escapeHtml(t("editSpine"))}</button>`
+        : activeTab === "bgGroup"
+          ? `<button type="button" class="rp-btn" data-action="edit-bg-group">${escapeHtml(t("editBgGroup"))}</button>`
+          : "";
+
+    const groups = getTabGroups();
+    const moveSelect = groups.length
+      ? `<label class="rp-card-move"><span>${escapeHtml(t("moveToGroup"))}</span><select data-action="move-to-group">${buildGroupSelectOptions(groups, item.groupId || "")}</select></label>`
+      : "";
+
+    return `<article class="rp-card" data-id="${escapeHtml(item.id)}"${activeTab === "spine" ? ` data-character="${escapeHtml(item.character)}"` : ""}>
+      <div class="${previewClass}">${preview}</div>
+      <div class="rp-card-body">
+        <div class="rp-card-title">${title}</div>
+        <div class="rp-card-meta">${meta}</div>
+        <div class="rp-card-actions">
+          ${moveSelect}
+          ${editBtn}
+          <button type="button" class="rp-btn rp-btn-danger" data-action="delete">${escapeHtml(t("delete"))}</button>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function buildFolderSectionHtml(group, depth, items) {
+    const collapsed = isGroupCollapsed(group.id);
+    const indent = depth * 16;
+    const groupItems = items.filter((item) => (item.groupId || "") === group.id);
+    const cards = groupItems.map((item) => buildResourceCardHtml(item)).join("");
+    const bodyClass = collapsed ? "rp-folder-body is-collapsed" : "rp-folder-body";
+    const toggleLabel = collapsed ? "▸" : "▾";
+
+    return `<section class="rp-folder" data-group-id="${escapeHtml(group.id)}">
+      <div class="rp-folder-head" style="padding-left:${indent}px">
+        <button type="button" class="rp-folder-toggle" data-action="toggle-folder" aria-expanded="${collapsed ? "false" : "true"}">${toggleLabel}</button>
+        <span class="rp-folder-icon" aria-hidden="true"></span>
+        <span class="rp-folder-name">${escapeHtml(group.name)}</span>
+        <span class="rp-folder-count">${escapeHtml(t("groupItemCount", { count: groupItems.length }))}</span>
+        <div class="rp-folder-actions">
+          <button type="button" class="rp-btn rp-btn-ghost rp-btn-xs" data-action="new-subgroup">${escapeHtml(t("newSubGroup"))}</button>
+          <button type="button" class="rp-btn rp-btn-ghost rp-btn-xs" data-action="rename-group">${escapeHtml(t("renameGroup"))}</button>
+          <button type="button" class="rp-btn rp-btn-ghost rp-btn-xs rp-btn-danger" data-action="delete-group">${escapeHtml(t("deleteGroup"))}</button>
+        </div>
+      </div>
+      <div class="${bodyClass}">
+        ${cards ? `<div class="rp-grid">${cards}</div>` : `<div class="rp-folder-empty">${escapeHtml(t("groupEmpty"))}</div>`}
+      </div>
+    </section>`;
+  }
+
+  function renderList() {
+    syncUploadGroupSelect();
+
+    const items = getTabItems();
+    const groups = getTabGroups();
+    const tree = ResourceCore.buildResourceGroupTree(groups);
+    const ungrouped = items.filter((item) => !(item.groupId || ""));
+
+    if (!items.length && !groups.length) {
       els.listHost.innerHTML = `<div class="rp-empty">${escapeHtml(t(`empty.${activeTab}`))}</div>`;
       return;
     }
 
-    const deleteLabel = escapeHtml(t("delete"));
-    const cards = items
-      .map((item) => {
-        const url = assetUrl(item.file);
-        let preview = "";
-        let title = "";
-        let meta = escapeHtml(item.file);
+    const parts = [];
+    for (const { group, depth } of tree) {
+      parts.push(buildFolderSectionHtml(group, depth, items));
+    }
 
-        if (activeTab === "image") {
-          title = escapeHtml(item.name);
-          preview = `<img src="${escapeHtml(url)}" alt="">`;
-        } else if (activeTab === "video") {
-          title = escapeHtml(item.name);
-          const loopLabel = item.loop ? ` · ${escapeHtml(t("videoLoop"))}` : "";
-          meta = escapeHtml(item.file) + loopLabel;
-          preview = `<video preload="metadata" src="${escapeHtml(url)}" style="width:100%;height:100%;background:#000;"></video>`;
-        } else if (activeTab === "sprite") {
-          title = `${escapeHtml(item.character)} · ${escapeHtml(item.expression)}`;
-          preview = `<img src="${escapeHtml(url)}" alt="">`;
-        } else if (activeTab === "spine") {
-          title = escapeHtml(item.character);
-          const exprCount = Object.keys(item.expressions || {}).length;
-          meta = `${escapeHtml(item.skeleton)}<br>${escapeHtml(item.atlas)}<br>${escapeHtml(t("spineCard.expressions", { count: exprCount }))}`;
-          preview = `<div class="rp-spine-card-icon">Spine 3.8</div>`;
-        } else {
-          title = escapeHtml(item.name);
-          preview = `<audio controls preload="none" src="${escapeHtml(url)}"></audio>`;
-        }
+    if (ungrouped.length) {
+      const cards = ungrouped.map((item) => buildResourceCardHtml(item)).join("");
+      parts.push(`<section class="rp-folder rp-folder--ungrouped">
+        <div class="rp-folder-head">
+          <span class="rp-folder-name">${escapeHtml(t("ungrouped"))}</span>
+          <span class="rp-folder-count">${escapeHtml(t("groupItemCount", { count: ungrouped.length }))}</span>
+        </div>
+        <div class="rp-folder-body"><div class="rp-grid">${cards}</div></div>
+      </section>`);
+    } else if (!groups.length && items.length) {
+      parts.push(`<div class="rp-grid">${items.map((item) => buildResourceCardHtml(item)).join("")}</div>`);
+    }
 
-        const previewClass =
-          activeTab === "sprite"
-            ? "rp-card-preview rp-card-preview--sprite"
-            : activeTab === "spine"
-              ? "rp-card-preview rp-card-preview--spine"
-              : "rp-card-preview";
-
-        const editBtn = activeTab === "spine"
-          ? `<button type="button" class="rp-btn" data-action="edit-spine">${escapeHtml(t("editSpine"))}</button>`
-          : "";
-
-        return `<article class="rp-card" data-id="${escapeHtml(item.id)}"${activeTab === "spine" ? ` data-character="${escapeHtml(item.character)}"` : ""}>
-          <div class="${previewClass}">${preview}</div>
-          <div class="rp-card-body">
-            <div class="rp-card-title">${title}</div>
-            <div class="rp-card-meta">${meta}</div>
-            <div class="rp-card-actions">
-              ${editBtn}
-              <button type="button" class="rp-btn rp-btn-danger" data-action="delete">${deleteLabel}</button>
-            </div>
-          </div>
-        </article>`;
-      })
-      .join("");
-
-    els.listHost.innerHTML = `<div class="rp-grid">${cards}</div>`;
+    els.listHost.innerHTML = parts.join("");
     if (pendingResourceId) {
-      highlightResourceCard(pendingResourceId);
+      const card = els.listHost.querySelector(`.rp-card[data-id="${CSS.escape(pendingResourceId)}"]`);
+      if (card) {
+        card.classList.add("is-highlighted");
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
       pendingResourceId = null;
+    }
+  }
+
+  async function handleNewGroup(parentId) {
+    const name = prompt(t("promptNewGroupName"));
+    if (name == null) return;
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setStatus(t("messages.groupNameRequired"), "err");
+      return;
+    }
+    try {
+      const { registry, group } = ResourceCore.addResourceGroup(resources, activeTab, {
+        name: trimmed,
+        parentId: parentId || "",
+      });
+      await persistResources(registry, t("messages.groupCreated", { name: group.name }), "ok");
+    } catch (err) {
+      setStatus(err.message || t("messages.saveGroupsFailed"), "err");
+    }
+  }
+
+  async function handleRenameGroup(groupId) {
+    const groups = getTabGroups();
+    const group = groups.find((g) => g.id === groupId);
+    if (!group) return;
+    const name = prompt(t("promptRenameGroupName"), group.name);
+    if (name == null) return;
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setStatus(t("messages.groupNameRequired"), "err");
+      return;
+    }
+    try {
+      const registry = ResourceCore.renameResourceGroup(resources, activeTab, groupId, trimmed);
+      await persistResources(registry, t("messages.groupRenamed", { name: trimmed }), "ok");
+    } catch (err) {
+      setStatus(err.message || t("messages.saveGroupsFailed"), "err");
+    }
+  }
+
+  async function handleDeleteGroup(groupId) {
+    if (!confirm(t("messages.deleteGroupConfirm"))) return;
+    try {
+      const registry = ResourceCore.deleteResourceGroup(resources, activeTab, groupId);
+      getCollapsedGroups().delete(groupId);
+      await persistResources(registry, t("messages.groupDeleted"), "ok");
+    } catch (err) {
+      setStatus(err.message || t("messages.saveGroupsFailed"), "err");
+    }
+  }
+
+  async function handleMoveItem(itemId, groupId) {
+    const nextGroupId = groupId || "";
+    const item = getTabItems().find((row) => row.id === itemId);
+    if (item && (item.groupId || "") === nextGroupId) return;
+    try {
+      const registry = ResourceCore.setResourceItemGroupId(resources, activeTab, itemId, nextGroupId);
+      await persistResources(registry, t("messages.itemMoved"), "ok");
+    } catch (err) {
+      setStatus(err.message || t("messages.saveGroupsFailed"), "err");
     }
   }
 
@@ -314,17 +595,20 @@
     requestAnimationFrame(() => {
       const card = els.listHost.querySelector(`.rp-card[data-id="${CSS.escape(id)}"]`);
       if (!card) return;
-      card.classList.add("is-highlighted");
+        card.classList.add("is-highlighted");
       card.scrollIntoView({ block: "center", behavior: "smooth" });
     });
   }
 
   function setActiveTab(tab) {
     activeTab = tab;
+    uploadTargetGroupId = "";
     els.tabBar.querySelectorAll(".rp-tab").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.tab === tab);
     });
     els.uploadForm.reset();
+    if (tab === "bgGroup") resetBgGroupEditor();
+    else editingBgGroupId = null;
     updateUploadForm();
     renderList();
   }
@@ -342,8 +626,67 @@
     });
   }
 
+  async function handleSaveBgGroup(e) {
+    e.preventDefault();
+    if (!(await ProjectLoader.isServerMode())) {
+      alert(t("messages.needServerUpload"));
+      return;
+    }
+    if (!game?.folder) {
+      alert(t("messages.noFolder"));
+      return;
+    }
+
+    const name = els.inputName.value.trim();
+    if (!name) {
+      setStatus(t("messages.fillDisplayName"), "err");
+      return;
+    }
+    const layers = readBgGroupLayers().filter((layer) => layer.id && layer.assetName);
+    if (!layers.length) {
+      setStatus(t("messages.bgGroupNeedLayers"), "err");
+      return;
+    }
+    for (const layer of layers) {
+      if (!(resources.images || []).some((img) => img.name === layer.assetName)) {
+        setStatus(t("messages.bgGroupUnknownImage", { name: layer.assetName }), "err");
+        return;
+      }
+    }
+
+    setStatus(t("messages.savingBgGroup"));
+    try {
+      const draft = {
+        id: editingBgGroupId || undefined,
+        name,
+        layers,
+      };
+      const { registry } = ResourceCore.upsertBackgroundGroup(resources, draft);
+      let nextRegistry = registry;
+      const result = await ProjectLoader.saveResources(game.folder, nextRegistry);
+      resources = ResourceCore.normalizeRegistry(result?.resources || nextRegistry);
+      const saved = (resources.backgroundGroups || []).find((g) => g.name === name);
+      if (uploadTargetGroupId && saved?.id) {
+        nextRegistry = ResourceCore.setResourceItemGroupId(resources, "bgGroup", saved.id, uploadTargetGroupId);
+        const grouped = await ProjectLoader.saveResources(game.folder, nextRegistry);
+        resources = ResourceCore.normalizeRegistry(grouped?.resources || nextRegistry);
+      }
+      pendingResourceId = saved?.id || null;
+      els.uploadForm.reset();
+      resetBgGroupEditor();
+      updateUploadForm();
+      renderList();
+      setStatus(t("messages.bgGroupSaved"), "ok");
+    } catch (err) {
+      setStatus(err.message || t("messages.saveBgGroupFailed"), "err");
+    }
+  }
+
   async function handleUpload(e) {
     e.preventDefault();
+    if (activeTab === "bgGroup") {
+      return handleSaveBgGroup(e);
+    }
     if (!(await ProjectLoader.isServerMode())) {
       alert(t("messages.needServerUpload"));
       return;
@@ -428,6 +771,32 @@
     try {
       const result = await ProjectLoader.uploadResource(payload);
       resources = ResourceCore.normalizeRegistry(result?.resources);
+      if (uploadTargetGroupId) {
+        let itemId = "";
+        if (activeTab === "sprite") {
+          const hit = resources.sprites.find(
+            (s) => s.character === payload.character && s.expression === payload.expression,
+          );
+          itemId = hit?.id || "";
+        } else if (activeTab === "spine") {
+          const hit = (resources.spineCharacters || []).find((s) => s.character === payload.character);
+          itemId = hit?.id || "";
+        } else if (activeTab === "bgm" || activeTab === "se" || activeTab === "voice") {
+          const hit = resources.audio.find((a) => a.kind === activeTab && a.name === payload.name);
+          itemId = hit?.id || "";
+        } else if (activeTab === "image") {
+          const hit = resources.images.find((img) => img.name === payload.name);
+          itemId = hit?.id || "";
+        } else if (activeTab === "video") {
+          const hit = (resources.videos || []).find((v) => v.name === payload.name);
+          itemId = hit?.id || "";
+        }
+        if (itemId) {
+          const grouped = ResourceCore.setResourceItemGroupId(resources, activeTab, itemId, uploadTargetGroupId);
+          const saved = await ProjectLoader.saveResources(game.folder, grouped);
+          resources = ResourceCore.normalizeRegistry(saved?.resources || grouped);
+        }
+      }
       els.uploadForm.reset();
       renderList();
       setStatus(t("messages.uploadSuccess"), "ok");
@@ -437,7 +806,9 @@
   }
 
   async function handleDelete(id) {
-    if (!confirm(t("messages.deleteConfirm"))) return;
+    const confirmKey =
+      activeTab === "bgGroup" ? "messages.deleteBgGroupConfirm" : "messages.deleteConfirm";
+    if (!confirm(t(confirmKey))) return;
     if (!(await ProjectLoader.isServerMode())) {
       alert(t("messages.needServerDelete"));
       return;
@@ -449,6 +820,11 @@
         id,
       });
       resources = ResourceCore.normalizeRegistry(result?.resources);
+      if (activeTab === "bgGroup" && editingBgGroupId === id) {
+        els.uploadForm.reset();
+        resetBgGroupEditor();
+        updateUploadForm();
+      }
       renderList();
       setStatus(t("messages.deleted"), "ok");
     } catch (err) {
@@ -471,6 +847,27 @@
       renderSpineExpressionRows(rows);
     });
 
+    els.btnAddBgLayer?.addEventListener("click", () => {
+      const rows = readBgGroupLayers();
+      rows.push({
+        id: `layer_${rows.length + 1}`,
+        assetName: "",
+        z: rows.length,
+        depth: 1,
+      });
+      renderBgGroupLayerRows(rows);
+    });
+
+    els.bgGroupLayerRows?.addEventListener("click", (e) => {
+      const btn = e.target.closest('[data-action="remove-bg-layer"]');
+      if (!btn) return;
+      const rows = readBgGroupLayers();
+      const rowEl = btn.closest(".rp-bg-layer-row");
+      const index = Number(rowEl?.dataset?.index);
+      if (Number.isFinite(index)) rows.splice(index, 1);
+      renderBgGroupLayerRows(rows.length ? rows : [{ id: "far", assetName: "", z: 0, depth: 0.3 }]);
+    });
+
     els.spineExprRows?.addEventListener("click", (e) => {
       const btn = e.target.closest('[data-action="remove-spine-expr"]');
       if (!btn) return;
@@ -488,6 +885,51 @@
     });
 
     els.listHost.addEventListener("click", (e) => {
+      const toggleBtn = e.target.closest('[data-action="toggle-folder"]');
+      if (toggleBtn) {
+        const folder = toggleBtn.closest(".rp-folder");
+        const groupId = folder?.dataset?.groupId;
+        if (groupId) {
+          toggleGroupCollapsed(groupId);
+          renderList();
+        }
+        return;
+      }
+
+      const newSubBtn = e.target.closest('[data-action="new-subgroup"]');
+      if (newSubBtn) {
+        const groupId = newSubBtn.closest(".rp-folder")?.dataset?.groupId;
+        if (groupId) void handleNewGroup(groupId);
+        return;
+      }
+
+      const renameBtn = e.target.closest('[data-action="rename-group"]');
+      if (renameBtn) {
+        const groupId = renameBtn.closest(".rp-folder")?.dataset?.groupId;
+        if (groupId) void handleRenameGroup(groupId);
+        return;
+      }
+
+      const deleteGroupBtn = e.target.closest('[data-action="delete-group"]');
+      if (deleteGroupBtn) {
+        const groupId = deleteGroupBtn.closest(".rp-folder")?.dataset?.groupId;
+        if (groupId) void handleDeleteGroup(groupId);
+        return;
+      }
+
+      const editBgBtn = e.target.closest('[data-action="edit-bg-group"]');
+      if (editBgBtn) {
+        const card = editBgBtn.closest(".rp-card");
+        const id = card?.dataset?.id;
+        const item = (resources.backgroundGroups || []).find((row) => row.id === id);
+        if (!item) return;
+        setActiveTab("bgGroup");
+        loadBgGroupIntoForm(item);
+        updateUploadForm();
+        els.uploadForm.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+
       const editBtn = e.target.closest('[data-action="edit-spine"]');
       if (editBtn) {
         const card = editBtn.closest(".rp-card");
@@ -509,6 +951,23 @@
       const card = btn.closest(".rp-card");
       const id = card?.dataset?.id;
       if (id) handleDelete(id);
+    });
+
+    els.listHost.addEventListener("change", (e) => {
+      const select = e.target.closest('[data-action="move-to-group"]');
+      if (!select) return;
+      const card = select.closest(".rp-card");
+      const id = card?.dataset?.id;
+      if (!id) return;
+      void handleMoveItem(id, select.value);
+    });
+
+    els.btnNewGroup?.addEventListener("click", () => {
+      void handleNewGroup("");
+    });
+
+    els.uploadGroupSelect?.addEventListener("change", () => {
+      uploadTargetGroupId = els.uploadGroupSelect.value || "";
     });
   }
 
@@ -539,7 +998,7 @@
     bindEvents();
     applyResourcesLabels();
     const tabParam = params.get("tab");
-    const validTabs = ["sprite", "spine", "image", "video", "bgm", "se"];
+    const validTabs = ["sprite", "spine", "image", "bgGroup", "video", "bgm", "se", "voice"];
     pendingResourceId = params.get("resource") || null;
     if (validTabs.includes(tabParam)) {
       setActiveTab(tabParam);

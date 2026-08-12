@@ -62,6 +62,9 @@ curl -X POST http://127.0.0.1:3456/api/ai/test
 |------|------|
 | [project-layout.md](./project-layout.md) | 项目目录与源/编译产物 |
 | [script-dsl.md](./script-dsl.md) | 剧本指令语法 |
+| [script-ir.md](./script-ir.md) | 剧本 IR 与 patch |
+| [script-locale.md](./script-locale.md) | 主本 / 译本与翻译 Tool |
+| [flow-ir.md](./flow-ir.md) | 导图 Flow IR |
 | [ui-and-play.md](./ui-and-play.md) | 界面与玩法扩展 |
 | [play-ui.md](./play-ui.md) | 玩法屏 UIKit 与界面编辑器 |
 | [extensions.md](./extensions.md) | 运行时扩展 manifest |
@@ -124,6 +127,9 @@ curl -X POST http://127.0.0.1:3456/api/ai/test
 | `validate_script` | 校验剧本（不写盘） |
 | `read_script_ir` | 读取剧本结构化 IR（只读） |
 | `patch_script` | IR patch 修改剧本（自动写盘+编译） |
+| `list_script_lan_sites` | 列出译本可译点（只读） |
+| `ensure_script_lan` | 生成空译本骨架（已存在默认不覆盖） |
+| `apply_script_lan` | 按 ref 合并写入译文 |
 | `create_script` / `rename_script` / `delete_script` | 章节增删改 |
 | `read_flow_summary` | 剧本导图轻量摘要（兼容） |
 | `read_flow_ir` | 剧本导图 Flow IR（跨章结构，推荐） |

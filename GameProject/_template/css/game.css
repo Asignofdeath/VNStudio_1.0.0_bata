@@ -190,6 +190,40 @@ body.vn-canvas-fit {
   overflow: hidden;
 }
 
+.bg-group {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.bg-plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.bg-plane__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+.bg-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+}
+
 /* AE 式转场：克隆整个 scene-stack（背景+图片+立绘） */
 .scene-compositor {
   position: absolute;
@@ -252,6 +286,19 @@ body.vn-canvas-fit {
 }
 
 .particle-layer[hidden] {
+  display: none !important;
+}
+
+.material-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.material-layer[hidden] {
   display: none !important;
 }
 

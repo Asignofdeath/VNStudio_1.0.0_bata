@@ -21,6 +21,7 @@ const SKILL_FILES = [
   "project-layout.md",
   "script-dsl.md",
   "script-ir.md",
+  "script-locale.md",
   "flow-ir.md",
   "ui-and-play.md",
   "play-ui.md",
@@ -97,8 +98,48 @@ function loadSkillDocs(mode = "agent") {
 }
 
 /** 轻量项目摘要，避免模型盲写资源名 */
+
+/** 缓存：folder → { mtimeMs, summary } */
+const _projectSummaryCache = new Map();
+
+/** 获取关键文件的最新修改时间（ms），用于判断缓存是否失效 */
+function _getProjectFingerprint(gameRoot, folder) {
+  const watchFiles = [
+    path.join(gameRoot, "project.json"),
+    path.join(gameRoot, "variables.json"),
+    path.join(gameRoot, "resources.json"),
+    path.join(gameRoot, "extensions", "manifest.json"),
+  ];
+  let latest = 0;
+  for (const f of watchFiles) {
+    try {
+      const stat = fs.statSync(f);
+      if (stat.mtimeMs > latest) latest = stat.mtimeMs;
+    } catch {
+      /* 文件不存在，跳过 */
+    }
+  }
+  // 脚本目录的修改时间（新建/删除脚本会影响）
+  try {
+    const scriptDir = path.join(gameRoot, "文本");
+    const stat = fs.statSync(scriptDir);
+    if (stat.mtimeMs > latest) latest = stat.mtimeMs;
+  } catch {
+    /* ignore */
+  }
+  return latest;
+}
+
 function buildProjectSummary(folder) {
   const gameRoot = resolveProjectDir(folder);
+
+  // 缓存命中检查
+  const fingerprint = _getProjectFingerprint(gameRoot, folder);
+  const cached = _projectSummaryCache.get(folder);
+  if (cached && cached.fingerprint === fingerprint) {
+    return cached.summary;
+  }
+
   let projectName = folder;
   let scripts = [];
   try {
@@ -140,7 +181,7 @@ function buildProjectSummary(folder) {
     /* ignore */
   }
 
-  return {
+  const summary = {
     folder,
     projectName,
     scripts: scriptSet,
@@ -148,6 +189,9 @@ function buildProjectSummary(folder) {
     resourceNames,
     extensions: buildExtensionsSummary(folder),
   };
+
+  _projectSummaryCache.set(folder, { fingerprint, summary });
+  return summary;
 }
 
 function formatContextBlock(context = {}) {
@@ -305,6 +349,7 @@ function buildHardRulesBlock(folder, mode, context = {}) {
 
 /**
  * 构建完整 system prompt。
+ * 结构排列原则：静态内容前置（提高 API prompt cache 命中率），动态内容后置。
  * @param {{ folder: string, context?: object }} options
  */
 function buildSystemPrompt({ folder, context = {} }) {
@@ -324,7 +369,8 @@ function buildSystemPrompt({ folder, context = {} }) {
 
   const planStateBlock = formatPlanStateBlock({ ...context, mode });
 
-  return `${roleIntro}
+  // ── 静态层（同一会话+模式内不变，最利于 API 缓存） ──
+  const staticPart = `${roleIntro}
 
 ${formatModeBlock(mode, context)}
 
@@ -334,7 +380,15 @@ ${buildHardRulesBlock(
     context,
   )}
 
-${planStateBlock ? `${planStateBlock}\n\n` : ""}## 当前项目
+## Skills 知识库
+
+${skills}
+`;
+
+  // ── 半静态层（项目不变时稳定） ──
+  const projectPart = `${buildProjectRulesPromptBlock(folder)}
+
+## 当前项目
 
 - 文件夹：\`${folder}\`
 - 名称：${summary.projectName}
@@ -346,17 +400,15 @@ ${planStateBlock ? `${planStateBlock}\n\n` : ""}## 当前项目
 \`\`\`json
 ${JSON.stringify(summary.resourceNames, null, 2)}
 \`\`\`
+`;
 
-## 编辑器上下文
+  // ── 动态层（每轮可能变，放最后） ──
+  const dynamicPart = `${planStateBlock ? `${planStateBlock}\n\n` : ""}## 编辑器上下文
 
 ${formatContextBlock(context)}
-
-${buildProjectRulesPromptBlock(folder)}
-
-## Skills 知识库
-
-${skills}
 `;
+
+  return `${staticPart}\n${projectPart}\n${dynamicPart}`;
 }
 
 module.exports = {

@@ -1,0 +1,57 @@
+{
+  "version": 2,
+  "nodes": [
+    {
+      "id": "__start__",
+      "type": "start",
+      "x": -80,
+      "y": 0,
+      "title": "开始",
+      "systemNode": true
+    },
+    {
+      "id": "__end__",
+      "type": "end",
+      "x": 400,
+      "y": 0,
+      "title": "结束",
+      "systemNode": true
+    },
+    {
+      "id": "script_1785126164611_meozi",
+      "type": "script",
+      "x": 120,
+      "y": 80,
+      "title": "房间",
+      "config": {
+        "script": "房间"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "1785136058210_puilfx",
+      "type": "normal",
+      "fromNodeId": "__start__",
+      "fromSide": "bottom",
+      "toNodeId": "script_1785126164611_meozi",
+      "toSide": "left",
+      "caption": ""
+    },
+    {
+      "id": "1785136061495_5q8tp4",
+      "type": "normal",
+      "fromNodeId": "script_1785126164611_meozi",
+      "fromSide": "right",
+      "toNodeId": "__end__",
+      "toSide": "bottom",
+      "caption": ""
+    }
+  ],
+  "storyChains": [],
+  "viewport": {
+    "scale": 1,
+    "offsetX": 364,
+    "offsetY": 117
+  }
+}

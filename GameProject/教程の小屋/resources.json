@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "sprites": [
+    {
+      "id": "sp_1785111279547_a475j",
+      "character": "羽月 莉可",
+      "expression": "开心",
+      "file": "assets/sprite/羽月 莉可/2.png",
+      "note": "",
+      "groupId": "rg_1785112253128_iyrk8"
+    },
+    {
+      "id": "sp_1785111300989_4vr5l",
+      "character": "羽月 莉可",
+      "expression": "略加思索",
+      "file": "assets/sprite/羽月 莉可/3.png",
+      "note": "",
+      "groupId": "rg_1785112253128_iyrk8"
+    },
+    {
+      "id": "sp_1785111240739_1xu6i",
+      "character": "羽月 莉可",
+      "expression": "普通",
+      "file": "assets/sprite/羽月 莉可/1.png",
+      "note": "",
+      "groupId": "rg_1785112253128_iyrk8"
+    }
+  ],
+  "spineCharacters": [],
+  "images": [
+    {
+      "id": "img_1785115030446_tofnt",
+      "name": "BG1",
+      "file": "assets/img/dwadsssssssss.png",
+      "note": "",
+      "groupId": ""
+    }
+  ],
+  "videos": [],
+  "audio": [],
+  "backgroundGroups": [
+    {
+      "id": "bg_1785115053189_kkrme",
+      "name": "BG_Group1",
+      "layers": [
+        {
+          "id": "far",
+          "assetName": "BG1",
+          "z": 0,
+          "depth": 0.3
+        }
+      ],
+      "note": "",
+      "groupId": ""
+    }
+  ],
+  "resourceGroups": {
+    "sprite": [
+      {
+        "id": "rg_1785113219917_7mraa",
+        "name": "星宫 亚亚",
+        "parentId": ""
+      },
+      {
+        "id": "rg_1785112253128_iyrk8",
+        "name": "羽月 莉可",
+        "parentId": ""
+      }
+    ],
+    "spine": [],
+    "image": [],
+    "bgGroup": [],
+    "video": [],
+    "bgm": [],
+    "se": [],
+    "voice": []
+  }
+}

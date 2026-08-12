@@ -1,0 +1,23 @@
+# script: 房间
+# locale: zh
+# base-hash: 52669d58
+
+[L2/scene]
+
+
+[L3/time]
+
+
+[L7/say]
+
+
+[L10/say]
+
+
+[L12/say]
+
+
+[L14/say]
+
+
+[L16/say]

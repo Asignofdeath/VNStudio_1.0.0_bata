@@ -38,6 +38,17 @@
   let previewPanDrag = null;
   /** 时间轴上只预览当前聚焦属性的段曲线 */
   let activeSegmentCurveProp = null;
+  /** 本次变换框拖拽是否新建过关键帧（Blender 式提示用） */
+  let transformDragCreatedKeyframe = false;
+  /** 自动插帧（默认开，localStorage 记忆） */
+  const AUTO_KEY_STORAGE_KEY = "vn-studio-ae-auto-key";
+  let autoKeyEnabled = (() => {
+    try {
+      const raw = localStorage.getItem(AUTO_KEY_STORAGE_KEY);
+      if (raw === "0" || raw === "false") return false;
+    } catch (_) { /* ignore */ }
+    return true;
+  })();
 
   /** 段曲线编辑入口：按动画模式过滤 */
   const SEGMENT_CURVE_DEFS = [
@@ -49,6 +60,8 @@
     { prop: "panX", fieldId: "prop-x", labelKey: "propPanX", modes: ["sceneCamera"] },
     { prop: "panY", fieldId: "prop-y", labelKey: "propPanY", modes: ["sceneCamera"] },
     { prop: "zoom", fieldId: "prop-w", labelKey: "propZoom", modes: ["sceneCamera"] },
+    { prop: "originX", fieldId: "prop-origin-x", labelKey: "propOriginX", modes: ["sceneCamera"] },
+    { prop: "originY", fieldId: "prop-origin-y", labelKey: "propOriginY", modes: ["sceneCamera"] },
   ];
 
   function t(key, vars) {
@@ -83,6 +96,7 @@
     if (els.btnInsertKeyframe) {
       els.btnInsertKeyframe.title = t("insertKeyframeTitle");
     }
+    syncAutoKeyButton();
     if (els.durationHandle) els.durationHandle.title = t("durationHandleTitle");
     if (els.previewZoomLabel) els.previewZoomLabel.title = t("previewZoomTitle");
     updatePreviewZoomLabel();
@@ -127,6 +141,7 @@
     btnPlayPause: document.getElementById("btn-play-pause"),
     btnAddImageClip: document.getElementById("btn-add-image-clip"),
     btnInsertKeyframe: document.getElementById("btn-insert-keyframe"),
+    btnAutoKey: document.getElementById("btn-auto-key"),
     btnZoomOut: document.getElementById("btn-zoom-out"),
     btnZoomIn: document.getElementById("btn-zoom-in"),
     btnZoomFit: document.getElementById("btn-zoom-fit"),
@@ -149,6 +164,8 @@
     propRotation: document.getElementById("prop-rotation"),
     btnRotationPopover: document.getElementById("btn-rotation-popover"),
     rotationPopover: document.getElementById("rotation-popover"),
+    propOriginX: document.getElementById("prop-origin-x"),
+    propOriginY: document.getElementById("prop-origin-y"),
     btnLayerFront: document.getElementById("btn-layer-front"),
     btnLayerUp: document.getElementById("btn-layer-up"),
     btnLayerDown: document.getElementById("btn-layer-down"),
@@ -258,13 +275,93 @@
     );
   }
 
-  /** 面板/拖拽给出的绝对变换写入相对关键帧 */
-  function upsertUiLayerAbsoluteProps(absoluteProps, time = currentTime) {
-    const relative = AnimationCore.decomposeUiLayerRelative(
-      absoluteProps,
-      getActiveUiLayoutBase(),
+  function isAutoKeyEnabled() {
+    return autoKeyEnabled;
+  }
+
+  function syncAutoKeyButton() {
+    const btn = els.btnAutoKey;
+    if (!btn) return;
+    btn.classList.toggle("is-active", autoKeyEnabled);
+    btn.setAttribute("aria-pressed", autoKeyEnabled ? "true" : "false");
+    btn.title = t("autoKeyTitle");
+    btn.textContent = autoKeyEnabled ? t("autoKeyOn") : t("autoKeyOff");
+  }
+
+  function setAutoKeyEnabled(next) {
+    autoKeyEnabled = !!next;
+    try {
+      localStorage.setItem(AUTO_KEY_STORAGE_KEY, autoKeyEnabled ? "1" : "0");
+    } catch (_) { /* ignore */ }
+    syncAutoKeyButton();
+    setStatus(autoKeyEnabled ? t("autoKeyOn") : t("autoKeyOff"));
+  }
+
+  /** 面板/拖拽给出的绝对变换写入相对关键帧（缺省 opacity 时保留已有关键帧/当前采样）
+   * @param {object} [options]
+   * @param {boolean} [options.allowCreate] 是否允许新建关键帧；默认跟随自动插帧开关
+   * @returns {null|boolean} null=未写入；true=新建；false=更新已有
+   */
+  function upsertUiLayerAbsoluteProps(absoluteProps, time = currentTime, options = {}) {
+    // 严格跟播放头：1ms 量化后落帧，不改 currentTime（标尺不跳）
+    const at = AnimationCore.snapKeyframeTime(
+      Math.min(Math.max(0, Number(time) || 0), animation?.duration || 0),
     );
-    AnimationCore.upsertUiLayerKeyframe(animation, time, relative);
+    const idxBefore = AnimationCore.findUiLayerKeyframeIndex(animation, at);
+    const allowCreate = options.allowCreate != null ? !!options.allowCreate : isAutoKeyEnabled();
+    if (idxBefore < 0 && !allowCreate) return null;
+    const created = idxBefore < 0;
+    const existing = idxBefore >= 0 ? animation.keyframes[idxBefore] : null;
+    const sampledAbs = sampleActiveUiLayerAbsolute(at);
+    const abs = {
+      x: absoluteProps?.x,
+      y: absoluteProps?.y,
+      w: absoluteProps?.w,
+      h: absoluteProps?.h,
+      rotation: absoluteProps?.rotation,
+      opacity:
+        absoluteProps?.opacity != null && Number.isFinite(Number(absoluteProps.opacity))
+          ? Number(absoluteProps.opacity)
+          : existing != null && Number.isFinite(Number(existing.opacity))
+            ? Number(existing.opacity)
+            : sampledAbs.opacity,
+    };
+    const relative = AnimationCore.decomposeUiLayerRelative(abs, getActiveUiLayoutBase());
+    const kf = AnimationCore.upsertUiLayerKeyframe(animation, at, relative);
+    selectedKeyframeTime = kf?.time ?? at;
+    return created;
+  }
+
+  /**
+   * 全屏 clip 变换前：确保选中片段，并在播放头插帧（若尚无）。
+   * 仅自动插帧开启时新建；UI 图层不走这里。
+   */
+  function ensureKeyframeAtPlayheadForTransform() {
+    if (isSceneCameraMode() || isUiLayerMode()) return false;
+    if (!isAutoKeyEnabled()) return false;
+
+    if (!selectedClipId) {
+      const visible = AnimationCore.collectVisibleClips(animation, currentTime);
+      if (visible.length) {
+        selectedClipId = visible[visible.length - 1].clip.id;
+      }
+    }
+    if (!selectedClipId) return false;
+    const found = AnimationCore.findClip(animation, selectedClipId);
+    if (!found) return false;
+    if (!AnimationCore.isGlobalTimeInsideClip(found.clip, currentTime)) return false;
+
+    const localTime = AnimationCore.clipLocalTime(found.clip, currentTime);
+    const snapped = AnimationCore.snapKeyframeTime(localTime);
+    const idx = AnimationCore.findKeyframeIndex(found.clip, snapped);
+    if (idx >= 0) {
+      selectedKeyframeTime = snapped;
+      return false;
+    }
+    const transform = AnimationCore.sampleClipStatic(found.clip, localTime);
+    AnimationCore.upsertKeyframe(found.clip, localTime, transform);
+    selectedKeyframeTime = snapped;
+    return true;
   }
 
   function curveParamBoundsForProp(prop) {
@@ -648,6 +745,9 @@
     if (labelH) labelH.hidden = sceneMode;
     if (labelOpacity) labelOpacity.hidden = sceneMode;
     if (els.propH) els.propH.hidden = sceneMode;
+    document.querySelectorAll(".ae-prop-scene-only").forEach((el) => {
+      el.hidden = !sceneMode;
+    });
     if (els.propW) {
       els.propW.step = sceneMode ? "0.01" : "1";
       els.propW.min = sceneMode ? "0.01" : "1";
@@ -760,6 +860,7 @@
       els.inputDuration,
       els.btnAddImageClip,
       els.btnInsertKeyframe,
+      els.btnAutoKey,
       els.btnZoomOut,
       els.btnZoomIn,
       els.btnZoomFit,
@@ -1545,6 +1646,8 @@
       if (els.propX) els.propX.value = String(Math.round(sampled.panX));
       if (els.propY) els.propY.value = String(Math.round(sampled.panY));
       if (els.propW) els.propW.value = String(Number(sampled.zoom.toFixed(2)));
+      if (els.propOriginX) els.propOriginX.value = String(Number((sampled.originX ?? 50).toFixed(1)));
+      if (els.propOriginY) els.propOriginY.value = String(Number((sampled.originY ?? 50).toFixed(1)));
       if (els.propRotation) setRotationSlider(sampled.rotation);
       return;
     }
@@ -1592,17 +1695,28 @@
       panY: Number(els.propY?.value),
       zoom: Number(els.propW?.value),
       rotation: readRotationSlider(),
+      originX: Number(els.propOriginX?.value),
+      originY: Number(els.propOriginY?.value),
     };
     if (
       !Number.isFinite(props.panX) ||
       !Number.isFinite(props.panY) ||
       !Number.isFinite(props.zoom) ||
-      !Number.isFinite(props.rotation)
+      !Number.isFinite(props.rotation) ||
+      !Number.isFinite(props.originX) ||
+      !Number.isFinite(props.originY)
     ) {
       return false;
     }
-    AnimationCore.upsertSceneCameraKeyframe(animation, currentTime, props);
-    selectedKeyframeTime = AnimationCore.snapKeyframeTime(currentTime);
+    const at = AnimationCore.snapKeyframeTime(currentTime);
+    const idx = AnimationCore.findSceneCameraKeyframeIndex(animation, at);
+    const allowCreate = options.allowCreate != null ? !!options.allowCreate : isAutoKeyEnabled();
+    if (idx < 0 && !allowCreate) {
+      if (!options.silent) setStatus(t("status.autoKeyDisabled"));
+      return false;
+    }
+    const kf = AnimationCore.upsertSceneCameraKeyframe(animation, currentTime, props);
+    selectedKeyframeTime = kf?.time ?? at;
     renderPreview();
     renderTimelineView();
     markDirty({ skipHistory: options.skipHistory });
@@ -1628,8 +1742,12 @@
     ) {
       return false;
     }
-    upsertUiLayerAbsoluteProps(props);
-    selectedKeyframeTime = AnimationCore.snapKeyframeTime(currentTime);
+    const allowCreate = options.allowCreate != null ? !!options.allowCreate : isAutoKeyEnabled();
+    const result = upsertUiLayerAbsoluteProps(props, currentTime, { allowCreate });
+    if (result === null) {
+      if (!options.silent) setStatus(t("status.autoKeyDisabled"));
+      return false;
+    }
     renderPreview();
     renderTimelineView();
     markDirty({ skipHistory: options.skipHistory });
@@ -1646,8 +1764,28 @@
     }
 
     const localTime = AnimationCore.clipLocalTime(found.clip, currentTime);
-    AnimationCore.upsertKeyframe(found.clip, localTime, transform);
-    selectedKeyframeTime = AnimationCore.snapKeyframeTime(localTime);
+    const snapped = AnimationCore.snapKeyframeTime(localTime);
+    const idx = AnimationCore.findKeyframeIndex(found.clip, snapped);
+    const allowCreate = options.allowCreate != null ? !!options.allowCreate : isAutoKeyEnabled();
+    if (idx < 0 && !allowCreate) {
+      if (!options.silent) setStatus(t("status.autoKeyDisabled"));
+      return false;
+    }
+    const existing = idx >= 0 ? found.clip.keyframes[idx] : null;
+    const sampled = AnimationCore.sampleClipStatic(found.clip, localTime);
+    // 变换框不带 opacity 时保留已有关键帧/采样，避免被抹掉
+    const merged = {
+      ...sampled,
+      ...transform,
+      opacity:
+        transform?.opacity != null && Number.isFinite(Number(transform.opacity))
+          ? Number(transform.opacity)
+          : existing != null && Number.isFinite(Number(existing.opacity))
+            ? Number(existing.opacity)
+            : sampled.opacity,
+    };
+    const kf = AnimationCore.upsertKeyframe(found.clip, localTime, merged);
+    selectedKeyframeTime = kf?.time ?? snapped;
     preview?.render();
     timeline?.render();
     syncTransformProps();
@@ -1720,8 +1858,9 @@
   function insertKeyframeAtPlayhead() {
     if (isSceneCameraMode()) {
       const sampled = AnimationCore.sampleSceneCameraAnimation(animation, currentTime);
-      AnimationCore.upsertSceneCameraKeyframe(animation, currentTime, sampled);
-      selectedKeyframeTime = AnimationCore.snapKeyframeTime(currentTime);
+      const kf = AnimationCore.upsertSceneCameraKeyframe(animation, currentTime, sampled);
+      // 选中新帧，但不改播放头（标尺不跳）
+      selectedKeyframeTime = kf?.time ?? AnimationCore.snapKeyframeTime(currentTime);
       renderTimelineView();
       renderPreview();
       markDirty();
@@ -1732,8 +1871,8 @@
 
     if (isUiLayerMode()) {
       const sampled = AnimationCore.sampleUiLayerAnimation(animation, currentTime);
-      AnimationCore.upsertUiLayerKeyframe(animation, currentTime, sampled);
-      selectedKeyframeTime = AnimationCore.snapKeyframeTime(currentTime);
+      const kf = AnimationCore.upsertUiLayerKeyframe(animation, currentTime, sampled);
+      selectedKeyframeTime = kf?.time ?? AnimationCore.snapKeyframeTime(currentTime);
       renderTimelineView();
       renderPreview();
       markDirty();
@@ -1756,8 +1895,8 @@
     }
 
     const transform = AnimationInterp.sampleClip(found.clip, localTime);
-    AnimationCore.upsertKeyframe(found.clip, localTime, transform);
-    selectedKeyframeTime = AnimationCore.snapKeyframeTime(localTime);
+    const kf = AnimationCore.upsertKeyframe(found.clip, localTime, transform);
+    selectedKeyframeTime = kf?.time ?? AnimationCore.snapKeyframeTime(localTime);
     timeline?.render();
     renderPreview();
     markDirty();
@@ -1783,7 +1922,6 @@
     if (isUiLayerMode()) {
       if (selectedKeyframeTime == null) return false;
       if (!AnimationCore.removeUiLayerKeyframe(animation, selectedKeyframeTime)) {
-        setStatus(t("status.keepOneKeyframe"));
         return false;
       }
       selectedKeyframeTime = null;
@@ -1798,7 +1936,6 @@
     const found = AnimationCore.findClip(animation, selectedClipId);
     if (!found) return false;
     if (!AnimationCore.removeKeyframe(found.clip, selectedKeyframeTime)) {
-      setStatus(t("status.keepOneKeyframe"));
       return false;
     }
     selectedKeyframeTime = null;
@@ -1955,8 +2092,8 @@
         layerId,
         screenId,
       );
-      AnimationCore.upsertUiLayerKeyframe(animation, currentTime, initial);
-      selectedKeyframeTime = AnimationCore.snapKeyframeTime(currentTime);
+      const kf = AnimationCore.upsertUiLayerKeyframe(animation, currentTime, initial);
+      selectedKeyframeTime = kf?.time ?? AnimationCore.snapKeyframeTime(currentTime);
       renderTimelineView();
       renderPreview();
       syncTransformProps();
@@ -1972,6 +2109,9 @@
       selectAnimation(btn.dataset.animId);
     });
     els.btnInsertKeyframe?.addEventListener("click", insertKeyframeAtPlayhead);
+    els.btnAutoKey?.addEventListener("click", () => {
+      setAutoKeyEnabled(!isAutoKeyEnabled());
+    });
     els.btnZoomOut?.addEventListener("click", () => {
       timeline?.zoomOut(timelineZoomAnchorX());
     });
@@ -2027,7 +2167,7 @@
       setStatus(t("status.imageAdded", { name: image.name }));
     });
 
-    for (const input of [els.propX, els.propY, els.propW, els.propH]) {
+    for (const input of [els.propX, els.propY, els.propW, els.propH, els.propOriginX, els.propOriginY]) {
       input?.addEventListener("change", applyTransformFromProps);
       input?.addEventListener("input", applyTransformFromProps);
     }
@@ -2251,21 +2391,48 @@
         if (isUiLayerMode()) return uiPreview?.getDisplayScale() || 1;
         return preview?.getDisplayScale() || 1;
       },
+      onTransformBegin: () => {
+        transformDragCreatedKeyframe = false;
+        // UI 图层：不在按下时预插帧；全屏仅在自动插帧开启时预插
+        if (isUiLayerMode()) return;
+        if (!isAutoKeyEnabled()) return;
+        const inserted = ensureKeyframeAtPlayheadForTransform();
+        if (inserted) {
+          transformDragCreatedKeyframe = true;
+          renderTimelineView();
+          syncTransformProps();
+          setStatus(t("status.keyframeInserted"));
+          markDirty({ skipHistory: true });
+        }
+      },
       onTransformChange: (transform) => {
         if (isUiLayerMode()) {
-          // 拖拽框是绝对坐标，写入前分解为相对偏移
-          upsertUiLayerAbsoluteProps(transform);
-          selectedKeyframeTime = AnimationCore.snapKeyframeTime(currentTime);
+          const created = upsertUiLayerAbsoluteProps(transform, currentTime, {
+            allowCreate: isAutoKeyEnabled(),
+          });
+          if (created === null) {
+            setStatus(t("status.autoKeyDisabled"));
+            return;
+          }
+          if (created) transformDragCreatedKeyframe = true;
           uiPreview?.render();
           syncTransformProps();
           markDirty({ skipHistory: true });
           return;
         }
-        applyTransformToKeyframe(transform, { silent: true, skipHistory: true });
+        applyTransformToKeyframe(transform, {
+          silent: true,
+          skipHistory: true,
+          allowCreate: isAutoKeyEnabled(),
+        });
       },
       onAfterDrag: () => {
         syncTransformProps();
-        if (isUiLayerMode()) renderTimelineView();
+        renderTimelineView();
+        if (transformDragCreatedKeyframe) {
+          setStatus(t("status.keyframeInserted"));
+        }
+        transformDragCreatedKeyframe = false;
         recordHistoryNow();
       },
       getIsPlaying: () => playback?.isPlaying() ?? false,
@@ -2329,6 +2496,10 @@
       setEditorEnabled(false);
       const folder = projectFolder();
       markClean(folder && serverMode ? t("status.createNewHint") : t("status.createNewCachedHint"));
+    }
+
+    if (typeof StudioModuleTabs !== "undefined") {
+      StudioModuleTabs.setUnsavedChecker(() => !!dirty);
     }
   }
 

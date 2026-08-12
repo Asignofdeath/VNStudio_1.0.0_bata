@@ -115,6 +115,13 @@ function collectScriptRefs(script, refs) {
       if (cmd.type === "bg") {
         const id = String(cmd.transitionId || "").trim();
         if (id) refs.transitionIds.add(id);
+        if (Array.isArray(cmd.layers)) {
+          for (const layer of cmd.layers) {
+            addAssetPath(refs.assetFiles, layer?.assetFile);
+          }
+        }
+        const groupName = String(cmd.desc || "").trim();
+        if (groupName) refs.backgroundGroupNames.add(groupName);
       }
       if (
         cmd.type === "playEmbed" ||
@@ -174,10 +181,28 @@ function expandModuleJsonAssets(outDir, relDir, moduleId, jsonFileName, assetFil
   }
 }
 
-function trimResourcesJson(outDir, registry, assetFiles, spineCharacters) {
+function trimResourcesJson(outDir, registry, assetFiles, spineCharacters, backgroundGroupNames) {
+  const bgNames = backgroundGroupNames instanceof Set ? backgroundGroupNames : new Set();
+
+  const backgroundGroups = (registry.backgroundGroups || []).filter((g) => {
+    if (bgNames.has(g.name)) return true;
+    return (g.layers || []).some((layer) => {
+      const img = (registry.images || []).find((item) => item.name === layer.assetName);
+      return img && assetFiles.has(img.file);
+    });
+  });
+
+  for (const g of backgroundGroups) {
+    for (const layer of g.layers || []) {
+      const img = (registry.images || []).find((item) => item.name === layer.assetName);
+      if (img?.file) addAssetPath(assetFiles, img.file);
+    }
+  }
+
   const sprites = (registry.sprites || []).filter((sp) => assetFiles.has(sp.file));
   const images = (registry.images || []).filter((img) => assetFiles.has(img.file));
   const audio = (registry.audio || []).filter((aud) => assetFiles.has(aud.file));
+  const videos = (registry.videos || []).filter((v) => assetFiles.has(v.file));
   const spineCharactersOut = (registry.spineCharacters || []).filter((sc) =>
     spineCharacters.has(sc.character),
   );
@@ -185,8 +210,10 @@ function trimResourcesJson(outDir, registry, assetFiles, spineCharacters) {
     version: registry.version,
     sprites,
     images,
+    videos,
     audio,
     spineCharacters: spineCharactersOut,
+    backgroundGroups,
   };
   writeJsonFile(path.join(outDir, "resources.json"), next);
   return ResourceCore.normalizeRegistry(next);
@@ -317,6 +344,7 @@ function pruneExportAssets(outDir, plan = {}) {
     transitionIds: new Set(),
     playIds: new Set(),
     spineCharacters: new Set(),
+    backgroundGroupNames: new Set(),
   };
 
   for (const chapterId of scriptNames) {
@@ -365,7 +393,13 @@ function pruneExportAssets(outDir, plan = {}) {
     );
   }
 
-  trimResourcesJson(outDir, registry, refs.assetFiles, refs.spineCharacters);
+  trimResourcesJson(
+    outDir,
+    registry,
+    refs.assetFiles,
+    refs.spineCharacters,
+    refs.backgroundGroupNames,
+  );
 
   const assets = pruneAssetFiles(outDir, refs.assetFiles);
   const animations = pruneCatalog(outDir, "animations", "animations", refs.animationIds);

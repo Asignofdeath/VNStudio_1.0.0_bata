@@ -368,9 +368,9 @@
         "label": "AI 助手",
         "desc": "对话式编辑当前游戏项目"
       },
-      "folderBackup": {
-        "label": "文件夹备份",
-        "desc": "打开 FolderBackup 工具，备份与恢复项目文件夹"
+      "git": {
+        "label": "版本",
+        "desc": "Git 提交快照、历史与文件回退"
       },
       "compile": {
         "label": "编译剧本",
@@ -745,7 +745,8 @@
       "video": "视频",
       "bgm": "BGM",
       "se": "音效",
-      "voice": "语音"
+      "voice": "语音",
+      "dragonBones": "DragonBones"
     },
     "form": {
       "displayName": "显示名称",
@@ -770,7 +771,8 @@
       "planeZ": "Z",
       "planeDepth": "Depth",
       "addBgLayer": "添加平面",
-      "removeBgLayer": "移除平面"
+      "removeBgLayer": "移除平面",
+      "dragonBonesExpressions": "表情 → DragonBones 动画"
     },
     "tabsMeta": {
       "sprite": {
@@ -816,6 +818,12 @@
         "namePlaceholder": "与台词 — 语音：… 中写的名称一致",
         "fileLabel": "音频文件",
         "hint": "登记<strong>语音名称</strong>并上传音频。台词写 <code>角色：「…」— 语音：名称</code> 绑定。对话历史头像：在资源面板导入图片，<strong>图片名称与角色名一致</strong>即可自动显示。"
+      },
+      "dragonBones": {
+        "fileLabel": "DragonBones 导出文件",
+        "hint": "选择角色，上传编辑器导出的 <code>_ske.json</code>（或 <code>.dbbin</code>）、<code>_tex.json</code> 与贴图；填写默认动画或表情→动画映射。剧本立绘指令与切图相同。",
+        "nameLabel": "名称",
+        "namePlaceholder": ""
       }
     },
     "empty": {
@@ -826,7 +834,8 @@
       "video": "暂无视频。",
       "bgm": "暂无 BGM。",
       "se": "暂无音效。",
-      "voice": "暂无语音。"
+      "voice": "暂无语音。",
+      "dragonBones": "暂无 DragonBones 角色。选择角色并上传导出文件，或编辑已有条目的表情映射。"
     },
     "delete": "删除",
     "editSpine": "编辑映射",
@@ -881,8 +890,22 @@
       "deleteGroupConfirm": "删除该分组？组内资源将移到上级分组或未分组。",
       "groupNameRequired": "请填写分组名称",
       "saveGroupsFailed": "保存分组失败",
-      "itemMoved": "已移动"
-    }
+      "itemMoved": "已移动",
+      "selectDragonBonesFiles": "请选择 DragonBones 导出文件（_ske.json / _tex.json / 贴图）。",
+      "dragonBonesEditHint": "已载入映射，可只改表情→动画后再次上传（可不选文件）。"
+    },
+    "skeletal": {
+      "label": "骨骼动画后端（二选一）",
+      "dragonBones": "DragonBones（免费制作）",
+      "spine": "Spine（需自备编辑器授权）",
+      "note": "同一游戏工程只能使用其中一种。切换不会删除另一套已登记资源，但剧本解析与播放只走当前后端。",
+      "needServer": "请通过 start.bat 启动后再切换骨骼后端。",
+      "saveFailed": "保存骨骼后端失败："
+    },
+    "dragonBonesCard": {
+      "stubMeta": "Pixi + DragonBones 运行时"
+    },
+    "editDragonBones": "编辑映射"
   },
   "play": {
     "documentTitle": "玩法扩展",
@@ -1877,5 +1900,124 @@
     "toolsReadFlowSummary": "读取流程摘要",
     "toolsCompileScript": "编译剧本{detail}",
     "toolsCompileAllScripts": "编译全部剧本"
+  },
+  "gitPanel": {
+    "documentTitle": "版本",
+    "pageTitle": "{name} · 版本",
+    "pageSubtitle": "当前游戏工程的 Git 快照与回退",
+    "back": "‹ 工作台",
+    "hint": "版本管理作用于当前游戏目录 <code>GameProject/&lt;游戏&gt;/</code>。提交前请确认变更列表；「恢复文件」会丢弃该文件的未提交修改。AI 写入前若有未提交改动，会自动创建一次 Git 快照。",
+    "refresh": "刷新",
+    "init": "初始化仓库",
+    "resetHard": "丢弃全部未提交",
+    "commitTitle": "提交快照",
+    "commitPlaceholder": "例如：改了开场对话与立绘",
+    "commit": "提交",
+    "changesTitle": "未提交变更",
+    "logTitle": "最近提交",
+    "noChanges": "工作区干净，没有未提交变更",
+    "noCommits": "还没有提交记录",
+    "restoreFile": "恢复",
+    "meta": {
+      "branch": "分支",
+      "changes": "变更"
+    },
+    "gitMissing": "未检测到 Git。请安装 Git for Windows：https://git-scm.com/download/win ，然后刷新本页。",
+    "needInit": "尚未初始化仓库。点击「初始化仓库」将在 GameProject/{folder}/ 创建 Git 版本历史。",
+    "needServer": "请通过 start.bat 启动 Studio 后再使用版本面板。",
+    "noFolder": "无效的游戏目录",
+    "gameNotFound": "未找到游戏项目",
+    "loading": "加载中…",
+    "ready": "就绪",
+    "initConfirm": "确认在 GameProject/{folder}/ 初始化 Git 仓库并创建首次提交？",
+    "initWorking": "正在初始化…",
+    "initDone": "仓库已初始化",
+    "commitMessageRequired": "请填写提交说明",
+    "commitWorking": "正在提交…",
+    "commitDone": "已提交",
+    "restoreConfirm": "将「{path}」恢复为上次提交的内容？未提交的修改会丢失。",
+    "restoreWorking": "正在恢复…",
+    "restoreDone": "文件已恢复",
+    "resetConfirm": "将丢弃当前游戏目录下全部未提交修改（含未跟踪文件）。此操作不可撤销。继续？",
+    "resetConfirm2": "再次确认：真的要 reset --hard 并 clean 吗？",
+    "resetWorking": "正在丢弃…",
+    "resetDone": "已丢弃未提交修改",
+    "folderBackup": {
+      "button": "文件夹备份",
+      "introTitle": "文件夹备份工具",
+      "introBody": "这是一个简单的文件夹备份工具。如果你不想使用 Git，可以用它来备份与恢复项目文件夹。",
+      "dontShowAgain": "不再显示此说明",
+      "cancel": "取消",
+      "continue": "打开工具",
+      "downloadConfirm": "未找到 FolderBackup 工具。是否从以下地址下载？\n{url}\n\n保存位置：tools\\FolderBackup\\FolderBackup.exe\n文件约 100MB。确定后请看 start.bat 黑色窗口的下载进度。",
+      "launchFailed": "无法启动文件夹备份：{message}"
+    },
+    "openTerminal": "打开命令行",
+    "openTerminalWorking": "正在打开终端…",
+    "openTerminalDone": "已打开工程目录终端",
+    "openTerminalFailed": "无法打开命令行：{message}",
+    "currentHead": "当前",
+    "resetToCommit": "回溯到此",
+    "resetToConfirm": "将工程回溯到提交 {short}（{subject}）。\n之后的提交与未保存修改都会丢失，且本界面无法撤销。继续？",
+    "resetToConfirm2": "再次确认：执行 git reset --hard {short} 并清理未跟踪文件？",
+    "resetToWorking": "正在回溯…",
+    "resetToDone": "已回溯到 {short}",
+    "dialogTitle": "请确认",
+    "dialogAlertTitle": "提示",
+    "dialogOk": "确定",
+    "dialogCancel": "取消",
+    "dialogDangerOk": "确认执行",
+    "viewDiff": "差异",
+    "viewCommitDiff": "查看改动",
+    "diffClose": "关闭",
+    "diffTitleFile": "文件差异 · {path}",
+    "diffTitleCommit": "提交差异 · {short}",
+    "diffMetaWorktree": "相对当前 HEAD 的工作区改动",
+    "diffMetaCommit": "该提交相对上一提交的改动",
+    "diffEmpty": "没有可显示的差异（可能是二进制文件，或内容与 HEAD 相同）",
+    "diffBinary": "二进制文件，无法显示文本差异。",
+    "diffTruncated": "（内容过长，已截断）",
+    "diffLoading": "加载差异…",
+    "diffFailed": "无法加载差异：{message}",
+    "aiSnapshotHint": "AI 写入前会在有未提交改动时自动创建一次 Git 快照。",
+    "remoteTitle": "分支与 GitHub",
+    "branchLabel": "当前分支",
+    "switchBranch": "切换",
+    "newBranchLabel": "新建分支",
+    "newBranchPlaceholder": "例如：feature/opening",
+    "createBranch": "创建并切换",
+    "remoteUrlLabel": "远程仓库 (origin)",
+    "remoteUrlPlaceholder": "https://github.com/你的账号/仓库.git",
+    "saveRemote": "保存",
+    "authCheck": "检测连接",
+    "githubLogin": "登录 GitHub…",
+    "push": "推送",
+    "pull": "拉取",
+    "remoteNote": "登录使用本机 Git Credential Manager（与命令行相同）。若已保存过 GitHub 凭据，将直接复用。",
+    "trackingNone": "未设置上游分支",
+    "trackingOk": "跟踪 {upstream}（超前 {ahead} / 落后 {behind}）",
+    "authOk": "已连接到 {remote}（凭据可用）",
+    "authNoRemote": "尚未配置远程仓库。填写 GitHub 地址并保存。",
+    "authNeedLogin": "远程可访问但鉴权失败。可点「登录 GitHub…」或确认本机已保存凭据。",
+    "authFail": "检测失败：{message}",
+    "authChecking": "正在检测连接…",
+    "loginLaunched": "已打开 GitHub 登录窗口。完成后请再点「检测连接」。",
+    "loginFailed": "无法启动登录：{message}",
+    "remoteSaved": "已保存远程 origin",
+    "remoteSaveFailed": "保存远程失败：{message}",
+    "switchConfirm": "切换到分支「{branch}」？未提交修改可能导致切换失败。",
+    "switchWorking": "正在切换分支…",
+    "switchDone": "已切换到 {branch}",
+    "createConfirm": "创建并切换到新分支「{branch}」？",
+    "createWorking": "正在创建分支…",
+    "createDone": "已创建并切换到 {branch}",
+    "pushConfirm": "将当前分支推送到 origin？\n（若尚未设置上游，会自动 -u）",
+    "pushWorking": "正在推送…",
+    "pushDone": "推送完成",
+    "pullConfirm": "从 origin 快进拉取？\n若本地与远程已分叉，将提示你用命令行处理。",
+    "pullWorking": "正在拉取…",
+    "pullDone": "拉取完成",
+    "branchNameRequired": "请填写分支名",
+    "remoteUrlRequired": "请填写远程仓库地址"
   }
 }

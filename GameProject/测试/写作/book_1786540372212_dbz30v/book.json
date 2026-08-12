@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "book_1786540372212_dbz30v",
+  "title": "默认分区",
+  "description": "",
+  "chapters": [
+    {
+      "id": "ch_1786540372212_v7bzlu",
+      "title": "第一页",
+      "status": "draft",
+      "wordCount": 0,
+      "order": 0
+    }
+  ],
+  "createdAt": "2026/8/12",
+  "lastEdited": "2026/8/12"
+}

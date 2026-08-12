@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-studio-key="resources.documentTitle">资源</title>
   <link rel="stylesheet" href="css/studio.css">
-  <link rel="stylesheet" href="css/resources-panel.css?v=6">
+  <link rel="stylesheet" href="css/resources-panel.css?v=7">
   <link rel="stylesheet" href="css/studio-module-tabs.css?v=1">
 </head>
 <body>
@@ -21,11 +21,24 @@
     </header>
 
     <main class="rp-main">
+      <div class="rp-skeletal-bar" id="skeletal-backend-bar">
+        <span class="rp-skeletal-label" data-studio-key="resources.skeletal.label">骨骼动画后端（二选一）</span>
+        <label class="rp-skeletal-option">
+          <input type="radio" name="skeletal-backend" id="skel-backend-db" value="dragonBones">
+          <span data-studio-key="resources.skeletal.dragonBones">DragonBones（免费制作）</span>
+        </label>
+        <label class="rp-skeletal-option">
+          <input type="radio" name="skeletal-backend" id="skel-backend-spine" value="spine">
+          <span data-studio-key="resources.skeletal.spine">Spine（需自备编辑器授权）</span>
+        </label>
+        <p class="rp-skeletal-note" data-studio-key="resources.skeletal.note">同一游戏工程只能使用其中一种。切换不会删除另一套已登记资源，但剧本解析与播放只走当前后端。</p>
+      </div>
       <p class="rp-hint" id="page-hint"></p>
 
       <nav class="rp-tabs" id="tab-bar">
         <button type="button" class="rp-tab" data-tab="sprite" data-studio-key="resources.tabs.sprite">立绘</button>
         <button type="button" class="rp-tab" data-tab="spine" data-studio-key="resources.tabs.spine">Spine</button>
+        <button type="button" class="rp-tab" data-tab="dragonBones" data-studio-key="resources.tabs.dragonBones" hidden>DragonBones</button>
         <button type="button" class="rp-tab is-active" data-tab="image" data-studio-key="resources.tabs.image">图片</button>
         <button type="button" class="rp-tab" data-tab="bgGroup" data-studio-key="resources.tabs.bgGroup">背景组</button>
         <button type="button" class="rp-tab" data-tab="video" data-studio-key="resources.tabs.video">视频</button>
@@ -106,12 +119,14 @@
   <script src="js/games-registry.js"></script>
   <script src="js/game-store.js"></script>
   <script src="js/project-loader.js"></script>
-  <script src="js/locales/locales-bundle.js?v=31"></script>
+  <script src="js/locales/locales-bundle.js?v=40"></script>
   <script src="js/studio-locale.js?v=2"></script>
   <script src="js/studio-module-tabs.js?v=1"></script>
-  <script src="js/resource-core.js?v=2"></script>
+  <script src="js/resource-core.js?v=3"></script>
+  <script src="js/skeletal-backend.js?v=1"></script>
+  <script src="js/dragonbones-core.js?v=2"></script>
   <script src="js/spine-core.js"></script>
   <script src="js/writing-return.js?v=5"></script>
-  <script src="js/resources-panel.js?v=7"></script>
+  <script src="js/resources-panel.js?v=10"></script>
 </body>
 </html>

@@ -1,0 +1,11 @@
+# VN Studio 游戏工程
+*.log
+*.tmp
+*.bak
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 本地缓存 / 草稿（如有）
+.cache/

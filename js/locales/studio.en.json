@@ -368,9 +368,9 @@
         "label": "AI Assistant",
         "desc": "Edit the current game project through conversation"
       },
-      "folderBackup": {
-        "label": "Folder Backup",
-        "desc": "Open FolderBackup to back up and restore project folders"
+      "git": {
+        "label": "Versions",
+        "desc": "Git snapshots, history, and file restore"
       },
       "compile": {
         "label": "Compile Scripts",
@@ -744,7 +744,8 @@
       "se": "SFX",
       "voice": "Voice",
       "bgGroup": "BG Groups",
-      "video": "Video"
+      "video": "Video",
+      "dragonBones": "DragonBones"
     },
     "form": {
       "displayName": "Display name",
@@ -769,7 +770,8 @@
       "planeZ": "Z",
       "planeDepth": "Depth",
       "addBgLayer": "Add plane",
-      "removeBgLayer": "Remove plane"
+      "removeBgLayer": "Remove plane",
+      "dragonBonesExpressions": "Expression → DragonBones animation"
     },
     "tabsMeta": {
       "sprite": {
@@ -815,6 +817,12 @@
         "namePlaceholder": "Same as [视频播放：…]",
         "fileLabel": "Video file",
         "hint": "Register a <strong>video name</strong> and upload. Scripts use <code>[视频播放：名称]</code>."
+      },
+      "dragonBones": {
+        "fileLabel": "DragonBones export files",
+        "hint": "Pick a character, upload <code>_ske.json</code> (or <code>.dbbin</code>), <code>_tex.json</code>, and the texture; set a default animation or expression→animation map. Sprite script commands work like cutouts.",
+        "nameLabel": "Name",
+        "namePlaceholder": ""
       }
     },
     "empty": {
@@ -825,7 +833,8 @@
       "se": "No SFX yet.",
       "voice": "No voice clips yet.",
       "bgGroup": "No BG groups yet. Upload plane images under Images, then assemble a group here.",
-      "video": "No videos yet."
+      "video": "No videos yet.",
+      "dragonBones": "No DragonBones characters yet. Upload export files or edit an existing mapping."
     },
     "delete": "Delete",
     "editSpine": "Edit mappings",
@@ -876,13 +885,27 @@
       "deleteGroupConfirm": "Delete this group? Items will move to the parent group or Ungrouped.",
       "groupNameRequired": "Group name is required",
       "saveGroupsFailed": "Failed to save groups",
-      "itemMoved": "Moved"
+      "itemMoved": "Moved",
+      "selectDragonBonesFiles": "Select DragonBones exports (_ske.json / _tex.json / texture).",
+      "dragonBonesEditHint": "Mapping loaded. You can update expression→animation and upload again (files optional)."
     },
     "hintBgGroupSave": "After saving, <strong>compile scripts</strong> from the hub; adjust plane layout in the UI editor.",
     "editBgGroup": "Edit group",
     "bgGroupCard": {
       "layers": "{count} planes"
-    }
+    },
+    "skeletal": {
+      "label": "Skeletal backend (pick one)",
+      "dragonBones": "DragonBones (free tooling)",
+      "spine": "Spine (editor license required)",
+      "note": "Each game project uses only one backend. Switching does not delete the other registry, but compile/playback follow the active backend.",
+      "needServer": "Start Studio with start.bat before changing the skeletal backend.",
+      "saveFailed": "Failed to save skeletal backend: "
+    },
+    "dragonBonesCard": {
+      "stubMeta": "Pixi + DragonBones runtime"
+    },
+    "editDragonBones": "Edit mapping"
   },
   "play": {
     "documentTitle": "Minigames",
@@ -1858,5 +1881,124 @@
     "toolsReadFlowSummary": "Read flow summary",
     "toolsCompileScript": "Compile script{detail}",
     "toolsCompileAllScripts": "Compile all scripts"
+  },
+  "gitPanel": {
+    "documentTitle": "Versions",
+    "pageTitle": "{name} · Versions",
+    "pageSubtitle": "Git snapshots and restore for this game project",
+    "back": "‹ Workbench",
+    "hint": "Version control applies to <code>GameProject/&lt;game&gt;/</code>. Review changes before committing; Restore discards uncommitted edits for that file. Before AI writes, dirty worktrees are auto-committed as a snapshot.",
+    "refresh": "Refresh",
+    "init": "Initialize repository",
+    "resetHard": "Discard all uncommitted",
+    "commitTitle": "Commit snapshot",
+    "commitPlaceholder": "e.g. Update opening dialogue",
+    "commit": "Commit",
+    "changesTitle": "Uncommitted changes",
+    "logTitle": "Recent commits",
+    "noChanges": "Working tree clean",
+    "noCommits": "No commits yet",
+    "restoreFile": "Restore",
+    "meta": {
+      "branch": "Branch",
+      "changes": "Changes"
+    },
+    "gitMissing": "Git not found. Install Git for Windows: https://git-scm.com/download/win then refresh.",
+    "needInit": "No repository yet. Click Initialize to create Git history under GameProject/{folder}/.",
+    "needServer": "Start Studio with start.bat to use the Versions panel.",
+    "noFolder": "Invalid game folder",
+    "gameNotFound": "Game not found",
+    "loading": "Loading…",
+    "ready": "Ready",
+    "initConfirm": "Initialize a Git repo in GameProject/{folder}/ and create the first commit?",
+    "initWorking": "Initializing…",
+    "initDone": "Repository initialized",
+    "commitMessageRequired": "Enter a commit message",
+    "commitWorking": "Committing…",
+    "commitDone": "Committed",
+    "restoreConfirm": "Restore \"{path}\" to the last commit? Uncommitted changes will be lost.",
+    "restoreWorking": "Restoring…",
+    "restoreDone": "File restored",
+    "resetConfirm": "Discard ALL uncommitted changes in this game folder (including untracked files). This cannot be undone. Continue?",
+    "resetConfirm2": "Confirm again: run reset --hard and clean?",
+    "resetWorking": "Discarding…",
+    "resetDone": "Uncommitted changes discarded",
+    "folderBackup": {
+      "button": "Folder backup",
+      "introTitle": "Folder backup tool",
+      "introBody": "This is a simple folder backup tool. If you prefer not to use Git, you can use it to back up and restore your project folder.",
+      "dontShowAgain": "Don't show this again",
+      "cancel": "Cancel",
+      "continue": "Open tool",
+      "downloadConfirm": "FolderBackup was not found. Download from the following URL?\n{url}\n\nSave to: tools\\FolderBackup\\FolderBackup.exe\nAbout 100MB. Watch the start.bat console for download progress.",
+      "launchFailed": "Could not launch folder backup: {message}"
+    },
+    "openTerminal": "Open terminal",
+    "openTerminalWorking": "Opening terminal…",
+    "openTerminalDone": "Terminal opened in project folder",
+    "openTerminalFailed": "Could not open terminal: {message}",
+    "currentHead": "HEAD",
+    "resetToCommit": "Reset to this",
+    "resetToConfirm": "Reset the project to commit {short} ({subject}).\nLater commits and uncommitted changes will be lost and cannot be undone here. Continue?",
+    "resetToConfirm2": "Confirm again: run git reset --hard {short} and clean untracked files?",
+    "resetToWorking": "Resetting…",
+    "resetToDone": "Reset to {short}",
+    "dialogTitle": "Confirm",
+    "dialogAlertTitle": "Notice",
+    "dialogOk": "OK",
+    "dialogCancel": "Cancel",
+    "dialogDangerOk": "Confirm",
+    "viewDiff": "Diff",
+    "viewCommitDiff": "View changes",
+    "diffClose": "Close",
+    "diffTitleFile": "File diff · {path}",
+    "diffTitleCommit": "Commit diff · {short}",
+    "diffMetaWorktree": "Working tree changes vs HEAD",
+    "diffMetaCommit": "Changes in this commit vs its parent",
+    "diffEmpty": "No text diff to show (binary, or identical to HEAD).",
+    "diffBinary": "Binary file; text diff unavailable.",
+    "diffTruncated": "(Truncated; content too long)",
+    "diffLoading": "Loading diff…",
+    "diffFailed": "Could not load diff: {message}",
+    "aiSnapshotHint": "Before AI writes, uncommitted changes are auto-committed as a Git snapshot when present.",
+    "remoteTitle": "Branches & GitHub",
+    "branchLabel": "Current branch",
+    "switchBranch": "Switch",
+    "newBranchLabel": "New branch",
+    "newBranchPlaceholder": "e.g. feature/opening",
+    "createBranch": "Create & switch",
+    "remoteUrlLabel": "Remote (origin)",
+    "remoteUrlPlaceholder": "https://github.com/you/repo.git",
+    "saveRemote": "Save",
+    "authCheck": "Check connection",
+    "githubLogin": "Sign in to GitHub…",
+    "push": "Push",
+    "pull": "Pull",
+    "remoteNote": "Sign-in uses Git Credential Manager (same as the CLI). Existing saved credentials are reused.",
+    "trackingNone": "No upstream branch",
+    "trackingOk": "Tracking {upstream} (ahead {ahead} / behind {behind})",
+    "authOk": "Connected to {remote} (credentials OK)",
+    "authNoRemote": "No remote configured. Enter a GitHub URL and save.",
+    "authNeedLogin": "Remote found but auth failed. Use “Sign in to GitHub…” or ensure credentials are saved locally.",
+    "authFail": "Check failed: {message}",
+    "authChecking": "Checking connection…",
+    "loginLaunched": "GitHub sign-in opened. When done, click “Check connection”.",
+    "loginFailed": "Could not start sign-in: {message}",
+    "remoteSaved": "Saved remote origin",
+    "remoteSaveFailed": "Failed to save remote: {message}",
+    "switchConfirm": "Switch to branch “{branch}”? Uncommitted changes may block the switch.",
+    "switchWorking": "Switching branch…",
+    "switchDone": "Switched to {branch}",
+    "createConfirm": "Create and switch to “{branch}”?",
+    "createWorking": "Creating branch…",
+    "createDone": "Created and switched to {branch}",
+    "pushConfirm": "Push the current branch to origin?\n(Will set upstream with -u if needed.)",
+    "pushWorking": "Pushing…",
+    "pushDone": "Push complete",
+    "pullConfirm": "Fast-forward pull from origin?\nIf histories diverged, you’ll be asked to resolve in the terminal.",
+    "pullWorking": "Pulling…",
+    "pullDone": "Pull complete",
+    "branchNameRequired": "Enter a branch name",
+    "remoteUrlRequired": "Enter a remote URL"
   }
 }

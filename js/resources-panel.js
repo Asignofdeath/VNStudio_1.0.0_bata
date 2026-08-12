@@ -5,6 +5,7 @@
   let game = null;
   let resources = ResourceCore.defaultRegistry();
   let activeTab = "image";
+  let skeletalBackend = "dragonBones";
   let characters = [];
   let expressions = [];
   let pendingResourceId = null;
@@ -55,6 +56,7 @@
   const TAB_ACCEPT = {
     sprite: "image/png,image/jpeg,image/webp,image/gif",
     spine: ".json,.skel,.atlas,.png,.jpg,.jpeg,.webp",
+    dragonBones: ".json,.dbbin,.png,.jpg,.jpeg,.webp",
     image: "image/png,image/jpeg,image/webp,image/gif",
     video: "video/mp4,video/webm,video/quicktime,video/x-msvideo",
     bgm: "audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/x-wav",
@@ -110,13 +112,26 @@
   async function loadProjectMeta() {
     characters = [];
     expressions = [];
+    skeletalBackend = "dragonBones";
     if (!game?.folder) return;
     try {
+      if (await ProjectLoader.isServerMode()) {
+        const st = await fetch(`/api/project/skeletal-backend?folder=${encodeURIComponent(game.folder)}`);
+        if (st.ok) {
+          const data = await st.json();
+          if (data.skeletalBackend) skeletalBackend = data.skeletalBackend;
+        }
+      }
       const res = await fetch(`${GameStore.gameRoot(game)}/project.json`);
       if (!res.ok) return;
       const proj = await res.json();
       characters = Array.isArray(proj.characters) ? proj.characters : [];
       expressions = Array.isArray(proj.expressions) ? proj.expressions : [];
+      if (typeof SkeletalBackend !== "undefined") {
+        skeletalBackend = SkeletalBackend.inferSkeletalBackend(proj, resources);
+      } else if (proj.skeletalBackend === "spine" || proj.skeletalBackend === "dragonBones") {
+        skeletalBackend = proj.skeletalBackend;
+      }
     } catch { /* ignore */ }
   }
 
@@ -275,27 +290,31 @@
   function updateUploadForm() {
     const isSprite = activeTab === "sprite";
     const isSpine = activeTab === "spine";
+    const isDragonBones = activeTab === "dragonBones";
+    const isSkeletal = isSpine || isDragonBones;
     const isVideo = activeTab === "video";
     const isBgGroup = activeTab === "bgGroup";
 
-    els.fieldName.hidden = isSprite || isSpine;
-    els.fieldCharacter.hidden = !isSprite && !isSpine;
+    els.fieldName.hidden = isSprite || isSkeletal;
+    els.fieldCharacter.hidden = !isSprite && !isSkeletal;
     els.fieldExpression.hidden = !isSprite;
-    if (els.fieldDefaultAnimation) els.fieldDefaultAnimation.hidden = !isSpine;
-    if (els.fieldSpineExpressions) els.fieldSpineExpressions.hidden = !isSpine;
+    if (els.fieldDefaultAnimation) els.fieldDefaultAnimation.hidden = !isSkeletal;
+    if (els.fieldSpineExpressions) els.fieldSpineExpressions.hidden = !isSkeletal;
     if (els.spineLicenseNote) els.spineLicenseNote.hidden = !isSpine;
+    const uploadBtn = document.getElementById("btn-upload");
+    if (uploadBtn) uploadBtn.hidden = false;
     if (els.fieldVideoLoop) els.fieldVideoLoop.hidden = !isVideo;
     if (els.fieldFile) els.fieldFile.hidden = isBgGroup;
     if (els.fieldBgGroupLayers) els.fieldBgGroupLayers.hidden = !isBgGroup;
 
-    els.inputName.required = !isSprite && !isSpine;
-    els.inputCharacter.required = isSprite || isSpine;
+    els.inputName.required = !isSprite && !isSkeletal;
+    els.inputCharacter.required = isSprite || isSkeletal;
     els.inputExpression.required = isSprite;
     if (els.inputDefaultAnimation) els.inputDefaultAnimation.required = false;
-    els.inputFile.required = isBgGroup ? false : isSpine ? false : true;
-    els.inputFile.multiple = isSpine;
+    els.inputFile.required = isBgGroup ? false : isSkeletal ? false : true;
+    els.inputFile.multiple = isSkeletal;
 
-    if (!isSprite && !isSpine) {
+    if (!isSprite && !isSkeletal) {
       els.fieldNameLabel.textContent = t(`tabsMeta.${activeTab}.nameLabel`);
       els.inputName.placeholder = t(`tabsMeta.${activeTab}.namePlaceholder`);
     }
@@ -307,11 +326,18 @@
       els.inputFile.accept = TAB_ACCEPT[activeTab] || TAB_ACCEPT.image;
     }
 
+    const exprLabel = els.fieldSpineExpressions?.querySelector(".rp-field-label");
+    if (exprLabel) {
+      exprLabel.textContent = isDragonBones
+        ? t("form.dragonBonesExpressions") || t("form.spineExpressions")
+        : t("form.spineExpressions");
+    }
+
     if (els.btnUpload) {
       els.btnUpload.textContent = isBgGroup ? t("form.saveBgGroup") : t("form.upload");
     }
 
-    if (isSpine) {
+    if (isSkeletal) {
       renderSpineExpressionRows();
     }
     if (isBgGroup) {
@@ -416,6 +442,11 @@
     } else if (activeTab === "sprite") {
       title = `${escapeHtml(item.character)} · ${escapeHtml(item.expression)}`;
       preview = `<img src="${escapeHtml(url)}" alt="">`;
+    } else if (activeTab === "dragonBones") {
+      title = escapeHtml(item.character || item.name || "—");
+      const exprCount = Object.keys(item.expressions || {}).length;
+      meta = `${escapeHtml(item.skeleton || "")}<br>${escapeHtml(item.textureJson || "")}<br>${escapeHtml(t("spineCard.expressions", { count: exprCount }))}`;
+      preview = `<div class="rp-spine-card-icon">DragonBones</div>`;
     } else if (activeTab === "spine") {
       title = escapeHtml(item.character);
       const exprCount = Object.keys(item.expressions || {}).length;
@@ -429,15 +460,17 @@
     const previewClass =
       activeTab === "sprite"
         ? "rp-card-preview rp-card-preview--sprite"
-        : activeTab === "spine"
+        : activeTab === "spine" || activeTab === "dragonBones"
           ? "rp-card-preview rp-card-preview--spine"
           : activeTab === "bgGroup"
             ? "rp-card-preview rp-card-preview--bg-group"
             : "rp-card-preview";
 
     const editBtn =
-      activeTab === "spine"
-        ? `<button type="button" class="rp-btn" data-action="edit-spine">${escapeHtml(t("editSpine"))}</button>`
+      activeTab === "spine" || activeTab === "dragonBones"
+        ? `<button type="button" class="rp-btn" data-action="edit-spine">${escapeHtml(
+            activeTab === "dragonBones" ? t("editDragonBones") || t("editSpine") : t("editSpine"),
+          )}</button>`
         : activeTab === "bgGroup"
           ? `<button type="button" class="rp-btn" data-action="edit-bg-group">${escapeHtml(t("editBgGroup"))}</button>`
           : "";
@@ -447,7 +480,11 @@
       ? `<label class="rp-card-move"><span>${escapeHtml(t("moveToGroup"))}</span><select data-action="move-to-group">${buildGroupSelectOptions(groups, item.groupId || "")}</select></label>`
       : "";
 
-    return `<article class="rp-card" data-id="${escapeHtml(item.id)}"${activeTab === "spine" ? ` data-character="${escapeHtml(item.character)}"` : ""}>
+    return `<article class="rp-card" data-id="${escapeHtml(item.id)}"${
+      activeTab === "spine" || activeTab === "dragonBones"
+        ? ` data-character="${escapeHtml(item.character)}"`
+        : ""
+    }>
       <div class="${previewClass}">${preview}</div>
       <div class="rp-card-body">
         <div class="rp-card-title">${title}</div>
@@ -600,6 +637,53 @@
     });
   }
 
+
+  function applySkeletalBackendUi() {
+    const isSpine = skeletalBackend === "spine";
+    document.querySelectorAll('.rp-tab[data-tab="spine"]').forEach((el) => {
+      el.hidden = !isSpine;
+    });
+    document.querySelectorAll('.rp-tab[data-tab="dragonBones"]').forEach((el) => {
+      el.hidden = isSpine;
+    });
+    const radioDb = document.getElementById("skel-backend-db");
+    const radioSpine = document.getElementById("skel-backend-spine");
+    if (radioDb) radioDb.checked = !isSpine;
+    if (radioSpine) radioSpine.checked = isSpine;
+    if (activeTab === "spine" && !isSpine) setActiveTab("dragonBones");
+    if (activeTab === "dragonBones" && isSpine) setActiveTab("spine");
+  }
+
+  async function saveSkeletalBackend(next) {
+    const value =
+      typeof SkeletalBackend !== "undefined"
+        ? SkeletalBackend.normalizeSkeletalBackend(next)
+        : next === "spine"
+          ? "spine"
+          : "dragonBones";
+    if (!(await ProjectLoader.isServerMode())) {
+      alert(t("skeletal.needServer") || "请通过 start.bat 启动后再切换骨骼后端。");
+      applySkeletalBackendUi();
+      return;
+    }
+    try {
+      const res = await fetch("/api/project/skeletal-backend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folder: game.folder, skeletalBackend: value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) throw new Error(data.error || res.statusText);
+      skeletalBackend = data.skeletalBackend || value;
+      applySkeletalBackendUi();
+      updateUploadForm();
+      renderList();
+    } catch (e) {
+      alert((t("skeletal.saveFailed") || "保存失败：") + (e.message || e));
+      applySkeletalBackendUi();
+    }
+  }
+
   function setActiveTab(tab) {
     activeTab = tab;
     uploadTargetGroupId = "";
@@ -697,15 +781,23 @@
     }
 
     const file = els.inputFile.files?.[0];
-    if (activeTab !== "spine" && !file) {
+    const isSkeletalUpload = activeTab === "spine" || activeTab === "dragonBones";
+    if (!isSkeletalUpload && !file) {
       setStatus(t("messages.selectFile"), "err");
       return;
     }
-    if (activeTab === "spine" && !file && !els.inputFile.files?.length) {
+    if (isSkeletalUpload && !file && !els.inputFile.files?.length) {
       const character = els.inputCharacter.value.trim();
-      const existing = (resources.spineCharacters || []).find((item) => item.character === character);
+      const list =
+        activeTab === "spine"
+          ? resources.spineCharacters || []
+          : resources.dragonBonesCharacters || [];
+      const existing = list.find((item) => item.character === character);
       if (!existing) {
-        setStatus(t("messages.selectSpineFiles"), "err");
+        setStatus(
+          t(activeTab === "spine" ? "messages.selectSpineFiles" : "messages.selectDragonBonesFiles"),
+          "err",
+        );
         return;
       }
     }
@@ -715,7 +807,7 @@
       kind: activeTab,
     };
 
-    if (activeTab === "spine") {
+    if (isSkeletalUpload) {
       payload.character = els.inputCharacter.value.trim();
       payload.defaultAnimation = els.inputDefaultAnimation?.value?.trim() || "";
       payload.expressions = readSpineExpressionRows();
@@ -756,7 +848,7 @@
         setStatus(t("messages.fillCharacterExpression"), "err");
         return;
       }
-    } else {
+    } else if (!isSkeletalUpload) {
       payload.name = els.inputName.value.trim();
       if (!payload.name) {
         setStatus(t("messages.fillDisplayName"), "err");
@@ -780,6 +872,11 @@
           itemId = hit?.id || "";
         } else if (activeTab === "spine") {
           const hit = (resources.spineCharacters || []).find((s) => s.character === payload.character);
+          itemId = hit?.id || "";
+        } else if (activeTab === "dragonBones") {
+          const hit = (resources.dragonBonesCharacters || []).find(
+            (s) => s.character === payload.character,
+          );
           itemId = hit?.id || "";
         } else if (activeTab === "bgm" || activeTab === "se" || activeTab === "voice") {
           const hit = resources.audio.find((a) => a.kind === activeTab && a.name === payload.name);
@@ -833,6 +930,12 @@
   }
 
   function bindEvents() {
+    document.getElementById("skel-backend-db")?.addEventListener("change", (e) => {
+      if (e.target.checked) saveSkeletalBackend("dragonBones");
+    });
+    document.getElementById("skel-backend-spine")?.addEventListener("change", (e) => {
+      if (e.target.checked) saveSkeletalBackend("spine");
+    });
     els.tabBar.addEventListener("click", (e) => {
       const btn = e.target.closest(".rp-tab");
       if (!btn) return;
@@ -934,15 +1037,22 @@
       if (editBtn) {
         const card = editBtn.closest(".rp-card");
         const id = card?.dataset?.id;
-        const item = (resources.spineCharacters || []).find((row) => row.id === id);
+        const isDb = activeTab === "dragonBones";
+        const item = isDb
+          ? (resources.dragonBonesCharacters || []).find((row) => row.id === id)
+          : (resources.spineCharacters || []).find((row) => row.id === id);
         if (!item) return;
-        setActiveTab("spine");
+        setActiveTab(isDb ? "dragonBones" : "spine");
         els.inputCharacter.value = item.character;
         if (els.inputDefaultAnimation) els.inputDefaultAnimation.value = item.defaultAnimation || "";
         fillSpineExpressionRowsFromItem(item);
         els.inputFile.required = false;
         els.uploadForm.scrollIntoView({ behavior: "smooth", block: "start" });
-        setStatus(t("messages.spineEditHint"), "ok");
+        setStatus(
+          t(isDb ? "messages.dragonBonesEditHint" : "messages.spineEditHint") ||
+            t("messages.spineEditHint"),
+          "ok",
+        );
         return;
       }
 
@@ -992,13 +1102,14 @@
       WritingReturn.bindModuleBackButton(els.btnBack, game.id);
     }
 
-    await loadProjectMeta();
     await loadResources();
+    await loadProjectMeta();
     fillDatalists();
     bindEvents();
     applyResourcesLabels();
+    applySkeletalBackendUi();
     const tabParam = params.get("tab");
-    const validTabs = ["sprite", "spine", "image", "bgGroup", "video", "bgm", "se", "voice"];
+    const validTabs = ["sprite", "spine", "dragonBones", "image", "bgGroup", "video", "bgm", "se", "voice"];
     pendingResourceId = params.get("resource") || null;
     if (validTabs.includes(tabParam)) {
       setActiveTab(tabParam);

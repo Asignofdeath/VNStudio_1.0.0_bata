@@ -22,7 +22,7 @@ const chatHistory = require("./ai-chat-history.js");
 
 const { trimApiHistoryWithCompaction } = require("./ai-chat-compaction.js");
 
-const { TOOL_DEFINITIONS, getToolDefinitionsForMode, normalizeChatMode, executeTool } = require("./ai-tools.js");
+const { TOOL_DEFINITIONS, getToolDefinitionsForMode, normalizeChatMode, executeTool, beginAiGitSnapshotTurn } = require("./ai-tools.js");
 
 const {
   resolveEffectiveToolMode,
@@ -244,6 +244,12 @@ function parseToolArgs(raw) {
 function runToolCalls(toolCalls, relFolder, toolTrace, emit, traceRecorder, chatMode, chatId, effectiveMode) {
 
   const toolMessages = [];
+
+  try {
+    beginAiGitSnapshotTurn(relFolder, chatId);
+  } catch {
+    /* ignore */
+  }
 
   for (const tc of toolCalls) {
 

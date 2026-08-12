@@ -850,6 +850,7 @@
             expr: cmd.expr,
             assetFile: cmd.assetFile || "",
             spine: cmd.spine || null,
+            dragonBones: cmd.dragonBones || null,
           };
           break;
 
@@ -858,10 +859,16 @@
             st.sprites[cmd.char].expr = cmd.expr;
             if (cmd.spine) {
               st.sprites[cmd.char].spine = cmd.spine;
+              st.sprites[cmd.char].dragonBones = null;
+              st.sprites[cmd.char].assetFile = "";
+            } else if (cmd.dragonBones) {
+              st.sprites[cmd.char].dragonBones = cmd.dragonBones;
+              st.sprites[cmd.char].spine = null;
               st.sprites[cmd.char].assetFile = "";
             } else if (cmd.assetFile) {
               st.sprites[cmd.char].assetFile = cmd.assetFile;
               st.sprites[cmd.char].spine = null;
+              st.sprites[cmd.char].dragonBones = null;
             }
           } else {
             st.sprites[cmd.char] = {
@@ -869,6 +876,7 @@
               expr: cmd.expr,
               assetFile: cmd.assetFile || "",
               spine: cmd.spine || null,
+              dragonBones: cmd.dragonBones || null,
             };
           }
           break;

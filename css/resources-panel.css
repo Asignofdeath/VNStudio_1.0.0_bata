@@ -509,3 +509,44 @@
   color: #fff;
   font-size: 12px;
 }
+
+.rp-skeletal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.rp-skeletal-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #e0ddd6;
+  margin-right: 4px;
+}
+
+.rp-skeletal-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #a8b4c0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.rp-skeletal-option input {
+  margin: 0;
+}
+
+.rp-skeletal-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #6a7a8a;
+}

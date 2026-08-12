@@ -368,9 +368,9 @@
         "label": "AI アシスタント",
         "desc": "会話形式で現在のゲームプロジェクトを編集"
       },
-      "folderBackup": {
-        "label": "フォルダバックアップ",
-        "desc": "FolderBackup を開いてプロジェクトフォルダをバックアップ・復元"
+      "git": {
+        "label": "バージョン",
+        "desc": "Git のスナップショット・履歴・ファイル復元"
       },
       "compile": {
         "label": "スクリプトをコンパイル",
@@ -744,7 +744,8 @@
       "se": "効果音",
       "voice": "语音",
       "bgGroup": "背景グループ",
-      "video": "動画"
+      "video": "動画",
+      "dragonBones": "DragonBones"
     },
     "form": {
       "displayName": "表示名",
@@ -769,7 +770,8 @@
       "planeZ": "Z",
       "planeDepth": "Depth",
       "addBgLayer": "平面を追加",
-      "removeBgLayer": "平面を削除"
+      "removeBgLayer": "平面を削除",
+      "dragonBonesExpressions": "表情 → DragonBones アニメ"
     },
     "tabsMeta": {
       "sprite": {
@@ -815,6 +817,12 @@
         "namePlaceholder": "[视频播放：…] と同じ",
         "fileLabel": "動画ファイル",
         "hint": "<strong>動画名</strong>を登録してアップロード。脚本は <code>[视频播放：名称]</code>。"
+      },
+      "dragonBones": {
+        "fileLabel": "DragonBones 書き出しファイル",
+        "hint": "キャラを選び、<code>_ske.json</code>（または <code>.dbbin</code>）、<code>_tex.json</code>、テクスチャをアップロード。デフォルトアニメまたは表情→アニメ対応を設定します。立ち絵コマンドは差分立ち絵と同じです。",
+        "nameLabel": "名前",
+        "namePlaceholder": ""
       }
     },
     "empty": {
@@ -825,7 +833,8 @@
       "se": "効果音はありません。",
       "voice": "语音はありません。",
       "bgGroup": "背景グループがありません。先に「画像」で平面をアップロードしてから組んでください。",
-      "video": "動画がありません。"
+      "video": "動画がありません。",
+      "dragonBones": "DragonBones キャラがありません。書き出しファイルを登録するか、既存の対応を編集してください。"
     },
     "delete": "削除",
     "editSpine": "マップを編集",
@@ -876,13 +885,27 @@
       "deleteGroupConfirm": "このグループを削除しますか？中のリソースは親グループまたは未分组へ移動します。",
       "groupNameRequired": "グループ名を入力してください",
       "saveGroupsFailed": "グループの保存に失敗しました",
-      "itemMoved": "移動しました"
+      "itemMoved": "移動しました",
+      "selectDragonBonesFiles": "DragonBones 書き出し（_ske.json / _tex.json / テクスチャ）を選択してください。",
+      "dragonBonesEditHint": "対応を読み込みました。表情→アニメだけ更新して再アップロードできます（ファイルは任意）。"
     },
     "hintBgGroupSave": "保存後、ハブで<strong>脚本をコンパイル</strong>；平面レイアウトは UI エディタで調整。",
     "editBgGroup": "編集",
     "bgGroupCard": {
       "layers": "{count} 平面"
-    }
+    },
+    "skeletal": {
+      "label": "スケルタルバックエンド（どちらか一方）",
+      "dragonBones": "DragonBones（無料制作）",
+      "spine": "Spine（エディタライセンスが必要）",
+      "note": "1つのゲームではどちらか一方のみ。切り替えても登録は残りますが、解決と再生は現在のバックエンドに従います。",
+      "needServer": "骨格バックエンドの変更は start.bat 起動後に行ってください。",
+      "saveFailed": "骨格バックエンドの保存に失敗："
+    },
+    "dragonBonesCard": {
+      "stubMeta": "Pixi + DragonBones ランタイム"
+    },
+    "editDragonBones": "対応を編集"
   },
   "play": {
     "documentTitle": "玩法拡張",
@@ -1853,5 +1876,124 @@
     "toolsReadFlowSummary": "フロー概要読み取り",
     "toolsCompileScript": "スクリプトコンパイル{detail}",
     "toolsCompileAllScripts": "全スクリプトコンパイル"
+  },
+  "gitPanel": {
+    "documentTitle": "バージョン",
+    "pageTitle": "{name} · バージョン",
+    "pageSubtitle": "このゲーム工程の Git スナップショットと復元",
+    "back": "‹ ワークベンチ",
+    "hint": "バージョン管理は <code>GameProject/&lt;ゲーム&gt;/</code> に作用します。コミット前に変更を確認してください。「復元」はそのファイルの未コミット変更を捨てます。AI 書き込み前に未コミット変更があれば自動で Git スナップショットを作ります。",
+    "refresh": "更新",
+    "init": "リポジトリを初期化",
+    "resetHard": "未コミットをすべて破棄",
+    "commitTitle": "スナップショットをコミット",
+    "commitPlaceholder": "例：オープニングの台詞を更新",
+    "commit": "コミット",
+    "changesTitle": "未コミットの変更",
+    "logTitle": "最近のコミット",
+    "noChanges": "変更はありません",
+    "noCommits": "コミットはまだありません",
+    "restoreFile": "復元",
+    "meta": {
+      "branch": "ブランチ",
+      "changes": "変更"
+    },
+    "gitMissing": "Git が見つかりません。Git for Windows をインストールしてから更新してください：https://git-scm.com/download/win",
+    "needInit": "リポジトリ未初期化です。「初期化」で GameProject/{folder}/ に Git 履歴を作成します。",
+    "needServer": "start.bat で Studio を起動してからバージョンパネルを使ってください。",
+    "noFolder": "無効なゲームフォルダ",
+    "gameNotFound": "ゲームが見つかりません",
+    "loading": "読み込み中…",
+    "ready": "準備完了",
+    "initConfirm": "GameProject/{folder}/ に Git を初期化し、最初のコミットを作成しますか？",
+    "initWorking": "初期化中…",
+    "initDone": "リポジトリを初期化しました",
+    "commitMessageRequired": "コミットメッセージを入力してください",
+    "commitWorking": "コミット中…",
+    "commitDone": "コミットしました",
+    "restoreConfirm": "「{path}」を直近コミットの内容に戻しますか？未コミットの変更は失われます。",
+    "restoreWorking": "復元中…",
+    "restoreDone": "ファイルを復元しました",
+    "resetConfirm": "このゲームフォルダの未コミット変更をすべて破棄します（未追跡ファイル含む）。取り消せません。続行しますか？",
+    "resetConfirm2": "再確認：reset --hard と clean を実行しますか？",
+    "resetWorking": "破棄中…",
+    "resetDone": "未コミット変更を破棄しました",
+    "folderBackup": {
+      "button": "フォルダバックアップ",
+      "introTitle": "フォルダバックアップツール",
+      "introBody": "これはシンプルなフォルダバックアップツールです。Git を使いたくない場合は、こちらでプロジェクトフォルダのバックアップと復元ができます。",
+      "dontShowAgain": "次回から表示しない",
+      "cancel": "キャンセル",
+      "continue": "ツールを開く",
+      "downloadConfirm": "FolderBackup が見つかりません。次の URL からダウンロードしますか？\n{url}\n\n保存先：tools\\FolderBackup\\FolderBackup.exe\n約 100MB。進捗は start.bat の黒いウィンドウで確認してください。",
+      "launchFailed": "フォルダバックアップを起動できません：{message}"
+    },
+    "openTerminal": "コマンドラインを開く",
+    "openTerminalWorking": "ターミナルを開いています…",
+    "openTerminalDone": "プロジェクトフォルダでターミナルを開きました",
+    "openTerminalFailed": "コマンドラインを開けません：{message}",
+    "currentHead": "現在",
+    "resetToCommit": "ここに戻す",
+    "resetToConfirm": "コミット {short}（{subject}）に戻します。\nそれ以降のコミットと未保存の変更は失われ、この画面からは取り消せません。続けますか？",
+    "resetToConfirm2": "再確認：git reset --hard {short} を実行し、未追跡ファイルも削除しますか？",
+    "resetToWorking": "リセット中…",
+    "resetToDone": "{short} に戻しました",
+    "dialogTitle": "確認",
+    "dialogAlertTitle": "お知らせ",
+    "dialogOk": "OK",
+    "dialogCancel": "キャンセル",
+    "dialogDangerOk": "実行する",
+    "viewDiff": "差分",
+    "viewCommitDiff": "変更を見る",
+    "diffClose": "閉じる",
+    "diffTitleFile": "ファイル差分 · {path}",
+    "diffTitleCommit": "コミット差分 · {short}",
+    "diffMetaWorktree": "HEAD に対する作業ツリーの変更",
+    "diffMetaCommit": "このコミットとその親との差分",
+    "diffEmpty": "表示できるテキスト差分がありません（バイナリ、または HEAD と同じ）。",
+    "diffBinary": "バイナリファイルのためテキスト差分を表示できません。",
+    "diffTruncated": "（長すぎるため切り詰めました）",
+    "diffLoading": "差分を読み込み中…",
+    "diffFailed": "差分を読み込めません：{message}",
+    "aiSnapshotHint": "AI が書き込む前に、未コミットの変更があれば自動で Git スナップショットを作成します。",
+    "remoteTitle": "ブランチと GitHub",
+    "branchLabel": "現在のブランチ",
+    "switchBranch": "切り替え",
+    "newBranchLabel": "新しいブランチ",
+    "newBranchPlaceholder": "例：feature/opening",
+    "createBranch": "作成して切り替え",
+    "remoteUrlLabel": "リモート (origin)",
+    "remoteUrlPlaceholder": "https://github.com/you/repo.git",
+    "saveRemote": "保存",
+    "authCheck": "接続を確認",
+    "githubLogin": "GitHub にログイン…",
+    "push": "プッシュ",
+    "pull": "プル",
+    "remoteNote": "ログインは Git Credential Manager（コマンドラインと同じ）を使います。保存済みの資格情報があれば再利用します。",
+    "trackingNone": "上流ブランチ未設定",
+    "trackingOk": "{upstream} を追跡（ahead {ahead} / behind {behind}）",
+    "authOk": "{remote} に接続済み（資格情報 OK）",
+    "authNoRemote": "リモート未設定。GitHub URL を入力して保存してください。",
+    "authNeedLogin": "リモートはあるが認証に失敗しました。「GitHub にログイン…」を使うか、資格情報を確認してください。",
+    "authFail": "確認失敗：{message}",
+    "authChecking": "接続を確認中…",
+    "loginLaunched": "GitHub ログインを開きました。完了後「接続を確認」を押してください。",
+    "loginFailed": "ログインを開始できません：{message}",
+    "remoteSaved": "リモート origin を保存しました",
+    "remoteSaveFailed": "リモート保存に失敗：{message}",
+    "switchConfirm": "ブランチ「{branch}」に切り替えますか？未コミット変更があると失敗することがあります。",
+    "switchWorking": "ブランチ切り替え中…",
+    "switchDone": "{branch} に切り替えました",
+    "createConfirm": "「{branch}」を作成して切り替えますか？",
+    "createWorking": "ブランチ作成中…",
+    "createDone": "{branch} を作成して切り替えました",
+    "pushConfirm": "現在のブランチを origin にプッシュしますか？\n（上流未設定なら -u します）",
+    "pushWorking": "プッシュ中…",
+    "pushDone": "プッシュ完了",
+    "pullConfirm": "origin から fast-forward プルしますか？\n履歴が分岐している場合はコマンドラインで対処してください。",
+    "pullWorking": "プル中…",
+    "pullDone": "プル完了",
+    "branchNameRequired": "ブランチ名を入力してください",
+    "remoteUrlRequired": "リモート URL を入力してください"
   }
 }

@@ -5,6 +5,7 @@
  */
 
 const projectFiles = require("./project-files.js");
+const gitProject = require("./git-project.js");
 
 const studioFiles = require("./studio-files.js");
 
@@ -1398,6 +1399,35 @@ function toolFailure(message, extra = {}) {
 
 
 
+
+/** 同一轮 AI tool 调用只做一次 Git 快照（按 folder+chatId） */
+const aiGitSnapLatch = new Set();
+
+function beginAiGitSnapshotTurn(folder, chatId) {
+  const key = `${String(folder || "").trim()}::${chatId || "_"}`;
+  aiGitSnapLatch.delete(key);
+}
+
+function maybeAiGitSnapshot(folder, chatId, toolName) {
+  if (!WRITE_TOOL_NAMES.has(toolName)) return null;
+  const key = `${String(folder || "").trim()}::${chatId || "_"}`;
+  if (aiGitSnapLatch.has(key)) return { ok: true, skipped: true, reason: "already" };
+  aiGitSnapLatch.add(key);
+  try {
+    const result = gitProject.commitIfDirtySync(
+      folder,
+      `AI: 写入前自动快照 (${toolName})`,
+    );
+    if (result && result.committed) {
+      console.log("[git] AI snapshot", folder, result.short, result.message);
+    }
+    return result;
+  } catch (e) {
+    console.warn("[git] AI snapshot failed:", e.message || e);
+    return { ok: false, skipped: true, reason: "error", error: e.message || String(e) };
+  }
+}
+
 /** AI 写操作前自动快照；失败不阻断写入 */
 function snapshotForAiWrite(relFolder, relPath, source, operation) {
 
@@ -1466,6 +1496,11 @@ function executeTool(name, args, folder, options = {}) {
 
 
   const params = args && typeof args === "object" ? args : {};
+
+  // Git 二期：本轮首次写操作前自动提交当前工作区（失败不阻断）
+  if (WRITE_TOOL_NAMES.has(name)) {
+    maybeAiGitSnapshot(relFolder, options.chatId, name);
+  }
 
 
 
@@ -2442,6 +2477,8 @@ module.exports = {
   TOOL_DEFINITIONS,
 
   WRITE_TOOL_NAMES,
+  beginAiGitSnapshotTurn,
+  maybeAiGitSnapshot,
 
   normalizeChatMode,
 

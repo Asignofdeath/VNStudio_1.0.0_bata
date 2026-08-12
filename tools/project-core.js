@@ -14,6 +14,7 @@ const FlowGraphCore = require("../js/flow-graph-core.js");
 const VariableCore = require("../js/variable-core.js");
 const ResourceCore = require("../js/resource-core.js");
 const SpineCore = require("../js/spine-core.js");
+const DragonBonesCore = require("../js/dragonbones-core.js");
 const ExtensionCore = require("../js/extension-core.js");
 const UICore = require("../js/ui-core.js");
 const AnimationCore = require("../js/animation-core.js");
@@ -141,6 +142,8 @@ function createProject({ name, tagline = "", description = "" }) {
     characters: [],
     expressions: [],
     variables: [],
+    // 骨骼后端互斥：spine | dragonBones（默认面向独立开发者的免费链）
+    skeletalBackend: "dragonBones",
     lastEdited: today,
   };
   fs.writeFileSync(
@@ -338,19 +341,115 @@ function upsertSpineCharacterEntry(resources, entry) {
   return normalized;
 }
 
+/** 从上传路径或 payload 中识别 skeleton / textureJson / textureImage */
+function detectDragonBonesAssetPaths(relPaths, payload, existing) {
+  let skeleton = null;
+  let textureJson = null;
+  let textureImage = null;
+  const otherJson = [];
+  const images = [];
+
+  for (const rel of relPaths) {
+    const lower = String(rel || "").toLowerCase();
+    const ext = lower.slice(lower.lastIndexOf("."));
+    if (lower.endsWith("_ske.json") || lower.endsWith("_ske.dbbin") || ext === ".dbbin") {
+      if (!skeleton) skeleton = rel;
+      continue;
+    }
+    if (lower.endsWith("_tex.json")) {
+      if (!textureJson) textureJson = rel;
+      continue;
+    }
+    if (ext === ".json") {
+      otherJson.push(rel);
+      continue;
+    }
+    if ([".png", ".jpg", ".jpeg", ".webp"].includes(ext)) {
+      images.push(rel);
+    }
+  }
+
+  for (const rel of otherJson) {
+    const lower = String(rel || "").toLowerCase();
+    if (lower.includes("_tex") || lower.includes("texture")) {
+      if (!textureJson) textureJson = rel;
+    } else if (!skeleton) {
+      skeleton = rel;
+    } else if (!textureJson) {
+      textureJson = rel;
+    }
+  }
+
+  const texImg =
+    images.find((p) => /_tex\.(png|jpe?g|webp)$/i.test(p)) ||
+    images.find((p) => /tex\.(png|jpe?g|webp)$/i.test(p)) ||
+    images[0];
+  if (texImg) textureImage = texImg;
+
+  const skelIn = String(payload?.skeleton || "").trim().replace(/\\/g, "/");
+  const texJsonIn = String(payload?.textureJson || payload?.atlas || "")
+    .trim()
+    .replace(/\\/g, "/");
+  const texImgIn = String(payload?.textureImage || payload?.texture || "")
+    .trim()
+    .replace(/\\/g, "/");
+  if (skelIn.startsWith("assets/")) skeleton = skelIn;
+  if (texJsonIn.startsWith("assets/")) textureJson = texJsonIn;
+  if (texImgIn.startsWith("assets/")) textureImage = texImgIn;
+  if (!skeleton && existing?.skeleton) skeleton = existing.skeleton;
+  if (!textureJson && existing?.textureJson) textureJson = existing.textureJson;
+  if (!textureImage && existing?.textureImage) textureImage = existing.textureImage;
+  return { skeleton, textureJson, textureImage };
+}
+
+function upsertDragonBonesCharacterEntry(resources, entry) {
+  if (!Array.isArray(resources.dragonBonesCharacters)) {
+    resources.dragonBonesCharacters = [];
+  }
+  const normalized = DragonBonesCore.normalizeDragonBonesCharacter(entry);
+  if (!normalized) {
+    throw new Error("无效 DragonBones 角色条目（需角色名、skeleton）");
+  }
+  if (!normalized.textureJson || !normalized.textureImage) {
+    throw new Error("缺少 textureJson 或 textureImage（请上传 _tex.json 与贴图）");
+  }
+  const idx = resources.dragonBonesCharacters.findIndex(
+    (item) => item.character === normalized.character,
+  );
+  if (idx >= 0) {
+    normalized.id = resources.dragonBonesCharacters[idx].id;
+    normalized.groupId =
+      normalized.groupId || resources.dragonBonesCharacters[idx].groupId || "";
+    resources.dragonBonesCharacters[idx] = normalized;
+  } else {
+    resources.dragonBonesCharacters.push(normalized);
+  }
+  return normalized;
+}
+
 function uploadResource(payload) {
   const folder = String(payload?.folder || "").trim();
   const kind = String(payload?.kind || "").trim();
   const displayName = String(payload?.name || "").trim();
   const fileName = sanitizeUploadFileName(payload?.fileName);
   const base64 = String(payload?.base64 || "").trim();
+  const isSkeletal = kind === "spine" || kind === "dragonBones";
+  const multiFiles = Array.isArray(payload?.files) ? payload.files : [];
+  const hasMultiFiles = multiFiles.some((f) => String(f?.base64 || "").trim());
 
   if (!folder) throw new Error("缺少 folder");
-  if (!base64) throw new Error("缺少文件数据");
+  // 骨骼：多文件在 files[]，或仅更新映射时可不带文件；其它类型仍要求单文件 base64
+  if (!isSkeletal && !base64) throw new Error("缺少文件数据");
+  if (isSkeletal && !base64 && !hasMultiFiles) {
+    // 允许无文件：后续分支校验角色是否已存在
+  }
 
-  const buf = Buffer.from(base64, "base64");
-  if (!buf.length) throw new Error("文件为空");
-  if (buf.length > MAX_UPLOAD_BYTES) throw new Error("文件超过 15MB 上限");
+  let buf = Buffer.alloc(0);
+  if (base64) {
+    buf = Buffer.from(base64, "base64");
+    if (!buf.length) throw new Error("文件为空");
+    if (buf.length > MAX_UPLOAD_BYTES) throw new Error("文件超过 15MB 上限");
+  }
 
   const gameRoot = resolveProjectDir(folder);
   ensureAssetDirs(gameRoot);
@@ -468,6 +567,78 @@ function uploadResource(payload) {
       note: payload?.note ?? existing?.note ?? "",
     });
     relPath = skeleton;
+  } else if (kind === "dragonBones") {
+    const character = String(payload?.character || "").trim();
+    if (!character) throw new Error("缺少角色名");
+
+    if (!Array.isArray(resources.dragonBonesCharacters)) {
+      resources.dragonBonesCharacters = [];
+    }
+    const existing = resources.dragonBonesCharacters.find(
+      (item) => item.character === character,
+    );
+    const uploadedPaths = [];
+    const fileEntries = Array.isArray(payload?.files) ? payload.files : [];
+    if (payload?.fileName && payload?.base64) {
+      fileEntries.push({ fileName: payload.fileName, base64: payload.base64 });
+    }
+    if (!existing && !fileEntries.length) {
+      throw new Error("请上传 DragonBones 导出文件（_ske.json/_tex.json/贴图）");
+    }
+
+    const dbDir = path.join(gameRoot, ResourceCore.ASSET_DIRS.dragonBones, character);
+    let totalBytes = 0;
+    for (const fileEntry of fileEntries) {
+      const entryName = sanitizeUploadFileName(fileEntry?.fileName);
+      const entryBase64 = String(fileEntry?.base64 || "").trim();
+      if (!entryBase64) continue;
+      const fileBuf = Buffer.from(entryBase64, "base64");
+      if (!fileBuf.length) continue;
+      totalBytes += fileBuf.length;
+      if (totalBytes > MAX_UPLOAD_BYTES) throw new Error("文件超过 15MB 上限");
+      fs.mkdirSync(dbDir, { recursive: true });
+      const rel = `${ResourceCore.ASSET_DIRS.dragonBones}/${character}/${entryName}`.replace(
+        /\\/g,
+        "/",
+      );
+      fs.writeFileSync(path.join(gameRoot, rel), fileBuf);
+      uploadedPaths.push(rel);
+    }
+
+    const { skeleton, textureJson, textureImage } = detectDragonBonesAssetPaths(
+      uploadedPaths,
+      payload,
+      existing,
+    );
+    if (!skeleton || !textureJson || !textureImage) {
+      throw new Error("缺少 skeleton / textureJson / textureImage（请上传 _ske、_tex.json 与贴图）");
+    }
+
+    const expressions = buildSpineExpressions(
+      payload?.expressions,
+      existing?.expressions,
+    );
+    const defaultAnimation = String(
+      payload?.defaultAnimation ?? existing?.defaultAnimation ?? "",
+    ).trim();
+
+    if (!defaultAnimation && !Object.keys(expressions).length) {
+      throw new Error("请填写默认动画或至少一条表情映射");
+    }
+
+    upsertDragonBonesCharacterEntry(resources, {
+      id: existing?.id,
+      character,
+      skeleton,
+      textureJson,
+      textureImage,
+      armature: payload?.armature ?? existing?.armature ?? "",
+      defaultAnimation,
+      expressions,
+      scale: payload?.scale ?? existing?.scale,
+      note: payload?.note ?? existing?.note ?? "",
+    });
+    relPath = skeleton;
   } else {
     throw new Error(`未知资源类型: ${kind}`);
   }
@@ -510,6 +681,21 @@ function deleteResource(payload) {
     removed = resources.spineCharacters.splice(idx, 1)[0];
     if (removeFile && removed?.character) {
       const dir = path.join(gameRoot, ResourceCore.ASSET_DIRS.spine, removed.character);
+      if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
+    }
+  } else if (kind === "dragonBones") {
+    if (!Array.isArray(resources.dragonBonesCharacters)) {
+      resources.dragonBonesCharacters = [];
+    }
+    const idx = resources.dragonBonesCharacters.findIndex((item) => item.id === id);
+    if (idx === -1) throw new Error("资源不存在");
+    removed = resources.dragonBonesCharacters.splice(idx, 1)[0];
+    if (removeFile && removed?.character) {
+      const dir = path.join(
+        gameRoot,
+        ResourceCore.ASSET_DIRS.dragonBones,
+        removed.character,
+      );
       if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
     }
   } else if (kind === "bgGroup" || kind === "backgroundGroup") {
@@ -1748,7 +1934,9 @@ function compileScriptOnline({ folder, scriptName, text, saveSource = true }) {
   let resourceWarnings = [];
   try {
     const resources = readResources(folder);
-    const resolved = ResourceCore.resolveAssetsInScript(result.script, resources);
+    const resolved = ResourceCore.resolveAssetsInScript(result.script, resources, {
+      skeletalBackend: readSkeletalBackend(folder),
+    });
     scriptToWrite = resolved.script;
     resourceWarnings = resolved.warnings || [];
     if (resourceWarnings.length) {
@@ -1854,7 +2042,9 @@ function validateScriptOnline({ folder, scriptName, text }) {
   let resourceWarnings = [];
   try {
     const resources = readResources(folder);
-    const resolved = ResourceCore.resolveAssetsInScript(result.script, resources);
+    const resolved = ResourceCore.resolveAssetsInScript(result.script, resources, {
+      skeletalBackend: readSkeletalBackend(folder),
+    });
     resourceWarnings = resolved.warnings || [];
   } catch (e) {
     console.warn("[project-core] validate resolveAssets failed:", e.message);
@@ -2161,6 +2351,30 @@ function ensureBookDirs(folder, bookId) {
   fs.mkdirSync(path.join(root, WritingCore.ASSETS_IMG_DIR), { recursive: true });
   fs.mkdirSync(path.join(root, WritingCore.ASSETS_AUDIO_DIR), { recursive: true });
   return root;
+}
+
+
+function readSkeletalBackend(folder) {
+  const SkeletalBackend = require("../js/skeletal-backend.js");
+  const proj = readProjectJson(folder) || {};
+  let resources = null;
+  try {
+    resources = readResources(folder);
+  } catch {
+    resources = null;
+  }
+  return SkeletalBackend.inferSkeletalBackend(proj, resources);
+}
+
+function setSkeletalBackend(folder, backend) {
+  const SkeletalBackend = require("../js/skeletal-backend.js");
+  const next = SkeletalBackend.normalizeSkeletalBackend(backend);
+  const proj = readProjectJson(folder);
+  if (!proj) throw new Error("项目不存在");
+  proj.skeletalBackend = next;
+  proj.lastEdited = new Date().toLocaleDateString("zh-CN");
+  writeProjectJson(folder, proj);
+  return { ok: true, skeletalBackend: next, project: proj };
 }
 
 function touchProjectLastEdited(folder) {
@@ -2491,6 +2705,8 @@ module.exports = {
   GAMEPROJECT,
   scanProjects,
   createProject,
+  readSkeletalBackend,
+  setSkeletalBackend,
   toGameEntry,
   resolveProjectDir,
   compileScriptOnline,

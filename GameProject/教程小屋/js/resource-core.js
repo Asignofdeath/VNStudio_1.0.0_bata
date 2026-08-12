@@ -21,6 +21,7 @@
   const ASSET_DIRS = {
     sprite: "assets/sprite",
     spine: "assets/spine",
+    dragonBones: "assets/dragonbones",
     img: "assets/img",
     video: "assets/video",
     bgm: "assets/audio/bgm",
@@ -42,6 +43,7 @@
   const RESOURCE_GROUP_TABS = [
     "sprite",
     "spine",
+    "dragonBones",
     "image",
     "bgGroup",
     "video",
@@ -71,6 +73,7 @@
       version: RESOURCE_VERSION,
       sprites: [],
       spineCharacters: [],
+      dragonBonesCharacters: [],
       images: [],
       videos: [],
       audio: [],
@@ -243,6 +246,7 @@
 
     const sprites = [];
     const spineCharacters = normalizeSpineCharactersList(raw.spineCharacters);
+    const dragonBonesCharacters = normalizeDragonBonesCharactersList(raw.dragonBonesCharacters);
     const images = [];
     const videos = [];
     const audio = [];
@@ -326,11 +330,15 @@
     for (const spine of spineCharacters) {
       spine.groupId = sanitizeItemGroupId(spine.groupId, tabGroups("spine"));
     }
+    for (const db of dragonBonesCharacters) {
+      db.groupId = sanitizeItemGroupId(db.groupId, tabGroups("dragonBones"));
+    }
 
     return {
       version: RESOURCE_VERSION,
       sprites,
       spineCharacters,
+      dragonBonesCharacters,
       images,
       videos,
       audio,
@@ -370,6 +378,52 @@
     return null;
   }
 
+  /** 规范化 dragonBonesCharacters */
+  function normalizeDragonBonesCharactersList(list) {
+    if (typeof DragonBonesCore !== "undefined" && DragonBonesCore.normalizeDragonBonesCharacters) {
+      return DragonBonesCore.normalizeDragonBonesCharacters(list);
+    }
+    if (typeof module === "object" && module.exports) {
+      try {
+        const core = require("./dragonbones-core.js");
+        return core.normalizeDragonBonesCharacters(list);
+      } catch (_err) {
+        return [];
+      }
+    }
+    return [];
+  }
+
+  function resolveDragonBonesVisual(registry, character, expression) {
+    if (typeof DragonBonesCore !== "undefined" && DragonBonesCore.resolveDragonBonesExpression) {
+      return DragonBonesCore.resolveDragonBonesExpression(registry, character, expression);
+    }
+    if (typeof module === "object" && module.exports) {
+      try {
+        const core = require("./dragonbones-core.js");
+        return core.resolveDragonBonesExpression(registry, character, expression);
+      } catch (_err) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function normalizeSkeletalBackendValue(value) {
+    if (typeof SkeletalBackend !== "undefined" && SkeletalBackend.normalizeSkeletalBackend) {
+      return SkeletalBackend.normalizeSkeletalBackend(value);
+    }
+    if (typeof module === "object" && module.exports) {
+      try {
+        return require("./skeletal-backend.js").normalizeSkeletalBackend(value);
+      } catch (_err) {
+        /* fall through */
+      }
+    }
+    const v = trimName(value);
+    return v === "spine" || v === "dragonBones" ? v : "dragonBones";
+  }
+
   /**
    * 解析背景组。返回 { name, layers: [{ id, assetName, assetFile, z, depth }] }。
    * 不回退到单张 images[]。
@@ -400,7 +454,7 @@
     };
   }
 
-  function resolveSprite(registry, character, expression) {
+  function resolveSprite(registry, character, expression, options = {}) {
     const char = trimName(character);
     const expr = trimName(expression);
     if (!char || !expr) return null;
@@ -417,8 +471,16 @@
         file: item.file,
       };
     }
-    const spineHit = resolveSpineVisual(reg, char, expr);
-    if (spineHit) return spineHit;
+    const backend = normalizeSkeletalBackendValue(
+      options.skeletalBackend || options.backend,
+    );
+    if (backend === "spine") {
+      const spineHit = resolveSpineVisual(reg, char, expr);
+      if (spineHit) return spineHit;
+    } else {
+      const dbHit = resolveDragonBonesVisual(reg, char, expr);
+      if (dbHit) return dbHit;
+    }
     return null;
   }
 
@@ -561,7 +623,7 @@
     };
   }
 
-  function applyAssetFields(cmd, registry) {
+  function applyAssetFields(cmd, registry, options = {}) {
     const out = { ...cmd };
     const warnings = [];
 
@@ -597,9 +659,11 @@
     }
 
     if (cmd.type === "spriteShow" || cmd.type === "spriteChange") {
-      const hit = resolveSprite(registry, cmd.char, cmd.expr);
+      const hit = resolveSprite(registry, cmd.char, cmd.expr, options);
       if (hit?.kind === "spine") {
         out.spine = { ...hit };
+      } else if (hit?.kind === "dragonBones") {
+        out.dragonBones = { ...hit };
       } else if (hit?.file) {
         out.assetFile = hit.file;
       } else if (trimName(cmd.char) && trimName(cmd.expr)) {
@@ -677,15 +741,15 @@
     return { cmd: out, warnings };
   }
 
-  function enrichCommands(commands, registry) {
+  function enrichCommands(commands, registry, options = {}) {
     const warnings = [];
     const next = (commands || []).map((cmd) => {
-      const { cmd: enriched, warnings: w } = applyAssetFields(cmd, registry);
+      const { cmd: enriched, warnings: w } = applyAssetFields(cmd, registry, options);
       warnings.push(...w);
 
       if (cmd.type === "choice" && Array.isArray(cmd.options)) {
         enriched.options = cmd.options.map((opt) => {
-          const nested = enrichSteps(opt.steps || [], registry);
+          const nested = enrichSteps(opt.steps || [], registry, options);
           warnings.push(...nested.warnings);
           return { ...opt, steps: nested.steps };
         });
@@ -693,14 +757,14 @@
 
       if (cmd.type === "ifBlock" && Array.isArray(cmd.branches)) {
         enriched.branches = cmd.branches.map((branch) => {
-          const nested = enrichSteps(branch.steps || [], registry);
+          const nested = enrichSteps(branch.steps || [], registry, options);
           warnings.push(...nested.warnings);
           return { ...branch, steps: nested.steps };
         });
       }
 
       if (cmd.type === "loopBlock" && Array.isArray(cmd.steps)) {
-        const nested = enrichSteps(cmd.steps, registry);
+        const nested = enrichSteps(cmd.steps, registry, options);
         warnings.push(...nested.warnings);
         enriched.steps = nested.steps;
       }
@@ -710,10 +774,10 @@
     return { commands: next, warnings };
   }
 
-  function enrichSteps(steps, registry) {
+  function enrichSteps(steps, registry, options = {}) {
     const warnings = [];
     const nextSteps = (steps || []).map((step) => {
-      const { commands, warnings: w } = enrichCommands(step.commands, registry);
+      const { commands, warnings: w } = enrichCommands(step.commands, registry, options);
       warnings.push(...w);
       return { ...step, commands };
     });
@@ -721,11 +785,12 @@
   }
 
   /** 编译后处理：为视觉/音频命令写入 assetFile（保留原 desc/char/expr） */
-  function resolveAssetsInScript(script, registry) {
+  function resolveAssetsInScript(script, registry, options = {}) {
     if (!script || !Array.isArray(script.steps)) {
       return { script, warnings: [] };
     }
-    const { steps, warnings } = enrichSteps(script.steps, registry);
+    const opts = options && typeof options === "object" ? options : {};
+    const { steps, warnings } = enrichSteps(script.steps, registry, opts);
     return {
       script: { ...script, steps },
       warnings,
@@ -835,6 +900,7 @@
     const key = trimName(tab);
     if (key === "sprite") return reg.sprites;
     if (key === "spine") return reg.spineCharacters || [];
+    if (key === "dragonBones") return reg.dragonBonesCharacters || [];
     if (key === "image") return reg.images;
     if (key === "bgGroup") return reg.backgroundGroups || [];
     if (key === "video") return reg.videos || [];
@@ -931,11 +997,10 @@
     }
     reg.resourceGroups[key] = remaining;
     const validIds = new Set(remaining.map((g) => g.id));
-    const items = getRegistryItemsForTab(reg, key);
-    for (const item of items) {
+    forEachRegistryItemInTab(reg, key, (item) => {
       if (item.groupId === id) item.groupId = parentId;
       else if (item.groupId && !validIds.has(item.groupId)) item.groupId = "";
-    }
+    });
     return normalizeRegistry(reg);
   }
 
@@ -949,8 +1014,7 @@
     if (nextGroupId && !groups.some((g) => g.id === nextGroupId)) {
       nextGroupId = "";
     }
-    const items = getRegistryItemsForTab(reg, key);
-    const item = items.find((row) => row.id === id);
+    const item = findRegistryItemInTab(reg, key, id);
     if (!item) throw new Error("资源不存在");
     item.groupId = nextGroupId;
     return normalizeRegistry(reg);

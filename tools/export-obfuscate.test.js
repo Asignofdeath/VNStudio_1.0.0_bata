@@ -20,6 +20,8 @@ function testShouldObfuscateJs() {
   assert.strictEqual(shouldObfuscateJs("js/game.js", names), false);
   assert.strictEqual(shouldObfuscateJs("js/vendor/spine-3.8/spine-webgl.js", names), false);
   assert.strictEqual(shouldMinifyJs("js/vendor/spine-3.8/spine-webgl.js"), false);
+  assert.strictEqual(shouldObfuscateJs("js/vendor/dragonbones/pixi.min.js", names), false);
+  assert.strictEqual(shouldMinifyJs("js/vendor/dragonbones/dragonBones.min.js"), false);
   assert.strictEqual(shouldMinifyJs("js/game.js"), true);
 }
 

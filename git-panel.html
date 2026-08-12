@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-studio-key="gitPanel.documentTitle">版本</title>
+  <link rel="stylesheet" href="css/studio.css">
+  <link rel="stylesheet" href="css/git-panel.css?v=6">
+  <link rel="stylesheet" href="css/studio-module-tabs.css?v=1">
+</head>
+<body>
+  <div class="gp-app">
+    <header class="gp-header">
+      <div class="gp-header-left">
+        <a href="#" class="gp-back" id="btn-back" data-studio-key="gitPanel.back">‹ 工作台</a>
+        <div>
+          <div class="gp-title" id="page-title" data-studio-key="gitPanel.documentTitle">版本</div>
+          <div class="gp-subtitle" id="page-subtitle" data-studio-key="gitPanel.pageSubtitle">当前游戏工程的 Git 快照与回退</div>
+        </div>
+      </div>
+      <div class="gp-toolbar">
+        <button type="button" class="gp-btn" id="btn-refresh" data-studio-key="gitPanel.refresh">刷新</button>
+        <button type="button" class="gp-btn" id="btn-open-terminal" data-studio-key="gitPanel.openTerminal">打开命令行</button>
+        <button type="button" class="gp-btn gp-btn-primary" id="btn-init" hidden data-studio-key="gitPanel.init">初始化仓库</button>
+        <button type="button" class="gp-btn gp-btn-danger" id="btn-reset" hidden data-studio-key="gitPanel.resetHard">丢弃全部未提交</button>
+        <button type="button" class="gp-btn gp-btn-ghost" id="btn-folder-backup" data-studio-key="gitPanel.folderBackup.button">文件夹备份</button>
+      </div>
+    </header>
+
+    <main class="gp-main">
+      <p class="gp-hint" data-studio-key="gitPanel.hint" data-studio-html>
+        版本管理作用于当前游戏目录 <code>GameProject/&lt;游戏&gt;/</code>。提交前请确认变更列表；「恢复文件」会丢弃该文件的未提交修改。AI 写入前若有未提交改动，会自动创建一次 Git 快照。
+      </p>
+      <div class="gp-banner" id="banner" hidden></div>
+      <div class="gp-meta" id="meta" hidden>
+        <span><span data-studio-key="gitPanel.meta.branch">分支</span>：<strong id="meta-branch">—</strong></span>
+        <span><span data-studio-key="gitPanel.meta.changes">变更</span>：<strong id="meta-changes">0</strong></span>
+        <span id="meta-git-ver"></span>
+        <span id="meta-tracking"></span>
+      </div>
+
+
+      <section class="gp-section" id="section-remote" hidden>
+        <h2 class="gp-section-title" data-studio-key="gitPanel.remoteTitle">分支与 GitHub</h2>
+        <div class="gp-remote-grid">
+          <label class="gp-field">
+            <span data-studio-key="gitPanel.branchLabel">当前分支</span>
+            <div class="gp-inline">
+              <select id="branch-select" class="gp-select"></select>
+              <button type="button" class="gp-btn" id="btn-switch-branch" data-studio-key="gitPanel.switchBranch">切换</button>
+            </div>
+          </label>
+          <label class="gp-field">
+            <span data-studio-key="gitPanel.newBranchLabel">新建分支</span>
+            <div class="gp-inline">
+              <input type="text" id="new-branch-name" class="gp-commit-input" data-studio-key="gitPanel.newBranchPlaceholder" data-studio-attr="placeholder" placeholder="例如：feature/opening" autocomplete="off">
+              <button type="button" class="gp-btn" id="btn-create-branch" data-studio-key="gitPanel.createBranch">创建并切换</button>
+            </div>
+          </label>
+          <label class="gp-field gp-field-wide">
+            <span data-studio-key="gitPanel.remoteUrlLabel">远程仓库 (origin)</span>
+            <div class="gp-inline">
+              <input type="text" id="remote-url" class="gp-commit-input" data-studio-key="gitPanel.remoteUrlPlaceholder" data-studio-attr="placeholder" placeholder="https://github.com/你的账号/仓库.git" autocomplete="off">
+              <button type="button" class="gp-btn" id="btn-save-remote" data-studio-key="gitPanel.saveRemote">保存</button>
+            </div>
+          </label>
+        </div>
+        <div class="gp-remote-status" id="remote-status"></div>
+        <div class="gp-remote-actions">
+          <button type="button" class="gp-btn" id="btn-auth-check" data-studio-key="gitPanel.authCheck">检测连接</button>
+          <button type="button" class="gp-btn" id="btn-github-login" data-studio-key="gitPanel.githubLogin">登录 GitHub…</button>
+          <button type="button" class="gp-btn gp-btn-primary" id="btn-push" data-studio-key="gitPanel.push">推送</button>
+          <button type="button" class="gp-btn" id="btn-pull" data-studio-key="gitPanel.pull">拉取</button>
+        </div>
+        <p class="gp-remote-note" data-studio-key="gitPanel.remoteNote">
+          登录使用本机 Git Credential Manager（与命令行相同）。若已保存过 GitHub 凭据，将直接复用。
+        </p>
+      </section>
+
+      <section class="gp-section" id="section-commit" hidden>
+        <h2 class="gp-section-title" data-studio-key="gitPanel.commitTitle">提交快照</h2>
+        <div class="gp-commit-row">
+          <input type="text" class="gp-commit-input" id="commit-message" data-studio-key="gitPanel.commitPlaceholder" data-studio-attr="placeholder" placeholder="例如：改了开场对话与立绘" autocomplete="off">
+          <button type="button" class="gp-btn gp-btn-primary" id="btn-commit" data-studio-key="gitPanel.commit">提交</button>
+        </div>
+      </section>
+
+      <section class="gp-section" id="section-changes" hidden>
+        <h2 class="gp-section-title" data-studio-key="gitPanel.changesTitle">未提交变更</h2>
+        <ul class="gp-list" id="changes-list"></ul>
+      </section>
+
+      <section class="gp-section" id="section-log" hidden>
+        <h2 class="gp-section-title" data-studio-key="gitPanel.logTitle">最近提交</h2>
+        <div class="gp-list" id="log-list"></div>
+      </section>
+
+      <p class="gp-status" id="status-line"></p>
+    </main>
+  </div>
+
+
+  <div class="gp-modal" id="folder-backup-modal" hidden>
+    <div class="gp-modal-backdrop" id="folder-backup-modal-backdrop"></div>
+    <div class="gp-modal-card" role="dialog" aria-modal="true" aria-labelledby="folder-backup-modal-title">
+      <h2 class="gp-modal-title" id="folder-backup-modal-title" data-studio-key="gitPanel.folderBackup.introTitle">文件夹备份工具</h2>
+      <p class="gp-modal-body" data-studio-key="gitPanel.folderBackup.introBody">这是一个简单的文件夹备份工具。如果你不想使用 Git，可以用它来备份与恢复项目文件夹。</p>
+      <label class="gp-modal-check"><input type="checkbox" id="folder-backup-dont-show"> <span data-studio-key="gitPanel.folderBackup.dontShowAgain">不再显示此说明</span></label>
+      <div class="gp-modal-actions">
+        <button type="button" class="gp-btn" id="folder-backup-cancel" data-studio-key="gitPanel.folderBackup.cancel">取消</button>
+        <button type="button" class="gp-btn gp-btn-primary" id="folder-backup-continue" data-studio-key="gitPanel.folderBackup.continue">打开工具</button>
+      </div>
+    </div>
+  </div>
+
+
+
+  <div class="gp-modal" id="gp-diff-modal" hidden>
+    <div class="gp-modal-backdrop" id="gp-diff-backdrop"></div>
+    <div class="gp-modal-card gp-modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="gp-diff-title">
+      <div class="gp-diff-header">
+        <h2 class="gp-modal-title" id="gp-diff-title">差异</h2>
+        <button type="button" class="gp-btn" id="gp-diff-close" data-studio-key="gitPanel.diffClose">关闭</button>
+      </div>
+      <p class="gp-diff-meta" id="gp-diff-meta"></p>
+      <pre class="gp-diff-view" id="gp-diff-view"></pre>
+    </div>
+  </div>
+
+  <div class="gp-modal" id="gp-confirm-modal" hidden>
+    <div class="gp-modal-backdrop" id="gp-confirm-backdrop"></div>
+    <div class="gp-modal-card" role="dialog" aria-modal="true" aria-labelledby="gp-confirm-title">
+      <h2 class="gp-modal-title" id="gp-confirm-title"></h2>
+      <p class="gp-modal-body gp-modal-body-pre" id="gp-confirm-body"></p>
+      <div class="gp-modal-actions">
+        <button type="button" class="gp-btn" id="gp-confirm-cancel"></button>
+        <button type="button" class="gp-btn gp-btn-primary" id="gp-confirm-ok"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/games-registry.js"></script>
+  <script src="js/game-store.js"></script>
+  <script src="js/project-loader.js"></script>
+
+  <script src="js/locales/locales-bundle.js?v=38"></script>
+  <script src="js/studio-locale.js?v=2"></script>
+  <script src="js/studio-module-tabs.js?v=1"></script>
+  <script src="js/writing-return.js?v=5"></script>
+  <script src="js/git-panel.js?v=7"></script>
+</body>
+</html>

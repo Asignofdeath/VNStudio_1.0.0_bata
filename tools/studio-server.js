@@ -83,6 +83,8 @@ const {
   readWritingTasks,
   writeWritingTasks,
   getWritingOverview,
+  readSkeletalBackend,
+  setSkeletalBackend,
 } = require("./project-core.js");
 const {
   readPublish,
@@ -95,6 +97,7 @@ const aiSettings = require("./ai-settings.js");
 const { testConnection, listModels } = require("./ai-proxy.js");
 const { runChat, runChatStream, sanitizeClientMessages } = require("./ai-chat.js");
 const chatHistory = require("./ai-chat-history.js");
+const gitProject = require("./git-project.js");
 
 const PORT = Number(process.env.VN_STUDIO_PORT) || 3456;
 const HOST = "127.0.0.1";
@@ -420,6 +423,272 @@ async function handleApi(req, res) {
   }
 
   const apiUrl = new URL(req.url, `http://${HOST}:${PORT}`);
+
+  
+  if (apiUrl.pathname === "/api/project/skeletal-backend" && req.method === "GET") {
+    try {
+      const folder = apiUrl.searchParams.get("folder");
+      if (!folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      const skeletalBackend = readSkeletalBackend(folder);
+      return sendJson(res, 200, { ok: true, skeletalBackend });
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/project/skeletal-backend" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder || !body.skeletalBackend) {
+        return sendJson(res, 400, { ok: false, error: "缺少 folder 或 skeletalBackend" });
+      }
+      const data = setSkeletalBackend(body.folder, body.skeletalBackend);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+if (apiUrl.pathname === "/api/git/status" && req.method === "GET") {
+    try {
+      const folder = apiUrl.searchParams.get("folder");
+      if (!folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      const data = await gitProject.getStatus(folder);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/log" && req.method === "GET") {
+    try {
+      const folder = apiUrl.searchParams.get("folder");
+      const limit = apiUrl.searchParams.get("limit");
+      if (!folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      const data = await gitProject.getLog(folder, limit);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/init" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      const data = await gitProject.initRepo(body.folder);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/commit" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      const data = await gitProject.commitAll(body.folder, body.message);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/restore-file" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder || !body.path) {
+        return sendJson(res, 400, { ok: false, error: "缺少 folder 或 path" });
+      }
+      const data = await gitProject.restoreFile(body.folder, body.path);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/reset-hard" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      if (!body.confirm) {
+        return sendJson(res, 400, { ok: false, error: "需要 confirm: true" });
+      }
+      const data = await gitProject.resetHard(body.folder);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/reset-to" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder || !body.commit) {
+        return sendJson(res, 400, { ok: false, error: "缺少 folder 或 commit" });
+      }
+      if (!body.confirm) {
+        return sendJson(res, 400, { ok: false, error: "需要 confirm: true" });
+      }
+      const data = await gitProject.resetToCommit(body.folder, body.commit);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/diff" && req.method === "GET") {
+    try {
+      const folder = apiUrl.searchParams.get("folder");
+      if (!folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      const data = await gitProject.getDiff(folder, {
+        path: apiUrl.searchParams.get("path") || undefined,
+        commit: apiUrl.searchParams.get("commit") || undefined,
+        maxBytes: apiUrl.searchParams.get("maxBytes") || undefined,
+      });
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/snapshot" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      const data = await gitProject.commitIfDirty(body.folder, body.message);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+
+  if (apiUrl.pathname === "/api/git/branches" && req.method === "GET") {
+    try {
+      const folder = apiUrl.searchParams.get("folder");
+      if (!folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      const data = await gitProject.listBranches(folder);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/switch-branch" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder || !body.branch) {
+        return sendJson(res, 400, { ok: false, error: "缺少 folder 或 branch" });
+      }
+      const data = await gitProject.switchBranch(body.folder, body.branch);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/create-branch" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder || !body.branch) {
+        return sendJson(res, 400, { ok: false, error: "缺少 folder 或 branch" });
+      }
+      const data = await gitProject.createBranch(body.folder, body.branch, {
+        checkout: body.checkout !== false,
+      });
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/remotes" && req.method === "GET") {
+    try {
+      const folder = apiUrl.searchParams.get("folder");
+      if (!folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      const data = await gitProject.listRemotes(folder);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/set-remote" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder || !body.url) {
+        return sendJson(res, 400, { ok: false, error: "缺少 folder 或 url" });
+      }
+      const data = await gitProject.setRemote(body.folder, body.remote || "origin", body.url);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/push" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      if (!body.confirm) return sendJson(res, 400, { ok: false, error: "需要 confirm: true" });
+      const data = await gitProject.pushRemote(body.folder, {
+        remote: body.remote,
+        branch: body.branch,
+        setUpstream: body.setUpstream !== false,
+      });
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/pull" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      if (!body.confirm) return sendJson(res, 400, { ok: false, error: "需要 confirm: true" });
+      const data = await gitProject.pullRemote(body.folder, {
+        remote: body.remote,
+        branch: body.branch,
+      });
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/auth-status" && req.method === "GET") {
+    try {
+      const folder = apiUrl.searchParams.get("folder");
+      if (!folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      const data = await gitProject.getRemoteAuthStatus(folder);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/github-login" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const data = await gitProject.startGithubLogin({ force: !!body.force });
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
+
+  if (apiUrl.pathname === "/api/git/open-terminal" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      if (!body.folder) return sendJson(res, 400, { ok: false, error: "缺少 folder" });
+      const data = gitProject.openTerminal(body.folder);
+      return sendJson(res, 200, data);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message || String(e) });
+    }
+  }
 
   if (apiUrl.pathname === "/api/export/html" && req.method === "POST") {
     try {

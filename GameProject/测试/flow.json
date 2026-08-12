@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "nodes": [
+    {
+      "id": "__start__",
+      "type": "start",
+      "x": -80,
+      "y": 0,
+      "title": "开始",
+      "systemNode": true
+    },
+    {
+      "id": "__end__",
+      "type": "end",
+      "x": 400,
+      "y": 0,
+      "title": "结束",
+      "systemNode": true
+    },
+    {
+      "id": "script_1786541561124_lr51c",
+      "type": "script",
+      "x": 120,
+      "y": 80,
+      "title": "测试1",
+      "config": {
+        "script": "测试1"
+      }
+    }
+  ],
+  "connections": [],
+  "storyChains": [],
+  "viewport": {
+    "scale": 1,
+    "offsetX": 0,
+    "offsetY": 0
+  }
+}

@@ -172,47 +172,8 @@
     document.getElementById("link-screen-effect").href = `screen-effect-editor.html${q}`;
     document.getElementById("link-play-ext").href = `play-panel.html${q}`;
     document.getElementById("link-ai-chat").href = `ai-chat.html${q}`;
+    document.getElementById("link-git").href = `git-panel.html${q}`;
     document.getElementById("link-export-html").href = `export.html${q}`;
-
-    document.getElementById("link-folder-backup")?.addEventListener("click", async (e) => {
-      e.preventDefault();
-      if (!(await ProjectLoader.isServerMode())) {
-        alert(t("hub.messages.startBatRequired"));
-        return;
-      }
-      try {
-        const statusRes = await fetch("/api/tools/folder-backup/status");
-        const status = await statusRes.json();
-        if (!statusRes.ok || !status.ok) {
-          throw new Error(status.error || statusRes.statusText);
-        }
-        if (!status.installed) {
-          const url = status.downloadUrl || "https://github.com/Asignofdeath/FolderBackup/releases/download/1.0.0/FolderBackup.exe";
-          const tip =
-            t("hub.messages.folderBackupDownloadConfirm", { url }) ||
-            `未找到 FolderBackup 工具。是否从以下地址下载？\n${url}\n\n保存位置：tools\\FolderBackup\\FolderBackup.exe\n文件约 100MB。确定后请看 start.bat 黑色窗口的下载进度。`;
-          if (!confirm(tip)) return;
-          const dlRes = await fetch("/api/tools/folder-backup/download", { method: "POST" });
-          let dlData = {};
-          try {
-            dlData = await dlRes.json();
-          } catch {
-            /* ignore */
-          }
-          if (!dlRes.ok || !dlData.ok) {
-            throw new Error(dlData.error || dlRes.statusText || "download failed");
-          }
-        }
-        const res = await fetch("/api/tools/folder-backup/launch", { method: "POST" });
-        const data = await res.json();
-        if (!res.ok || !data.ok) throw new Error(data.error || res.statusText);
-      } catch (err) {
-        alert(
-          t("hub.messages.folderBackupLaunchFailed", { message: err.message }) ||
-            `无法启动文件夹备份：${err.message}`,
-        );
-      }
-    });
 
     document.getElementById("link-compile").addEventListener("click", async (e) => {
       e.preventDefault();

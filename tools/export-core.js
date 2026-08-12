@@ -149,15 +149,37 @@ function walkFiles(dir, onFile) {
 
 function detectExportLicenses(gameRoot, resources) {
   const licenses = [];
+  const project = (() => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(gameRoot, "project.json"), "utf8"));
+    } catch {
+      return null;
+    }
+  })();
+  const SkeletalBackend = require("../js/skeletal-backend.js");
+  const backend = SkeletalBackend.inferSkeletalBackend(project, resources);
+
   const spineList = Array.isArray(resources?.spineCharacters)
     ? resources.spineCharacters
     : [];
-  if (spineList.length) {
+  if (backend === "spine" && spineList.length) {
     licenses.push({
       id: "spine",
       name: "Spine Runtimes 3.8",
       url: "https://esotericsoftware.com/spine-runtimes",
       note: "发行含 Spine 动画的游戏前，须自行取得 Esoteric Software 的 Spine 许可。",
+    });
+  }
+
+  const dbList = Array.isArray(resources?.dragonBonesCharacters)
+    ? resources.dragonBonesCharacters
+    : [];
+  if (backend === "dragonBones" && dbList.length) {
+    licenses.push({
+      id: "dragonBones",
+      name: "DragonBones + PixiJS",
+      url: "https://github.com/DragonBones/DragonBonesJS/",
+      note: "导出包含 DragonBones 运行时与 PixiJS 5.x。请按各自开源许可保留声明。",
     });
   }
 
@@ -186,7 +208,7 @@ function writeThirdPartyLicenses(outDir, licenses) {
     "",
   ];
   if (!licenses.length) {
-    lines.push("（未检测到需额外声明的 Spine / Godot 运行时。）", "");
+    lines.push("（未检测到需额外声明的 Spine / DragonBones / Godot 运行时。）", "");
   } else {
     for (const item of licenses) {
       lines.push(`## ${item.name}`, "", item.note, "", `许可：${item.url}`, "");

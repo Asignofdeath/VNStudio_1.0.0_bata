@@ -9,6 +9,7 @@ build/
 # === 运行时二进制（体积大，可按需重新下载） ===
 runtime/
 vendor/electron/
+tools/FolderBackup/
 
 # === Electron 打包缓存 ===
 out/

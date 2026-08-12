@@ -25,6 +25,9 @@
       this._spineManager = typeof SpineRuntime !== "undefined"
         ? SpineRuntime.createManager()
         : null;
+      this._dragonBonesManager = typeof DragonBonesRuntime !== "undefined"
+        ? DragonBonesRuntime.createManager()
+        : null;
       this._renderImageLayers();
       this._renderVideoLayers();
     }
@@ -34,6 +37,63 @@
         this._spineManager = SpineRuntime.createManager();
       }
       return this._spineManager;
+    }
+
+    _getDragonBonesManager() {
+      if (!this._dragonBonesManager && typeof DragonBonesRuntime !== "undefined") {
+        this._dragonBonesManager = DragonBonesRuntime.createManager();
+      }
+      return this._dragonBonesManager;
+    }
+
+    _clearDragonBonesStub(el) {
+      if (!el) return;
+      el.querySelectorAll(".sprite-dragonbones-stub, .sprite-dragonbones-canvas").forEach((node) => {
+        node.remove();
+      });
+      el.classList.remove("sprite-dragonbones-slot");
+    }
+
+    _skeletalFromCmd(cmd) {
+      if (!cmd) return null;
+      if (cmd.spine) return { kind: "spine", config: cmd.spine };
+      if (cmd.dragonBones) return { kind: "dragonBones", config: cmd.dragonBones };
+      return null;
+    }
+
+    _applyDragonBonesVisual(el, char, dbConfig) {
+      const manager = this._getDragonBonesManager();
+      if (!manager || !dbConfig) return;
+      const img = el.querySelector(".sprite-image");
+      if (img) {
+        img.hidden = true;
+        img.removeAttribute("src");
+      }
+      const nameEl = el.querySelector(".sprite-name");
+      const exprEl = el.querySelector(".sprite-expr");
+      if (nameEl) nameEl.hidden = true;
+      if (exprEl) exprEl.hidden = true;
+      manager.show(char, el, dbConfig);
+    }
+
+    _isSameDragonBonesAsset(a, b) {
+      return Boolean(
+        a && b
+        && a.skeleton === b.skeleton
+        && a.textureJson === b.textureJson
+        && a.textureImage === b.textureImage
+        && (a.armature || "") === (b.armature || ""),
+      );
+    }
+
+    _applyDragonBonesExpression(char, dbConfig, prev) {
+      const manager = this._getDragonBonesManager();
+      if (!manager || !dbConfig) return false;
+      if (this._isSameDragonBonesAsset(prev, dbConfig)) {
+        manager.setAnimation(char, dbConfig.animation, dbConfig.loop, dbConfig.mixDuration);
+        return true;
+      }
+      return false;
     }
 
     _clearSpineCanvas(el) {
@@ -249,7 +309,12 @@
 
       return new Promise((resolve) => {
         let settled = false;
+        const cleanupListeners = () => {
+          video.removeEventListener("error", onError);
+          video.removeEventListener("ended", onEnded);
+        };
         const done = (clear) => {
+          cleanupListeners();
           if (clear) this._clearVideoWrap(wrap);
           if (!settled) {
             settled = true;
@@ -291,8 +356,60 @@
       if (this._systemBgEl) this._systemBgEl.hidden = true;
     }
 
+    _showSystemBackgroundImage(cmd) {
+      const name = String(cmd?.desc ?? "").trim();
+      const assetFile = String(cmd?.assetFile ?? "").trim();
+      if (!this.imageLayer || !name || !assetFile) {
+        this._hideSystemBackgroundImage();
+        return;
+      }
+
+      const bgId = UICore.SYSTEM_BG_IMAGE_ID;
+      let el = this._systemBgEl;
+      if (!el) {
+        el = this.imageLayer.querySelector(`.ui-image[data-image-id="${bgId}"]`);
+      }
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "ui-image";
+        el.dataset.imageId = bgId;
+        const img = document.createElement("img");
+        img.className = "ui-image__img";
+        el.appendChild(img);
+        this.imageLayer.insertBefore(el, this.imageLayer.firstChild);
+      }
+      this._systemBgEl = el;
+      el.dataset.imageAsset = name;
+      const img = el.querySelector(".ui-image__img");
+      if (img) {
+        img.alt = name;
+        img.src = assetFile;
+      }
+      el.hidden = false;
+    }
+
     setBackground(input) {
-      // 背景组走基类 #bg-layer 平面渲染；隐藏旧 img_bg
+      const desc =
+        input && typeof input === "object"
+          ? String(input.desc ?? "").trim()
+          : String(input ?? "").trim();
+      const assetFile =
+        input && typeof input === "object"
+          ? String(input.assetFile ?? "").trim()
+          : "";
+
+      if (assetFile) {
+        if (this.bgLabel) this.bgLabel.textContent = desc;
+        if (this.bgImage) {
+          this.bgImage.hidden = true;
+          this.bgImage.removeAttribute("src");
+          this.bgImage.removeAttribute("data-bg-asset");
+        }
+        if (this.bgPlaceholder) this.bgPlaceholder.style.background = "#0a0e12";
+        this._showSystemBackgroundImage({ desc, assetFile });
+        return;
+      }
+
       this._hideSystemBackgroundImage();
       super.setBackground(input);
     }
@@ -328,18 +445,36 @@
       }
     }
 
-    _applySpriteVisual(el, char, expr, assetFile, spineConfig) {
+    _applySpriteVisual(el, char, expr, assetFile, skeletalOrSpine) {
       const slotId = el?.dataset?.slotId;
       const slot = slotId ? UICore.getSpriteSlot(this.ui, slotId) : null;
       const showLabel = slot?.showLabelWhenPlaceholder !== false;
-      if (spineConfig) {
+      let skeletal = null;
+      if (skeletalOrSpine && skeletalOrSpine.kind && skeletalOrSpine.config) {
+        skeletal = skeletalOrSpine;
+      } else if (skeletalOrSpine) {
+        skeletal = { kind: "spine", config: skeletalOrSpine };
+      }
+      if (skeletal?.kind === "spine" && skeletal.config) {
+        this._getDragonBonesManager()?.hide(char);
+        this._clearDragonBonesStub(el);
         this._clearSpineCanvas(el);
         super._applySpriteVisual(el, char, expr, "");
-        this._applySpineVisual(el, char, spineConfig);
+        this._applySpineVisual(el, char, skeletal.config);
+        return;
+      }
+      if (skeletal?.kind === "dragonBones" && skeletal.config) {
+        this._getSpineManager()?.hide(char);
+        this._clearSpineCanvas(el);
+        this._clearDragonBonesStub(el);
+        super._applySpriteVisual(el, char, expr, "");
+        this._applyDragonBonesVisual(el, char, skeletal.config);
         return;
       }
       this._getSpineManager()?.hide(char);
+      this._getDragonBonesManager()?.hide(char);
       this._clearSpineCanvas(el);
+      this._clearDragonBonesStub(el);
       super._applySpriteVisual(el, char, expr, assetFile);
       if (!assetFile && !showLabel) {
         const nameEl = el.querySelector(".sprite-name");
@@ -349,19 +484,26 @@
       }
     }
 
-    showSprite(char, slotRef, expr, assetFile, spineConfig) {
+    showSprite(char, slotRef, expr, assetFile, skeletalOrSpine) {
       const existing = this.sprites[char];
       const slot = this._resolveSlotRef(slotRef || existing?.slot || existing?.slotId);
       if (!slot) return;
 
       this._evictSlotOccupant(slot.id, char);
 
+      let skeletal = null;
+      if (skeletalOrSpine && skeletalOrSpine.kind && skeletalOrSpine.config) {
+        skeletal = skeletalOrSpine;
+      } else if (skeletalOrSpine) {
+        skeletal = { kind: "spine", config: skeletalOrSpine };
+      }
+
       const el = this._ensureCharEl(char);
       this._bindSlot(el, slot);
       this._bindAssetLayout(el, char, expr);
       el.className = `sprite sprite--${slot.id} is-entering`;
-      const file = spineConfig ? "" : (assetFile || "");
-      this._applySpriteVisual(el, char, expr, file, spineConfig || null);
+      const file = skeletal ? "" : (assetFile || "");
+      this._applySpriteVisual(el, char, expr, file, skeletal);
 
       this.sprites[char] = {
         slot: slot.id,
@@ -369,7 +511,8 @@
         expr,
         el,
         assetFile: file,
-        spine: spineConfig ? { ...spineConfig } : null,
+        spine: skeletal?.kind === "spine" ? { ...skeletal.config } : null,
+        dragonBones: skeletal?.kind === "dragonBones" ? { ...skeletal.config } : null,
       };
       this._slotChars[slot.id] = char;
 
@@ -378,17 +521,19 @@
     }
 
     showSpriteFromCmd(cmd) {
+      const skeletal = this._skeletalFromCmd(cmd);
       this.showSprite(
         cmd.char,
         cmd.slot || cmd.pos,
         cmd.expr,
         cmd.assetFile,
-        cmd.spine || null,
+        skeletal,
       );
     }
 
     changeSpriteFromCmd(cmd) {
-      if (cmd?.spine) {
+      const skeletal = this._skeletalFromCmd(cmd);
+      if (skeletal?.kind === "spine") {
         const data = this.sprites[cmd.char];
         if (!data) {
           this.showSpriteFromCmd(cmd);
@@ -396,11 +541,42 @@
         }
         const prevSpine = data.spine;
         data.expr = cmd.expr;
-        data.spine = { ...cmd.spine };
+        data.spine = { ...skeletal.config };
+        data.dragonBones = null;
         data.assetFile = "";
+        this._getDragonBonesManager()?.hide(cmd.char);
+        this._clearDragonBonesStub(data.el);
         this._bindAssetLayout(data.el, cmd.char, cmd.expr);
         if (!this._applySpineExpression(cmd.char, data.spine, prevSpine)) {
-          this._applySpriteVisual(data.el, cmd.char, cmd.expr, "", data.spine);
+          this._applySpriteVisual(data.el, cmd.char, cmd.expr, "", skeletal);
+        } else {
+          const img = data.el.querySelector(".sprite-image");
+          if (img) {
+            img.hidden = true;
+            img.removeAttribute("src");
+          }
+        }
+        data.el.classList.add("is-entering");
+        clearTimeout(data.el._enterTimer);
+        data.el._enterTimer = setTimeout(() => data.el.classList.remove("is-entering"), 450);
+        return;
+      }
+      if (skeletal?.kind === "dragonBones") {
+        const data = this.sprites[cmd.char];
+        if (!data) {
+          this.showSpriteFromCmd(cmd);
+          return;
+        }
+        const prev = data.dragonBones;
+        data.expr = cmd.expr;
+        data.dragonBones = { ...skeletal.config };
+        data.spine = null;
+        data.assetFile = "";
+        this._getSpineManager()?.hide(cmd.char);
+        this._clearSpineCanvas(data.el);
+        this._bindAssetLayout(data.el, cmd.char, cmd.expr);
+        if (!this._applyDragonBonesExpression(cmd.char, data.dragonBones, prev)) {
+          this._applySpriteVisual(data.el, cmd.char, cmd.expr, "", skeletal);
         } else {
           const img = data.el.querySelector(".sprite-image");
           if (img) {
@@ -452,6 +628,8 @@
       if (!data) return;
 
       this._getSpineManager()?.hide(char);
+      this._getDragonBonesManager()?.hide(char);
+      this._clearDragonBonesStub(data.el);
 
       const el = data.el;
       if (data.slotId && this._slotChars[data.slotId] === char) {
@@ -506,12 +684,17 @@
       this._slotChars = {};
 
       for (const [char, data] of Object.entries(state.sprites || {})) {
+        const skeletal = data.spine
+          ? { kind: "spine", config: data.spine }
+          : data.dragonBones
+            ? { kind: "dragonBones", config: data.dragonBones }
+            : null;
         this.showSprite(
           char,
           data.slot || data.slotId || data.pos,
           data.expr || "",
           data.assetFile || "",
-          data.spine || null,
+          skeletal,
         );
         const entry = this.sprites[char];
         if (entry?.el) entry.el.classList.remove("is-entering", "is-leaving");

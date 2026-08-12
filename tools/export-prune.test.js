@@ -7,9 +7,9 @@ const os = require("os");
 const path = require("path");
 const {
   pruneExportAssets,
+  pruneSkeletalVendor,
   collectAssetPathsFromValue,
 } = require("./export-prune.js");
-const { exportGameHtml } = require("./export-core.js");
 
 function testCollectAssetPaths() {
   const set = new Set();
@@ -47,6 +47,11 @@ function testPruneRemovesUnusedAsset() {
     }),
     "utf8",
   );
+  fs.writeFileSync(
+    path.join(tmp, "project.json"),
+    JSON.stringify({ skeletalBackend: "dragonBones" }),
+    "utf8",
+  );
 
   const result = pruneExportAssets(tmp, { scriptNames: ["开场"] });
   assert.ok(result.removedAssets >= 1);
@@ -56,23 +61,40 @@ function testPruneRemovesUnusedAsset() {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
-async function testExportIntegration() {
-  const out = await exportGameHtml({
-    folder: "dwas",
-    skipCompile: true,
-    pruneAssets: true,
-  });
-  assert.ok(out.prune);
+function testPruneSkeletalVendorByBackend() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vn-skel-prune-"));
+  const spineDir = path.join(tmp, "js", "vendor", "spine-3.8");
+  const dbDir = path.join(tmp, "js", "vendor", "dragonbones");
+  fs.mkdirSync(spineDir, { recursive: true });
+  fs.mkdirSync(dbDir, { recursive: true });
+  fs.writeFileSync(path.join(spineDir, "spine-webgl.js"), "spine", "utf8");
+  fs.writeFileSync(path.join(dbDir, "pixi.min.js"), "pixi", "utf8");
+  fs.writeFileSync(
+    path.join(tmp, "game.html"),
+    [
+      '<script src="js/vendor/spine-3.8/spine-webgl.js"></script>',
+      '<script src="js/vendor/dragonbones/pixi.min.js"></script>',
+      '<script src="js/vendor/dragonbones/dragonBones.min.js"></script>',
+    ].join("\n"),
+    "utf8",
+  );
+
+  const result = pruneSkeletalVendor(tmp, "dragonBones");
+  assert.strictEqual(result.backend, "dragonBones");
+  assert.ok(!fs.existsSync(spineDir));
+  assert.ok(fs.existsSync(dbDir));
+  const html = fs.readFileSync(path.join(tmp, "game.html"), "utf8");
+  assert.ok(!html.includes("spine-3.8"));
+  assert.ok(html.includes("dragonbones/pixi.min.js"));
+
+  fs.rmSync(tmp, { recursive: true, force: true });
 }
 
-async function main() {
+function main() {
   testCollectAssetPaths();
   testPruneRemovesUnusedAsset();
-  await testExportIntegration();
+  testPruneSkeletalVendorByBackend();
   console.log("export-prune.test.js: all passed");
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main();

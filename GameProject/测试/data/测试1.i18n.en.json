@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "scriptId": "测试1",
+  "locale": "en",
+  "baseHash": "67d34ce0",
+  "entries": {
+    "L2/scene": "",
+    "L6/say": "hi hi hi",
+    "L8/say": "is bad"
+  }
+}

@@ -12,6 +12,7 @@ const AnimationCore = require("../js/animation-core.js");
 const ScreenEffectCore = require("../js/screen-effect-core.js");
 const TransitionCore = require("../js/transition-core.js");
 const ExtensionCore = require("../js/extension-core.js");
+const SkeletalBackend = require("../js/skeletal-backend.js");
 
 function readJsonFile(file) {
   if (!fs.existsSync(file)) return null;
@@ -104,6 +105,15 @@ function collectScriptRefs(script, refs) {
       if (cmd.spine?.skeleton) addAssetPath(refs.assetFiles, cmd.spine.skeleton);
       if (cmd.spine?.atlas) addAssetPath(refs.assetFiles, cmd.spine.atlas);
 
+      if (cmd.dragonBones?.character) {
+        refs.dragonBonesCharacters.add(String(cmd.dragonBones.character).trim());
+      }
+      if (cmd.dragonBones?.skeleton) addAssetPath(refs.assetFiles, cmd.dragonBones.skeleton);
+      if (cmd.dragonBones?.textureJson) addAssetPath(refs.assetFiles, cmd.dragonBones.textureJson);
+      if (cmd.dragonBones?.textureImage) {
+        addAssetPath(refs.assetFiles, cmd.dragonBones.textureImage);
+      }
+
       if (cmd.type === "animationPlay" || cmd.type === "uiAnimationPlay") {
         const id = String(cmd.animId || "").trim();
         if (id) refs.animationIds.add(id);
@@ -155,7 +165,21 @@ function expandSpineCharacterDirs(outDir, registry, spineCharacters, assetFiles)
     if (!entry) continue;
     addAssetPath(assetFiles, entry.skeleton);
     addAssetPath(assetFiles, entry.atlas);
-    const atlasDir = path.posix.dirname(entry.atlas);
+    const atlasDir = path.posix.dirname(entry.atlas || entry.skeleton || "assets/spine");
+    const absDir = path.join(outDir, atlasDir.replace(/\//g, path.sep));
+    walkFiles(absDir, (file) => addAssetPath(assetFiles, toPosixRel(outDir, file)));
+  }
+}
+
+function expandDragonBonesCharacterDirs(outDir, registry, dragonBonesCharacters, assetFiles) {
+  for (const character of dragonBonesCharacters) {
+    const entry = (registry.dragonBonesCharacters || []).find((c) => c.character === character);
+    if (!entry) continue;
+    addAssetPath(assetFiles, entry.skeleton);
+    addAssetPath(assetFiles, entry.textureJson);
+    addAssetPath(assetFiles, entry.textureImage);
+    const basePath = entry.skeleton || entry.textureJson || "assets/dragonbones";
+    const atlasDir = path.posix.dirname(basePath);
     const absDir = path.join(outDir, atlasDir.replace(/\//g, path.sep));
     walkFiles(absDir, (file) => addAssetPath(assetFiles, toPosixRel(outDir, file)));
   }
@@ -181,7 +205,14 @@ function expandModuleJsonAssets(outDir, relDir, moduleId, jsonFileName, assetFil
   }
 }
 
-function trimResourcesJson(outDir, registry, assetFiles, spineCharacters, backgroundGroupNames) {
+function trimResourcesJson(
+  outDir,
+  registry,
+  assetFiles,
+  spineCharacters,
+  dragonBonesCharacters,
+  backgroundGroupNames,
+) {
   const bgNames = backgroundGroupNames instanceof Set ? backgroundGroupNames : new Set();
 
   const backgroundGroups = (registry.backgroundGroups || []).filter((g) => {
@@ -206,6 +237,9 @@ function trimResourcesJson(outDir, registry, assetFiles, spineCharacters, backgr
   const spineCharactersOut = (registry.spineCharacters || []).filter((sc) =>
     spineCharacters.has(sc.character),
   );
+  const dragonBonesCharactersOut = (registry.dragonBonesCharacters || []).filter((dc) =>
+    dragonBonesCharacters.has(dc.character),
+  );
   const next = {
     version: registry.version,
     sprites,
@@ -213,10 +247,44 @@ function trimResourcesJson(outDir, registry, assetFiles, spineCharacters, backgr
     videos,
     audio,
     spineCharacters: spineCharactersOut,
+    dragonBonesCharacters: dragonBonesCharactersOut,
     backgroundGroups,
+    resourceGroups: registry.resourceGroups || {},
   };
   writeJsonFile(path.join(outDir, "resources.json"), next);
   return ResourceCore.normalizeRegistry(next);
+}
+
+/**
+ * 按工程 skeletalBackend 剔除未用骨骼 vendor，并清理 game.html 脚本引用。
+ */
+function pruneSkeletalVendor(outDir, backend) {
+  const normalized = SkeletalBackend.normalizeSkeletalBackend(backend);
+  const removed = [];
+  const gameHtmlPath = path.join(outDir, "game.html");
+  let html = fs.existsSync(gameHtmlPath) ? fs.readFileSync(gameHtmlPath, "utf8") : "";
+
+  function rmTree(rel) {
+    const full = path.join(outDir, rel);
+    if (!fs.existsSync(full)) return;
+    fs.rmSync(full, { recursive: true, force: true });
+    removed.push(rel);
+  }
+
+  if (normalized === "spine") {
+    rmTree("js/vendor/dragonbones");
+    html = html.replace(/\s*<script\s+src="js\/vendor\/dragonbones\/[^"]+"><\/script>/gi, "");
+  } else {
+    rmTree("js/vendor/spine-3.8");
+    html = html.replace(/\s*<script\s+src="js\/vendor\/spine-3\.8\/[^"]+"><\/script>/gi, "");
+  }
+
+  if (html && fs.existsSync(gameHtmlPath)) {
+    html = html.replace(/\n{3,}/g, "\n\n");
+    fs.writeFileSync(gameHtmlPath, html, "utf8");
+  }
+
+  return { backend: normalized, removed };
 }
 
 function pruneAssetFiles(outDir, keepFiles) {
@@ -336,6 +404,8 @@ function prunePlay(outDir, keepPlayIds) {
 function pruneExportAssets(outDir, plan = {}) {
   const scriptNames = Array.isArray(plan.scriptNames) ? plan.scriptNames.filter(Boolean) : [];
   const registry = ResourceCore.normalizeRegistry(readJsonFile(path.join(outDir, "resources.json")));
+  const project = readJsonFile(path.join(outDir, "project.json")) || {};
+  const backend = SkeletalBackend.inferSkeletalBackend(project, registry);
 
   const refs = {
     assetFiles: new Set(),
@@ -344,12 +414,20 @@ function pruneExportAssets(outDir, plan = {}) {
     transitionIds: new Set(),
     playIds: new Set(),
     spineCharacters: new Set(),
+    dragonBonesCharacters: new Set(),
     backgroundGroupNames: new Set(),
   };
 
   for (const chapterId of scriptNames) {
     const script = loadChapterScript(outDir, chapterId);
     if (script) collectScriptRefs(script, refs);
+  }
+
+  // 工程互斥：非当前后端的骨骼登记不保留
+  if (backend === "spine") {
+    refs.dragonBonesCharacters.clear();
+  } else {
+    refs.spineCharacters.clear();
   }
 
   const ui = readJsonFile(path.join(outDir, "ui.json"));
@@ -361,6 +439,7 @@ function pruneExportAssets(outDir, plan = {}) {
   if (publish?.splash?.videoFile) addAssetPath(refs.assetFiles, publish.splash.videoFile);
 
   expandSpineCharacterDirs(outDir, registry, refs.spineCharacters, refs.assetFiles);
+  expandDragonBonesCharacterDirs(outDir, registry, refs.dragonBonesCharacters, refs.assetFiles);
 
   for (const animId of refs.animationIds) {
     expandModuleJsonAssets(
@@ -398,6 +477,7 @@ function pruneExportAssets(outDir, plan = {}) {
     registry,
     refs.assetFiles,
     refs.spineCharacters,
+    refs.dragonBonesCharacters,
     refs.backgroundGroupNames,
   );
 
@@ -406,6 +486,7 @@ function pruneExportAssets(outDir, plan = {}) {
   const screenEffects = pruneCatalog(outDir, "screen-effects", "effects", refs.effectIds);
   const transitions = pruneCatalog(outDir, "transitions", "transitions", refs.transitionIds);
   const play = prunePlay(outDir, refs.playIds);
+  const skeletalVendor = pruneSkeletalVendor(outDir, backend);
 
   return {
     assetFiles: refs.assetFiles.size,
@@ -414,6 +495,9 @@ function pruneExportAssets(outDir, plan = {}) {
     transitionIds: refs.transitionIds.size,
     playIds: refs.playIds.size,
     spineCharacters: refs.spineCharacters.size,
+    dragonBonesCharacters: refs.dragonBonesCharacters.size,
+    skeletalBackend: skeletalVendor.backend,
+    removedSkeletalVendor: skeletalVendor.removed,
     removedAssets: assets.removed,
     removedAnimations: animations.removed,
     removedEffects: screenEffects.removed,
@@ -424,12 +508,14 @@ function pruneExportAssets(outDir, plan = {}) {
       animations.removed +
       screenEffects.removed +
       transitions.removed +
-      play.removed,
+      play.removed +
+      skeletalVendor.removed.length,
   };
 }
 
 module.exports = {
   pruneExportAssets,
+  pruneSkeletalVendor,
   collectScriptRefs,
   collectAssetPathsFromValue,
   loadChapterScript,

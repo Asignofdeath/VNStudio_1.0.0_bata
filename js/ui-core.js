@@ -5940,6 +5940,13 @@ ${rot ? `  ${rot}\n` : "  transform: none !important;\n"}}`);
 #game-hud [data-internal-role$="-hit"] {
   cursor: pointer !important;
   pointer-events: auto !important;
+}
+/* text 层带 display:flex !important，须强制覆盖默认 [hidden] */
+#game-hud [data-internal-role^="control-auto-off-"][hidden],
+#game-hud [data-internal-role^="control-auto-on-"][hidden],
+#game-hud [data-internal-role^="control-skip-off-"][hidden],
+#game-hud [data-internal-role^="control-skip-on-"][hidden] {
+  display: none !important;
 }`];
     return rules.join("\n");
   }

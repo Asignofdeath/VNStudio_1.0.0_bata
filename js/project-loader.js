@@ -963,10 +963,50 @@
     return Array.from(byId.values());
   }
 
+  async function listProjectFiles(folder, relPath = "") {
+    if (!(await isServerMode())) {
+      return { error: "需要通过 start.bat 启动本地服务" };
+    }
+    const q = new URLSearchParams({
+      folder: String(folder || ""),
+      path: String(relPath || ""),
+    });
+    return fetchJson(`/api/project/files?${q}`);
+  }
+
+  async function readProjectFile(folder, relPath) {
+    if (!(await isServerMode())) {
+      return { error: "需要通过 start.bat 启动本地服务" };
+    }
+    const q = new URLSearchParams({
+      folder: String(folder || ""),
+      path: String(relPath || ""),
+    });
+    return fetchJson(`/api/project/file?${q}`);
+  }
+
+  async function writeProjectFile(folder, relPath, content) {
+    if (!(await isServerMode())) {
+      return { error: "需要通过 start.bat 启动本地服务" };
+    }
+    return fetchJson("/api/project/file", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        folder: String(folder || ""),
+        path: String(relPath || ""),
+        content: content ?? "",
+      }),
+    });
+  }
+
   global.ProjectLoader = {
     GAMEPROJECT,
     isServerMode,
     loadFromGameProject,
+    listProjectFiles,
+    readProjectFile,
+    writeProjectFile,
     createProject,
     compileScript,
     compileAll,

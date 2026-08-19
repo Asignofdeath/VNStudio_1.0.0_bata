@@ -40,7 +40,7 @@ const {
 
 } = require("./project-core.js");
 
-const { buildProjectSummary } = require("./ai-prompt.js");
+const { buildProjectSummary, readSkillById, listSkillsCatalog } = require("./ai-prompt.js");
 const { validateExtensionsOnline } = require("./validate-extensions.js");
 const projectRules = require("./ai-project-rules.js");
 const aiWriteBackups = require("./ai-write-backups.js");
@@ -1277,6 +1277,58 @@ const TOOL_DEFINITIONS = [
 
     function: {
 
+      name: "read_skill",
+
+      description:
+
+        "读取 docs/ai Skills 知识库某篇全文（只读）。name 为 skill id（如 flow-ir、script-locale、play-ui）或文件名。目录已在 system prompt；未默认注入/未预热的领域操作前应先调用。大文件可用 offset/limit 按行分段。",
+
+      parameters: {
+
+        type: "object",
+
+        properties: {
+
+          name: {
+
+            type: "string",
+
+            description: "skill id 或文件名，如 flow-ir、script-ir.md",
+
+          },
+
+          offset: {
+
+            type: "number",
+
+            description: "可选。起始行号（从 1 开始）",
+
+          },
+
+          limit: {
+
+            type: "number",
+
+            description: "可选。读取行数，默认 200，最大 500",
+
+          },
+
+        },
+
+        required: ["name"],
+
+      },
+
+    },
+
+  },
+
+  {
+
+    type: "function",
+
+    function: {
+
       name: "list_studio_files",
 
       description:
@@ -1315,7 +1367,7 @@ const TOOL_DEFINITIONS = [
 
       description:
 
-        "读取 VN Studio 源码中的文本文件（只读，不可修改 Studio）。例如 js/locales/commands.zh.json、tools/project-core.js。",
+        "读取 VN Studio 源码中的文本文件（只读，不可修改 Studio）。例如 js/locales/commands.zh.json、tools/project-core.js。Skills 文档优先用 read_skill。",
 
       parameters: {
 
@@ -2428,6 +2480,19 @@ function executeTool(name, args, folder, options = {}) {
 
       }
 
+    }
+
+    case "read_skill": {
+      const name = String(params.name || params.id || "").trim();
+      if (!name) {
+        return toolFailure("缺少 name", { available: listSkillsCatalog().map((s) => s.id) });
+      }
+      const result = readSkillById(name, {
+        offset: params.offset,
+        limit: params.limit,
+      });
+      if (result.ok === false) return toolFailure(result.error || "读取失败", { available: result.available });
+      return toolSuccess(result);
     }
 
     case "list_studio_files": {

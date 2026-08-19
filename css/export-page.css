@@ -368,3 +368,51 @@
   content: "✓";
   color: #8bc49a;
 }
+
+/* 发布前确认弹窗（协议式） */
+.ep-notice-modal {
+  width: 480px;
+}
+
+.ep-notice-groups {
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.ep-notice-group h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--vn-accent);
+}
+
+.ep-notice-group + .ep-notice-group {
+  margin-top: 14px;
+}
+
+.ep-notice-group ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.ep-notice-group li {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--vn-text);
+  margin-bottom: 6px;
+}
+
+.ep-notice-group li:last-child {
+  margin-bottom: 0;
+}
+
+.ep-notice-disclaimer {
+  margin: 14px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--vn-border);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--vn-muted);
+}

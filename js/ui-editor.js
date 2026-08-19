@@ -37,6 +37,10 @@
   let resources = { version: 1, sprites: [], spineCharacters: [], images: [], audio: [] };
   let previewSpineManager = null;
   let activeRuntimeCopyLocale = "zh";
+  /** @type {string[] | null} */
+  let behaviourCatalogCache = null;
+  let behaviourPickerActiveIndex = 0;
+  let behaviourPickerCloseHandler = null;
 
   const RUNTIME_COPY_LOCALES = ["zh", "en", "ja"];
 
@@ -114,6 +118,9 @@
     saveModeBtns: document.getElementById("save-mode-btns"),
     selScreen: document.getElementById("sel-screen"),
     statusLine: document.getElementById("status-line"),
+    ueMain: document.getElementById("ue-main"),
+    resizeLeft: document.getElementById("ue-resize-left"),
+    resizeRight: document.getElementById("ue-resize-right"),
   };
 
   function t(key, vars) {
@@ -2040,17 +2047,27 @@
   }
 
   function updateLayerToolState() {
+    const onGame = UICore.screenUsesGameRuntime(currentScreenId);
+    const onTitle = UICore.screenSupportsEntities?.(currentScreenId);
+    const onSave = UICore.screenUsesSaveRuntime(currentScreenId);
+    const onSettings = UICore.screenUsesSettingsRuntime(currentScreenId);
+    const onPlay = UICore.screenUsesPlayRuntime(currentScreenId);
+    const onHistory = UICore.screenUsesHistoryRuntime(currentScreenId);
+    const slotsFull = UICore.getSpriteSlots(ui).length >= UICore.MAX_SPRITE_SLOTS;
+    const spritesFull = UICore.getSpriteLayers(ui).length >= UICore.MAX_SPRITE_LAYERS;
+    const imagesFull = UICore.getImageLayers(ui, currentScreenId).length >= UICore.MAX_IMAGE_LAYERS;
+    const entitiesFull =
+      onTitle &&
+      UICore.getEntities(ui, currentScreenId).length >= UICore.MAX_ENTITIES_PER_SCREEN;
+    const canAddOnGame = onGame && !(slotsFull && spritesFull && imagesFull);
+    const canAddOnTitle = !!onTitle && !entitiesFull;
+
     if (!selectedLayer) {
       if (els.btnLayerRename) els.btnLayerRename.disabled = true;
       if (els.btnLayerDelete) els.btnLayerDelete.disabled = true;
-      const onGame = UICore.screenUsesGameRuntime(currentScreenId);
-      const onSave = UICore.screenUsesSaveRuntime(currentScreenId);
-      const onSettings = UICore.screenUsesSettingsRuntime(currentScreenId);
-      const slotsFull = UICore.getSpriteSlots(ui).length >= UICore.MAX_SPRITE_SLOTS;
-      const spritesFull = UICore.getSpriteLayers(ui).length >= UICore.MAX_SPRITE_LAYERS;
-      const imagesFull = UICore.getImageLayers(ui, currentScreenId).length >= UICore.MAX_IMAGE_LAYERS;
       if (els.btnLayerNew) {
-        els.btnLayerNew.disabled = !onGame || (slotsFull && spritesFull && imagesFull) || onSave || onSettings || UICore.screenUsesPlayRuntime(currentScreenId) || UICore.screenUsesHistoryRuntime(currentScreenId);
+        els.btnLayerNew.disabled =
+          !(canAddOnGame || canAddOnTitle) || onSave || onSettings || onPlay || onHistory;
       }
       return;
     }
@@ -2060,26 +2077,24 @@
       const slotId = UICore.parseSpriteSlotLayerId(selectedLayer);
       const sprId = UICore.parseSpriteLayerLayerId(selectedLayer);
       const imageId = UICore.parseImageLayerLayerId(selectedLayer);
+      const entityId = UICore.parseEntityLayerId?.(selectedLayer);
       let canDelete = false;
-      if (imageId) canDelete = UICore.isUserLayer(selectedLayer, currentScreenId);
+      if (entityId) canDelete = true;
+      else if (imageId) canDelete = UICore.isUserLayer(selectedLayer, currentScreenId);
       else if (sprId) canDelete = true;
       else if (slotId) canDelete = UICore.getSpriteSlots(ui).length > UICore.MIN_SPRITE_SLOTS;
       els.btnLayerDelete.disabled = !canDelete;
     }
-    const slotsFull = UICore.getSpriteSlots(ui).length >= UICore.MAX_SPRITE_SLOTS;
-    const spritesFull = UICore.getSpriteLayers(ui).length >= UICore.MAX_SPRITE_LAYERS;
-    const imagesFull = UICore.getImageLayers(ui, currentScreenId).length >= UICore.MAX_IMAGE_LAYERS;
-    const onGame = UICore.screenUsesGameRuntime(currentScreenId);
-    const onSave = UICore.screenUsesSaveRuntime(currentScreenId);
-    const onSettings = UICore.screenUsesSettingsRuntime(currentScreenId);
     if (els.btnLayerNew) {
-      els.btnLayerNew.disabled = !onGame || (slotsFull && spritesFull && imagesFull) || onSave || onSettings || UICore.screenUsesPlayRuntime(currentScreenId) || UICore.screenUsesHistoryRuntime(currentScreenId);
+      els.btnLayerNew.disabled =
+        !(canAddOnGame || canAddOnTitle) || onSave || onSettings || onPlay || onHistory;
     }
     if (els.layerNewMenu) {
       const slotBtn = els.layerNewMenu.querySelector('[data-action="add-sprite-slot"]');
       const spriteBtn = els.layerNewMenu.querySelector('[data-action="add-sprite-layer"]');
       const imageBtn = els.layerNewMenu.querySelector('[data-action="add-image-layer"]');
       const videoBtn = els.layerNewMenu.querySelector('[data-action="add-video-layer"]');
+      const entityBtn = els.layerNewMenu.querySelector('[data-action="add-entity"]');
       if (slotBtn) {
         slotBtn.disabled = slotsFull;
         slotBtn.hidden = !onGame;
@@ -2090,12 +2105,16 @@
       }
       if (imageBtn) {
         imageBtn.disabled = imagesFull;
-        imageBtn.hidden = onSave || onSettings || UICore.screenUsesHistoryRuntime(currentScreenId) || !onGame;
+        imageBtn.hidden = onSave || onSettings || onHistory || !onGame;
       }
       if (videoBtn) {
         const videosFull = UICore.getVideoLayers(ui, currentScreenId).length >= UICore.MAX_VIDEO_LAYERS;
         videoBtn.disabled = videosFull;
         videoBtn.hidden = !onGame;
+      }
+      if (entityBtn) {
+        entityBtn.hidden = !onTitle;
+        entityBtn.disabled = !!entitiesFull;
       }
     }
   }
@@ -2119,21 +2138,26 @@
     const videoId = UICore.parseVideoLayerLayerId(selectedLayer);
     const sprId = UICore.parseSpriteLayerLayerId(selectedLayer);
     const slotId = UICore.parseSpriteSlotLayerId(selectedLayer);
-    const current = imageId
-      ? UICore.getImageLayer(ui, imageId, currentScreenId)
-      : videoId
-        ? UICore.getVideoLayer(ui, videoId, currentScreenId)
-        : sprId
-          ? UICore.getSpriteLayer(ui, sprId)
-          : UICore.getSpriteSlot(ui, slotId);
+    const entityId = UICore.parseEntityLayerId?.(selectedLayer);
+    const current = entityId
+      ? UICore.getEntity(ui, entityId, currentScreenId)
+      : imageId
+        ? UICore.getImageLayer(ui, imageId, currentScreenId)
+        : videoId
+          ? UICore.getVideoLayer(ui, videoId, currentScreenId)
+          : sprId
+            ? UICore.getSpriteLayer(ui, sprId)
+            : UICore.getSpriteSlot(ui, slotId);
     if (!current) return;
-    const label = imageId
-      ? t("rename.imageLayer")
-      : videoId
-        ? t("rename.videoLayer")
-        : sprId
-          ? t("rename.spriteLayer")
-          : t("rename.spriteSlot");
+    const label = entityId
+      ? t("rename.entity")
+      : imageId
+        ? t("rename.imageLayer")
+        : videoId
+          ? t("rename.videoLayer")
+          : sprId
+            ? t("rename.spriteLayer")
+            : t("rename.spriteSlot");
     const next = prompt(label, current.name);
     if (next == null) return;
     const name = String(next).trim();
@@ -2141,7 +2165,8 @@
       setStatus(t("messages.nameRequired"), "err");
       return;
     }
-    if (imageId) ui = UICore.renameImageLayer(ui, imageId, name, currentScreenId);
+    if (entityId) ui = UICore.renameEntity(ui, entityId, name, currentScreenId);
+    else if (imageId) ui = UICore.renameImageLayer(ui, imageId, name, currentScreenId);
     else if (videoId) ui = UICore.renameVideoLayer(ui, videoId, name, currentScreenId);
     else if (sprId) ui = UICore.renameSpriteLayer(ui, sprId, name);
     else ui = UICore.renameSpriteSlot(ui, slotId, name);
@@ -2161,7 +2186,15 @@
     const videoId = UICore.parseVideoLayerLayerId(selectedLayer);
     const sprId = UICore.parseSpriteLayerLayerId(selectedLayer);
     const slotId = UICore.parseSpriteSlotLayerId(selectedLayer);
-    if (imageId) {
+    const entityId = UICore.parseEntityLayerId?.(selectedLayer);
+    if (entityId) {
+      const ent = UICore.getEntity(ui, entityId, currentScreenId);
+      if (!ent) return;
+      if (!confirm(t("messages.confirmDeleteEntity", { name: ent.name }))) return;
+      ui = UICore.removeEntity(ui, entityId, currentScreenId);
+      selectedLayer = UICore.getDefaultSelectedLayer(currentScreenId);
+      setStatus(t("messages.deleted", { name: ent.name }));
+    } else if (imageId) {
       const layer = UICore.getImageLayer(ui, imageId, currentScreenId);
       if (!layer) return;
       const deletedName = layer.name;
@@ -3030,6 +3063,385 @@
     }
   }
 
+  function behaviourScriptPath(behaviourId) {
+    const id = String(behaviourId || "").trim();
+    return `js/ui-behaviours/${id}.js`;
+  }
+
+  function behaviourScriptTemplate(behaviourId) {
+    const id = String(behaviourId || "").trim();
+    return `/**
+ * UI Behaviour: ${id}
+ * Path: ${behaviourScriptPath(id)}
+ */
+VNUiBehaviour.define("${id}", {
+  onAttach(ctx) {},
+  onEnable(ctx) {},
+  onClick(ctx, ev) {},
+  onDisable(ctx) {},
+  onDetach(ctx) {},
+});
+`;
+  }
+
+  function attachedScriptBehaviourIds(entityId) {
+    const ent = UICore.getEntity(ui, entityId, currentScreenId);
+    const out = new Set();
+    for (const b of ent?.behaviours || []) {
+      if (b?.type === "script" && b.props?.behaviourId) {
+        out.add(String(b.props.behaviourId));
+      }
+    }
+    return out;
+  }
+
+  async function loadBehaviourCatalog(force) {
+    if (!force && Array.isArray(behaviourCatalogCache)) {
+      return behaviourCatalogCache;
+    }
+    if (!game?.folder || typeof ProjectLoader === "undefined") {
+      behaviourCatalogCache = [];
+      return behaviourCatalogCache;
+    }
+    if (!(await ProjectLoader.isServerMode())) {
+      behaviourCatalogCache = [];
+      return behaviourCatalogCache;
+    }
+    const result = await ProjectLoader.listProjectFiles(game.folder, "js/ui-behaviours");
+    if (result.error) {
+      // 目录不存在时当作空目录
+      behaviourCatalogCache = [];
+      return behaviourCatalogCache;
+    }
+    const entries = Array.isArray(result.data?.entries) ? result.data.entries : [];
+    const ids = [];
+    for (const ent of entries) {
+      if (ent?.type !== "file") continue;
+      const name = String(ent.name || "");
+      if (!name.toLowerCase().endsWith(".js")) continue;
+      const id = name.slice(0, -3);
+      if (UICore.isSafeBehaviourId?.(id)) ids.push(id);
+    }
+    ids.sort((a, b) => a.localeCompare(b, "zh-CN"));
+    behaviourCatalogCache = ids;
+    return behaviourCatalogCache;
+  }
+
+  function mountScriptBehaviour(entityId, behaviourId) {
+    const id = String(behaviourId || "").trim();
+    if (!id) {
+      setStatus(t("messages.behaviourIdRequired"), "err");
+      return false;
+    }
+    if (!UICore.isSafeBehaviourId?.(id)) {
+      setStatus(t("messages.behaviourIdInvalid"), "err");
+      return false;
+    }
+    const before = UICore.getEntity(ui, entityId, currentScreenId)?.behaviours?.length || 0;
+    ui = UICore.addEntityScriptBehaviour(ui, entityId, id, currentScreenId);
+    const after = UICore.getEntity(ui, entityId, currentScreenId)?.behaviours?.length || 0;
+    if (after === before) {
+      setStatus(t("messages.behaviourAddFailed", { id }), "err");
+      return false;
+    }
+    markDirty({ immediate: true });
+    renderPropertyPanel();
+    applyPreviewUi();
+    setStatus(t("messages.addedBehaviour", { id }));
+    return true;
+  }
+
+  async function createAndMountScriptBehaviour(entityId, behaviourId) {
+    const id = String(behaviourId || "").trim();
+    if (!id) {
+      setStatus(t("messages.behaviourIdRequired"), "err");
+      return false;
+    }
+    if (!UICore.isSafeBehaviourId?.(id)) {
+      setStatus(t("messages.behaviourIdInvalid"), "err");
+      return false;
+    }
+    if (!game?.folder) {
+      setStatus(t("messages.noFolder"), "err");
+      return false;
+    }
+    if (!(await ProjectLoader.isServerMode())) {
+      setStatus(t("messages.needServerSave", { origin: location.origin }), "err");
+      return false;
+    }
+    const path = behaviourScriptPath(id);
+    const existing = await ProjectLoader.readProjectFile(game.folder, path);
+    if (existing.error) {
+      const write = await ProjectLoader.writeProjectFile(
+        game.folder,
+        path,
+        behaviourScriptTemplate(id),
+      );
+      if (write.error) {
+        setStatus(t("messages.behaviourCreateFailed", { error: write.error }), "err");
+        return false;
+      }
+      behaviourCatalogCache = null;
+      setStatus(t("messages.behaviourScriptCreated", { id, path }));
+    } else {
+      behaviourCatalogCache = null;
+    }
+    return mountScriptBehaviour(entityId, id);
+  }
+
+  function closeBehaviourPicker() {
+    const picker = document.getElementById("entity-behaviour-picker");
+    if (picker) picker.hidden = true;
+    if (behaviourPickerCloseHandler) {
+      document.removeEventListener("click", behaviourPickerCloseHandler, true);
+      behaviourPickerCloseHandler = null;
+    }
+  }
+
+  function buildBehaviourPickerItems(catalog, query, attached) {
+    const q = String(query || "").trim();
+    const qLower = q.toLowerCase();
+    const items = [];
+    for (const id of catalog) {
+      if (qLower && !id.toLowerCase().includes(qLower)) continue;
+      items.push({
+        kind: "existing",
+        id,
+        attached: attached.has(id),
+        label: id,
+      });
+    }
+    if (q && UICore.isSafeBehaviourId?.(q)) {
+      const exact = catalog.some((id) => id === q);
+      if (!exact) {
+        items.push({
+          kind: "create",
+          id: q,
+          attached: attached.has(q),
+          label: `New Script "${q}"`,
+        });
+      }
+    } else if (q && !UICore.isSafeBehaviourId?.(q)) {
+      items.push({
+        kind: "invalid",
+        id: q,
+        attached: false,
+        label: "Invalid ID",
+      });
+    }
+    return items;
+  }
+
+  function renderBehaviourPickerList(entityId) {
+    const listEl = document.getElementById("entity-behaviour-list");
+    const searchEl = document.getElementById("entity-behaviour-search");
+    if (!listEl || !searchEl) return [];
+    const catalog = Array.isArray(behaviourCatalogCache) ? behaviourCatalogCache : [];
+    const attached = attachedScriptBehaviourIds(entityId);
+    const items = buildBehaviourPickerItems(catalog, searchEl.value, attached);
+    if (!items.length) {
+      listEl.innerHTML = `<div class="ue-beh-picker-empty">Type to search or create a script.</div>`;
+      return items;
+    }
+    if (behaviourPickerActiveIndex >= items.length) behaviourPickerActiveIndex = 0;
+    if (behaviourPickerActiveIndex < 0) behaviourPickerActiveIndex = 0;
+    listEl.innerHTML = items
+      .map((item, i) => {
+        const active = i === behaviourPickerActiveIndex ? " is-active" : "";
+        const attachedCls = item.attached ? " is-attached" : "";
+        const createCls = item.kind === "create" ? " is-create" : "";
+        const invalidCls = item.kind === "invalid" ? " is-invalid" : "";
+        const disabled = item.kind === "invalid" || item.attached;
+        const meta =
+          item.kind === "create"
+            ? "Create js/ui-behaviours script and attach"
+            : item.attached
+              ? "Already attached"
+              : behaviourScriptPath(item.id);
+        return `<button type="button" class="ue-beh-picker-item${active}${attachedCls}${createCls}${invalidCls}" data-beh-kind="${item.kind}" data-beh-id="${String(item.id).replace(/"/g, "&quot;")}" ${disabled ? "disabled" : ""}>
+          <span class="ue-beh-picker-name">${item.label}</span>
+          <span class="ue-beh-picker-meta">${meta}</span>
+        </button>`;
+      })
+      .join("");
+    listEl.querySelectorAll("[data-beh-id]").forEach((btn, i) => {
+      btn.addEventListener("mouseenter", () => {
+        behaviourPickerActiveIndex = i;
+        listEl.querySelectorAll(".ue-beh-picker-item").forEach((el, j) => {
+          el.classList.toggle("is-active", j === i);
+        });
+      });
+      btn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const kind = btn.getAttribute("data-beh-kind");
+        const id = btn.getAttribute("data-beh-id");
+        if (kind === "invalid" || btn.disabled) return;
+        closeBehaviourPicker();
+        if (kind === "create") await createAndMountScriptBehaviour(entityId, id);
+        else mountScriptBehaviour(entityId, id);
+      });
+    });
+    return items;
+  }
+
+  async function openBehaviourPicker(entityId) {
+    const picker = document.getElementById("entity-behaviour-picker");
+    const searchEl = document.getElementById("entity-behaviour-search");
+    if (!picker || !searchEl) return;
+    picker.hidden = false;
+    behaviourPickerActiveIndex = 0;
+    searchEl.value = "";
+    await loadBehaviourCatalog(true);
+    renderBehaviourPickerList(entityId);
+    searchEl.focus();
+
+    if (behaviourPickerCloseHandler) {
+      document.removeEventListener("click", behaviourPickerCloseHandler, true);
+    }
+    behaviourPickerCloseHandler = (e) => {
+      if (picker.hidden) return;
+      if (picker.contains(e.target)) return;
+      if (e.target.closest?.("#prop-entity-add-behaviour")) return;
+      closeBehaviourPicker();
+    };
+    // 下一帧再监听，避免打开瞬间被同一次 click 关掉
+    setTimeout(() => {
+      document.addEventListener("click", behaviourPickerCloseHandler, true);
+    }, 0);
+  }
+
+  function bindEntityProps(entityId) {
+    const nameInput = document.getElementById("prop-entity-name");
+    if (nameInput) {
+      nameInput.addEventListener("change", () => {
+        ui = UICore.renameEntity(ui, entityId, nameInput.value, currentScreenId);
+        markDirty({ immediate: true });
+        renderLayerList();
+        renderOverlay();
+        renderPropertyPanel();
+        applyPreviewUi();
+      });
+    }
+
+    const activeChk = document.getElementById("prop-entity-active");
+    if (activeChk) {
+      activeChk.addEventListener("change", () => {
+        ui = UICore.setLayerVisibility(
+          ui,
+          UICore.entityLayerLayerId(entityId),
+          activeChk.checked,
+          currentScreenId,
+        );
+        markDirty({ immediate: true });
+        renderLayerList();
+        renderOverlay();
+        applyPreviewUi();
+      });
+    }
+
+    const applyTransformFromInputs = () => {
+      const x = Number(document.getElementById("prop-ent-x")?.value);
+      const y = Number(document.getElementById("prop-ent-y")?.value);
+      const w = Number(document.getElementById("prop-ent-w")?.value);
+      const h = Number(document.getElementById("prop-ent-h")?.value);
+      const cur = UICore.getEntityRect(ui, entityId, currentScreenId);
+      ui = UICore.setEntityRect(
+        ui,
+        entityId,
+        {
+          x: Number.isFinite(x) ? x : cur.x,
+          y: Number.isFinite(y) ? y : cur.y,
+          w: Number.isFinite(w) ? w : cur.w,
+          h: Number.isFinite(h) ? h : cur.h,
+        },
+        currentScreenId,
+      );
+      markDirty({ immediate: true });
+      syncCoordInputs();
+      renderOverlay();
+      applyPreviewUi();
+    };
+    for (const id of ["prop-ent-x", "prop-ent-y", "prop-ent-w", "prop-ent-h"]) {
+      const input = document.getElementById(id);
+      if (!input) continue;
+      input.addEventListener("change", applyTransformFromInputs);
+    }
+
+    els.propContent?.querySelectorAll("[data-comp-fold]")?.forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        btn.closest("[data-comp-block]")?.classList.toggle("is-collapsed");
+      });
+    });
+
+    const btnAddBeh = document.getElementById("prop-entity-add-behaviour");
+    const picker = document.getElementById("entity-behaviour-picker");
+    const searchEl = document.getElementById("entity-behaviour-search");
+    if (btnAddBeh && picker && searchEl) {
+      btnAddBeh.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (picker.hidden) openBehaviourPicker(entityId);
+        else closeBehaviourPicker();
+      });
+      searchEl.addEventListener("input", () => {
+        behaviourPickerActiveIndex = 0;
+        renderBehaviourPickerList(entityId);
+      });
+      searchEl.addEventListener("keydown", async (e) => {
+        const items = buildBehaviourPickerItems(
+          behaviourCatalogCache || [],
+          searchEl.value,
+          attachedScriptBehaviourIds(entityId),
+        );
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeBehaviourPicker();
+          return;
+        }
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          behaviourPickerActiveIndex = Math.min(items.length - 1, behaviourPickerActiveIndex + 1);
+          renderBehaviourPickerList(entityId);
+          return;
+        }
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          behaviourPickerActiveIndex = Math.max(0, behaviourPickerActiveIndex - 1);
+          renderBehaviourPickerList(entityId);
+          return;
+        }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const item = items[behaviourPickerActiveIndex];
+          if (!item || item.kind === "invalid" || item.attached) return;
+          closeBehaviourPicker();
+          if (item.kind === "create") await createAndMountScriptBehaviour(entityId, item.id);
+          else mountScriptBehaviour(entityId, item.id);
+        }
+      });
+    }
+
+    els.propContent?.querySelectorAll("[data-remove-behaviour]")?.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-remove-behaviour"));
+        ui = UICore.removeEntityBehaviourAt(ui, entityId, idx, currentScreenId);
+        markDirty({ immediate: true });
+        renderPropertyPanel();
+        applyPreviewUi();
+        setStatus(t("messages.removedBehaviour"));
+      });
+    });
+    const btnDelete = document.getElementById("prop-entity-delete");
+    if (btnDelete) {
+      btnDelete.addEventListener("click", () => {
+        selectedLayer = UICore.entityLayerLayerId(entityId);
+        deleteSelectedLayer();
+      });
+    }
+  }
+
   function bindSpriteSlotProps(slotId) {
     const nameInput = document.getElementById("prop-slot-name");
     if (nameInput) {
@@ -3236,7 +3648,7 @@
 
     opacityInput.addEventListener("input", () => {
       const pct = Number(opacityInput.value);
-      ui = UICore.setLayerOpacity(ui, layerId, pct / 100);
+      ui = UICore.setLayerOpacity(ui, layerId, pct / 100, currentScreenId);
       syncOpacityLabel();
       markDirty({ immediate: true });
       applyPreviewUi();
@@ -3358,6 +3770,7 @@
   }
 
   function renderPropertyPanel() {
+    closeBehaviourPicker();
     if (!els.propContent) return;
     if (!selectedLayer) {
       els.propContent.innerHTML = `
@@ -3367,8 +3780,11 @@
       return;
     }
     const label = layerLabel(selectedLayer);
-    let html = `<div class="ue-prop-title">${label}</div>`;
-    html += layerOpacityField(selectedLayer);
+    const isEntityLayer = !!UICore.parseEntityLayerId?.(selectedLayer);
+    let html = isEntityLayer ? "" : `<div class="ue-prop-title">${label}</div>`;
+    if (!isEntityLayer) {
+      html += layerOpacityField(selectedLayer);
+    }
 
     if (UICore.isSystemLayer(selectedLayer, currentScreenId)) {
       html += `<p class="ue-prop-hint ue-prop-hint--muted">${t("hints.systemLayer")}</p>`;
@@ -3508,6 +3924,92 @@
         <div class="ue-prop-field">
           <span>${t("props.bgFit")}</span>
           <select id="prop-title-bg-fit">${bgFitOptionsHtml(fit)}</select>
+        </div>`;
+    } else if (UICore.parseEntityLayerId?.(selectedLayer)) {
+      const entId = UICore.parseEntityLayerId(selectedLayer);
+      const ent = UICore.getEntity(ui, entId, currentScreenId);
+      const rect = ent?.rect || { x: 0, y: 0, w: 160, h: 48 };
+      const ed = UICore.getLayerEditor(ui, selectedLayer, currentScreenId);
+      const opacityPct = Math.round((ed?.opacity ?? 1) * 100);
+      const components = UICore.listEntityComponents?.(ent) || [];
+      const scriptBlocks = components
+        .filter((c) => c.kind === "behaviour")
+        .map((c) => {
+          const title =
+            c.type === "script"
+              ? escHtml(c.behaviourId || "Script")
+              : escHtml(c.type || "Component");
+          return `
+          <section class="ue-insp-comp" data-comp-block>
+            <div class="ue-insp-comp-head">
+              <button type="button" class="ue-insp-fold" data-comp-fold aria-label="Fold">▾</button>
+              <span class="ue-insp-comp-name">${title}</span>
+              <button type="button" class="ue-insp-comp-remove" data-remove-behaviour="${c.index}" title="Remove">×</button>
+            </div>
+            <div class="ue-insp-comp-body">
+              <p class="ue-insp-hint">Script component. Custom serialized props come later.</p>
+            </div>
+          </section>`;
+        })
+        .join("");
+      html += `
+        <div class="ue-insp">
+          <div class="ue-entity-header">
+            <label class="ue-entity-active" title="Active">
+              <input type="checkbox" id="prop-entity-active"${ed?.visible !== false ? " checked" : ""}>
+            </label>
+            <input type="text" class="ue-insp-name" id="prop-entity-name" value="${escProp(ent?.name || "")}" spellcheck="false">
+          </div>
+          <div class="ue-insp-meta">
+            <div class="ue-insp-row">
+              <span class="ue-insp-label">ID</span>
+              <input type="text" value="${escProp(ent?.id || "")}" disabled>
+            </div>
+          </div>
+
+          <section class="ue-insp-comp" data-comp-block>
+            <div class="ue-insp-comp-head">
+              <button type="button" class="ue-insp-fold" data-comp-fold aria-label="Fold">▾</button>
+              <span class="ue-insp-comp-name">Transform</span>
+              <span class="ue-insp-comp-badge">Built-in</span>
+            </div>
+            <div class="ue-insp-comp-body">
+              <div class="ue-insp-row">
+                <span class="ue-insp-label">Position</span>
+                <div class="ue-insp-xyz">
+                  <label><span class="ax ax-x">X</span><input type="number" id="prop-ent-x" step="1" value="${rect.x}"></label>
+                  <label><span class="ax ax-y">Y</span><input type="number" id="prop-ent-y" step="1" value="${rect.y}"></label>
+                </div>
+              </div>
+              <div class="ue-insp-row">
+                <span class="ue-insp-label">Size</span>
+                <div class="ue-insp-xyz">
+                  <label><span class="ax ax-w">W</span><input type="number" id="prop-ent-w" min="1" step="1" value="${rect.w}"></label>
+                  <label><span class="ax ax-h">H</span><input type="number" id="prop-ent-h" min="1" step="1" value="${rect.h}"></label>
+                </div>
+              </div>
+              <div class="ue-insp-row">
+                <span class="ue-insp-label">Opacity</span>
+                <div class="ue-insp-opacity">
+                  <input type="range" id="prop-layer-opacity" min="0" max="100" step="1" value="${opacityPct}">
+                  <span class="ue-insp-opacity-val" id="prop-layer-opacity-val">${opacityPct}%</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          ${scriptBlocks}
+
+          <div class="ue-insp-add-wrap ue-beh-picker-wrap">
+            <button type="button" class="ue-insp-add-btn" id="prop-entity-add-behaviour">Add Component</button>
+            <div class="ue-beh-picker" id="entity-behaviour-picker" hidden>
+              <input type="search" id="entity-behaviour-search" class="ue-beh-picker-search" placeholder="Search..." autocomplete="off" spellcheck="false">
+              <div class="ue-beh-picker-list" id="entity-behaviour-list"></div>
+            </div>
+          </div>
+          <div class="ue-insp-footer">
+            <button type="button" class="ue-btn ue-btn-sm ue-btn-danger" id="prop-entity-delete">Delete</button>
+          </div>
         </div>`;
     } else if (isSpriteSlotLayer(selectedLayer)) {
       const slotId = UICore.parseSpriteSlotLayerId(selectedLayer);
@@ -3713,6 +4215,9 @@
     if (isVideoLayer(selectedLayer)) {
       bindVideoLayerProps(UICore.parseVideoLayerLayerId(selectedLayer));
     }
+    if (UICore.parseEntityLayerId?.(selectedLayer)) {
+      bindEntityProps(UICore.parseEntityLayerId(selectedLayer));
+    }
     bindRuntimeCopyLocaleField();
     bindLayerProps(selectedLayer);
   }
@@ -3741,6 +4246,7 @@
     if (!menu) return;
 
     const onGame = UICore.screenUsesGameRuntime(currentScreenId);
+    const onTitle = UICore.screenSupportsEntities?.(currentScreenId);
     const onSave = UICore.screenUsesSaveRuntime(currentScreenId);
     const onSettings = UICore.screenUsesSettingsRuntime(currentScreenId);
     const slotBtn = menu.querySelector('[data-action="add-sprite-slot"]');
@@ -3763,7 +4269,18 @@
       videoBtn.hidden = !onGame;
       videoBtn.disabled = UICore.getVideoLayers(ui, currentScreenId).length >= UICore.MAX_VIDEO_LAYERS;
     }
+    const entityBtn = menu.querySelector('[data-action="add-entity"]');
+    if (entityBtn) {
+      entityBtn.hidden = !onTitle;
+      entityBtn.disabled =
+        !!onTitle &&
+        UICore.getEntities(ui, currentScreenId).length >= UICore.MAX_ENTITIES_PER_SCREEN;
+    }
     if (onSave || onSettings || UICore.screenUsesPlayRuntime(currentScreenId)) {
+      menu.hidden = true;
+      return;
+    }
+    if (!onGame && !onTitle) {
       menu.hidden = true;
       return;
     }
@@ -3862,6 +4379,36 @@
     setStatus(t("messages.addedSpriteSlot", { name: last?.name || "" }));
   }
 
+  function addEntityAt(logical) {
+    if (!UICore.screenSupportsEntities?.(currentScreenId)) {
+      setStatus(t("messages.entityTitleOnly") || "自定义图层目前仅支持标题页。", "err");
+      return;
+    }
+    if (UICore.getEntities(ui, currentScreenId).length >= UICore.MAX_ENTITIES_PER_SCREEN) {
+      setStatus(t("messages.maxEntities", { max: UICore.MAX_ENTITIES_PER_SCREEN }), "err");
+      return;
+    }
+    const x = Math.round((logical?.x ?? 960) - 80);
+    const y = Math.round((logical?.y ?? 540) - 24);
+    ui = UICore.addEntity(
+      ui,
+      {
+        name: t("defaults.entityName") || "自定义图层",
+        rect: { x, y, w: 160, h: 48 },
+      },
+      currentScreenId,
+    );
+    const list = UICore.getEntities(ui, currentScreenId);
+    const last = list[list.length - 1];
+    if (last) selectedLayer = UICore.entityLayerLayerId(last.id);
+    selectedInternalLayerId = null;
+    markDirty({ immediate: true });
+    renderLayerList();
+    renderPropertyPanel();
+    renderPreview();
+    setStatus(t("messages.addedEntity", { name: last?.name || "" }));
+  }
+
   function bindLayerTools() {
     els.btnLayerNew?.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -3891,6 +4438,12 @@
       e.stopPropagation();
       hideLayerNewMenu();
       addVideoLayerAt({ x: 960, y: 540 });
+    });
+
+    els.layerNewMenu?.querySelector('[data-action="add-entity"]')?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      hideLayerNewMenu();
+      addEntityAt({ x: 960, y: 540 });
     });
 
     els.btnLayerRename?.addEventListener("click", renameSelectedLayer);
@@ -3942,6 +4495,12 @@
     els.ctxMenu?.querySelector('[data-action="add-video-layer"]')?.addEventListener("click", (e) => {
       e.stopPropagation();
       addVideoLayerAt(ctxMenuPos);
+      hideContextMenu();
+    });
+
+    els.ctxMenu?.querySelector('[data-action="add-entity"]')?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      addEntityAt(ctxMenuPos);
       hideContextMenu();
     });
 
@@ -4248,6 +4807,111 @@
     setStatus(t("messages.presetApplied", { preset: t(`presets.${presetId}`) }));
   }
 
+  function bindSideResizers() {
+    const main = els.ueMain;
+    if (!main) return;
+
+    const STORAGE_KEY = "vn.uiEditor.sideWidths";
+    const LEFT_MIN = 160;
+    const LEFT_MAX = 420;
+    const RIGHT_MIN = 200;
+    const RIGHT_MAX = 480;
+    const RESIZER = 5;
+
+    const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+    const readStored = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return null;
+        return parsed;
+      } catch {
+        return null;
+      }
+    };
+
+    const applyWidths = (left, right) => {
+      const mainW = main.getBoundingClientRect().width || window.innerWidth;
+      const maxLeft = Math.min(LEFT_MAX, Math.max(LEFT_MIN, mainW - RIGHT_MIN - RESIZER * 2 - 240));
+      const maxRight = Math.min(RIGHT_MAX, Math.max(RIGHT_MIN, mainW - LEFT_MIN - RESIZER * 2 - 240));
+      const l = clamp(Math.round(left), LEFT_MIN, maxLeft);
+      const r = clamp(Math.round(right), RIGHT_MIN, maxRight);
+      main.style.setProperty("--ue-left-w", `${l}px`);
+      main.style.setProperty("--ue-right-w", `${r}px`);
+      return { left: l, right: r };
+    };
+
+    const stored = readStored();
+    applyWidths(Number(stored?.left) || 220, Number(stored?.right) || 280);
+
+    const save = (left, right) => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ left, right }));
+      } catch {
+        /* ignore */
+      }
+    };
+
+    const bindHandle = (handle, side) => {
+      if (!handle) return;
+      handle.addEventListener("pointerdown", (e) => {
+        if (e.button != null && e.button !== 0) return;
+        e.preventDefault();
+        const startX = e.clientX;
+        const styles = getComputedStyle(main);
+        const startLeft = parseFloat(styles.getPropertyValue("--ue-left-w")) || 220;
+        const startRight = parseFloat(styles.getPropertyValue("--ue-right-w")) || 280;
+        handle.classList.add("is-active");
+        document.body.classList.add("ue-is-col-resizing");
+        handle.setPointerCapture?.(e.pointerId);
+
+        const onMove = (ev) => {
+          const dx = ev.clientX - startX;
+          if (side === "left") {
+            applyWidths(startLeft + dx, startRight);
+          } else {
+            applyWidths(startLeft, startRight - dx);
+          }
+          updatePreviewLayout();
+          renderOverlay();
+        };
+
+        const onUp = (ev) => {
+          handle.releasePointerCapture?.(ev.pointerId);
+          handle.classList.remove("is-active");
+          document.body.classList.remove("ue-is-col-resizing");
+          document.removeEventListener("pointermove", onMove);
+          document.removeEventListener("pointerup", onUp);
+          document.removeEventListener("pointercancel", onUp);
+          const cur = getComputedStyle(main);
+          save(
+            parseFloat(cur.getPropertyValue("--ue-left-w")) || startLeft,
+            parseFloat(cur.getPropertyValue("--ue-right-w")) || startRight,
+          );
+          updatePreviewLayout();
+          renderOverlay();
+        };
+
+        document.addEventListener("pointermove", onMove);
+        document.addEventListener("pointerup", onUp);
+        document.addEventListener("pointercancel", onUp);
+      });
+    };
+
+    bindHandle(els.resizeLeft, "left");
+    bindHandle(els.resizeRight, "right");
+
+    window.addEventListener("resize", () => {
+      const cur = getComputedStyle(main);
+      applyWidths(
+        parseFloat(cur.getPropertyValue("--ue-left-w")) || 220,
+        parseFloat(cur.getPropertyValue("--ue-right-w")) || 280,
+      );
+    });
+  }
+
   function bindUi() {
     els.btnBack.href = `game-hub.html?game=${encodeURIComponent(game.id)}`;
     if (typeof WritingReturn !== "undefined") {
@@ -4304,6 +4968,7 @@
     bindCanvasDrag();
     bindPreviewZoom();
     bindCoordInputs();
+    bindSideResizers();
 
     els.btnSave.addEventListener("click", saveUi);
     els.btnReset.addEventListener("click", resetUi);

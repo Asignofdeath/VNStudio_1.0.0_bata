@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "maxWarm": 2,
+  "skills": [
+    {
+      "id": "terminology",
+      "file": "terminology.md",
+      "title": "领域术语与产品定位",
+      "summary": "VN vs Galgame、业界用语映射、题材中立",
+      "modes": ["ask", "agent", "plan"],
+      "when": [],
+      "alwaysApply": true,
+      "defaultInject": ["ask", "agent", "plan"]
+    },
+    {
+      "id": "project-layout",
+      "file": "project-layout.md",
+      "title": "项目目录与产物",
+      "summary": "GameProject 目录、源文件与编译产物、勿改 data/js 产物",
+      "modes": ["ask", "agent", "plan"],
+      "when": ["layout", "project"],
+      "alwaysApply": true,
+      "defaultInject": ["ask", "agent", "plan"]
+    },
+    {
+      "id": "forbidden",
+      "file": "forbidden.md",
+      "title": "禁止事项",
+      "summary": "路径沙箱、禁改编译产物/译本手改、禁发明指令、Key 隐私",
+      "modes": ["ask", "agent", "plan"],
+      "when": [],
+      "alwaysApply": true,
+      "defaultInject": ["ask", "agent", "plan"]
+    },
+    {
+      "id": "script-dsl",
+      "file": "script-dsl.md",
+      "title": "剧本 DSL",
+      "summary": "文本/*.script.txt 指令语法；以 commands.zh.json 为准",
+      "modes": ["ask", "agent", "plan"],
+      "when": ["script", "dsl"],
+      "alwaysApply": false,
+      "defaultInject": ["agent"]
+    },
+    {
+      "id": "script-ir",
+      "file": "script-ir.md",
+      "title": "剧本 IR 与 patch",
+      "summary": "read_script_ir → patch_script；改已有章勿 search_replace",
+      "modes": ["ask", "agent", "plan"],
+      "when": ["script", "patch"],
+      "alwaysApply": false,
+      "defaultInject": ["agent"]
+    },
+    {
+      "id": "playbooks",
+      "file": "playbooks.md",
+      "title": "标准操作流程",
+      "summary": "改章/新建/导图/译本/玩法/变量/主题的推荐 tool 顺序",
+      "modes": ["ask", "agent", "plan"],
+      "when": ["playbook"],
+      "alwaysApply": false,
+      "defaultInject": ["agent"]
+    },
+    {
+      "id": "script-locale",
+      "file": "script-locale.md",
+      "title": "译本与翻译",
+      "summary": "ensure/list/apply_script_lan；禁止手改 .lan.txt",
+      "modes": ["ask", "agent", "plan"],
+      "when": ["locale", "translate"],
+      "alwaysApply": false,
+      "defaultInject": []
+    },
+    {
+      "id": "flow-ir",
+      "file": "flow-ir.md",
+      "title": "导图 Flow IR",
+      "summary": "跨章结构、分支路由；read_flow_ir / patch_flow",
+      "modes": ["ask", "agent", "plan"],
+      "when": ["flow", "branch"],
+      "alwaysApply": false,
+      "defaultInject": []
+    },
+    {
+      "id": "ui-and-play",
+      "file": "ui-and-play.md",
+      "title": "界面与玩法概览",
+      "summary": "ui.json 主题/组件；复杂逻辑走 play/ 扩展",
+      "modes": ["ask", "agent", "plan"],
+      "when": ["ui", "theme"],
+      "alwaysApply": false,
+      "defaultInject": []
+    },
+    {
+      "id": "play-ui",
+      "file": "play-ui.md",
+      "title": "玩法屏 UIKit",
+      "summary": "play/<id>/ 与界面编辑器 playScreens",
+      "modes": ["ask", "agent", "plan"],
+      "when": ["play", "uikit"],
+      "alwaysApply": false,
+      "defaultInject": []
+    },
+    {
+      "id": "extensions",
+      "file": "extensions.md",
+      "title": "运行时扩展 manifest",
+      "summary": "extensions/manifest.json；validate_extensions",
+      "modes": ["ask", "agent", "plan"],
+      "when": ["extension", "play"],
+      "alwaysApply": false,
+      "defaultInject": []
+    },
+    {
+      "id": "ui-entities",
+      "file": "ui-entities.md",
+      "title": "自定义图层 entities",
+      "summary": "title.entities 与 UI Behaviour 契约",
+      "modes": ["ask", "agent", "plan"],
+      "when": ["entities", "behaviour"],
+      "alwaysApply": false,
+      "defaultInject": []
+    }
+  ]
+}

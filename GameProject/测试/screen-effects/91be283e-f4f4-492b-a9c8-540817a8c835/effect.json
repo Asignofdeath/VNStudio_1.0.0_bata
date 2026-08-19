@@ -1,0 +1,1022 @@
+{
+  "version": 3,
+  "modules": {
+    "grade": {
+      "enabled": false,
+      "duration": 0,
+      "params": {
+        "brightness": 0.89,
+        "contrast": 1.55,
+        "saturate": 1,
+        "hueRotate": 0,
+        "sepia": 0,
+        "grayscale": 0,
+        "invert": 0
+      },
+      "overlay": {
+        "vignette": 0,
+        "tintColor": "#000000",
+        "tintOpacity": 0
+      },
+      "paramCurves": {}
+    },
+    "shake": {
+      "enabled": false,
+      "amplitude": 10,
+      "frequency": 16,
+      "rotation": 0,
+      "pattern": "noise",
+      "duration": 0,
+      "decay": 0.9,
+      "paramCurves": {}
+    },
+    "overlay": {
+      "enabled": false,
+      "duration": 0,
+      "color": "#ffffff",
+      "peakOpacity": 1,
+      "fadeIn": 0.05,
+      "fadeOut": 0.3,
+      "hold": 0,
+      "paramCurves": {}
+    },
+    "material": {
+      "enabled": false,
+      "duration": 0,
+      "texture": "",
+      "blendMode": "multiply",
+      "opacity": 1,
+      "scale": 1,
+      "fit": "cover",
+      "levels": {
+        "inBlack": 0,
+        "inGamma": 1,
+        "inWhite": 255,
+        "outBlack": 0,
+        "outWhite": 255
+      },
+      "blendIf": {
+        "thisBlackMin": 0,
+        "thisBlackMax": 0,
+        "thisWhiteMin": 255,
+        "thisWhiteMax": 255
+      },
+      "paramCurves": {}
+    },
+    "particle": {
+      "enabled": false,
+      "activeEmitterId": "772b8a1f-95a6-4eb6-aba8-003f36a7e2e5",
+      "emitters": [
+        {
+          "id": "772b8a1f-95a6-4eb6-aba8-003f36a7e2e5",
+          "name": "Emitter 1",
+          "enabled": true,
+          "transform": {
+            "position": {
+              "x": 960,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "main": {
+            "duration": 0,
+            "looping": true,
+            "startDelay": {
+              "mode": "constant",
+              "constant": 0,
+              "min": 0,
+              "max": 0,
+              "curve": {
+                "min": 0,
+                "max": 60,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 0
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              },
+              "curveMax": {
+                "min": 0,
+                "max": 60,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 0
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              }
+            },
+            "startLifetime": {
+              "mode": "constant",
+              "constant": 3,
+              "min": 3,
+              "max": 8,
+              "curve": {
+                "min": 0.05,
+                "max": 20,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 3,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 1.6666666666666667
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 8,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": -1.6666666666666667
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              },
+              "curveMax": {
+                "min": 0.05,
+                "max": 20,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 3,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 1.6666666666666667
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 8,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": -1.6666666666666667
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              }
+            },
+            "startSpeed": {
+              "mode": "constant",
+              "constant": 40,
+              "min": 40,
+              "max": 40,
+              "curve": {
+                "min": 0,
+                "max": 200,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 40,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 0
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 40,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              },
+              "curveMax": {
+                "min": 0,
+                "max": 200,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 40,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 0
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 40,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              }
+            },
+            "startSize": {
+              "axisMode": "allInOne",
+              "allInOne": {
+                "mode": "constant",
+                "constant": 6,
+                "min": 4,
+                "max": 8,
+                "curve": {
+                  "min": 0.5,
+                  "max": 80,
+                  "keys": [
+                    {
+                      "time": 0,
+                      "value": 4,
+                      "inTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      },
+                      "outTangent": {
+                        "dt": 0.33,
+                        "dv": 1.3333333333333333
+                      }
+                    },
+                    {
+                      "time": 1,
+                      "value": 8,
+                      "inTangent": {
+                        "dt": -0.33,
+                        "dv": -1.3333333333333333
+                      },
+                      "outTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      }
+                    }
+                  ]
+                },
+                "curveMax": {
+                  "min": 0.5,
+                  "max": 80,
+                  "keys": [
+                    {
+                      "time": 0,
+                      "value": 4,
+                      "inTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      },
+                      "outTangent": {
+                        "dt": 0.33,
+                        "dv": 1.3333333333333333
+                      }
+                    },
+                    {
+                      "time": 1,
+                      "value": 8,
+                      "inTangent": {
+                        "dt": -0.33,
+                        "dv": -1.3333333333333333
+                      },
+                      "outTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "x": {
+                "mode": "constant",
+                "constant": 6,
+                "min": 4,
+                "max": 8,
+                "curve": {
+                  "min": 0.5,
+                  "max": 80,
+                  "keys": [
+                    {
+                      "time": 0,
+                      "value": 4,
+                      "inTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      },
+                      "outTangent": {
+                        "dt": 0.33,
+                        "dv": 1.3333333333333333
+                      }
+                    },
+                    {
+                      "time": 1,
+                      "value": 8,
+                      "inTangent": {
+                        "dt": -0.33,
+                        "dv": -1.3333333333333333
+                      },
+                      "outTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      }
+                    }
+                  ]
+                },
+                "curveMax": {
+                  "min": 0.5,
+                  "max": 80,
+                  "keys": [
+                    {
+                      "time": 0,
+                      "value": 4,
+                      "inTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      },
+                      "outTangent": {
+                        "dt": 0.33,
+                        "dv": 1.3333333333333333
+                      }
+                    },
+                    {
+                      "time": 1,
+                      "value": 8,
+                      "inTangent": {
+                        "dt": -0.33,
+                        "dv": -1.3333333333333333
+                      },
+                      "outTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "y": {
+                "mode": "constant",
+                "constant": 6,
+                "min": 4,
+                "max": 8,
+                "curve": {
+                  "min": 0.5,
+                  "max": 80,
+                  "keys": [
+                    {
+                      "time": 0,
+                      "value": 4,
+                      "inTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      },
+                      "outTangent": {
+                        "dt": 0.33,
+                        "dv": 1.3333333333333333
+                      }
+                    },
+                    {
+                      "time": 1,
+                      "value": 8,
+                      "inTangent": {
+                        "dt": -0.33,
+                        "dv": -1.3333333333333333
+                      },
+                      "outTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      }
+                    }
+                  ]
+                },
+                "curveMax": {
+                  "min": 0.5,
+                  "max": 80,
+                  "keys": [
+                    {
+                      "time": 0,
+                      "value": 4,
+                      "inTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      },
+                      "outTangent": {
+                        "dt": 0.33,
+                        "dv": 1.3333333333333333
+                      }
+                    },
+                    {
+                      "time": 1,
+                      "value": 8,
+                      "inTangent": {
+                        "dt": -0.33,
+                        "dv": -1.3333333333333333
+                      },
+                      "outTangent": {
+                        "dt": 0,
+                        "dv": 0
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "startRotation": {
+              "mode": "constant",
+              "constant": 0,
+              "min": 0,
+              "max": 0,
+              "curve": {
+                "min": -360,
+                "max": 360,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 0
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              },
+              "curveMax": {
+                "min": -360,
+                "max": 360,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 0
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              }
+            },
+            "startColor": {
+              "mode": "color",
+              "color": {
+                "color": "#ffffff",
+                "alpha": 1
+              },
+              "colorMin": {
+                "color": "#ffffff",
+                "alpha": 0.6
+              },
+              "colorMax": {
+                "color": "#ffffff",
+                "alpha": 1
+              },
+              "gradient": [
+                {
+                  "t": 0,
+                  "color": "#ffffff",
+                  "alpha": 1
+                },
+                {
+                  "t": 1,
+                  "color": "#ffffff",
+                  "alpha": 1
+                }
+              ],
+              "gradientMin": [
+                {
+                  "t": 0,
+                  "color": "#ffffff",
+                  "alpha": 1
+                },
+                {
+                  "t": 1,
+                  "color": "#ffffff",
+                  "alpha": 1
+                }
+              ],
+              "gradientMax": [
+                {
+                  "t": 0,
+                  "color": "#ffffff",
+                  "alpha": 1
+                },
+                {
+                  "t": 1,
+                  "color": "#ffffff",
+                  "alpha": 1
+                }
+              ]
+            },
+            "maxParticles": 500,
+            "gravity": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "emission": {
+            "emissionRate": 40,
+            "emissionMode": "random",
+            "bursts": []
+          },
+          "shape": {
+            "type": "rect",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "size": {
+              "w": 1920,
+              "h": 0
+            },
+            "radius": 100,
+            "angle": 90,
+            "arc": 360
+          },
+          "velocityOverLifetime": {
+            "enabled": false,
+            "linear": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "forceOverLifetime": {
+            "enabled": false,
+            "x": {
+              "mode": "constant",
+              "constant": 0,
+              "min": 0,
+              "max": 0,
+              "curve": {
+                "min": -500,
+                "max": 500,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 0
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              },
+              "curveMax": {
+                "min": -500,
+                "max": 500,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 0
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              }
+            },
+            "y": {
+              "mode": "constant",
+              "constant": 0,
+              "min": 0,
+              "max": 0,
+              "curve": {
+                "min": -500,
+                "max": 500,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 0
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              },
+              "curveMax": {
+                "min": -500,
+                "max": 500,
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0.33,
+                      "dv": 0
+                    }
+                  },
+                  {
+                    "time": 1,
+                    "value": 0,
+                    "inTangent": {
+                      "dt": -0.33,
+                      "dv": 0
+                    },
+                    "outTangent": {
+                      "dt": 0,
+                      "dv": 0
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "noise": {
+            "enabled": false,
+            "strength": 15,
+            "frequency": 0.02,
+            "scrollSpeed": 1
+          }
+        }
+      ],
+      "colorOverLifetime": {
+        "enabled": true,
+        "stops": [
+          {
+            "t": 0,
+            "color": "#ffffff",
+            "alpha": 0
+          },
+          {
+            "t": 0.1,
+            "color": "#ffffff",
+            "alpha": 1
+          },
+          {
+            "t": 1,
+            "color": "#ffffff",
+            "alpha": 0
+          }
+        ]
+      },
+      "sizeOverLifetime": {
+        "enabled": false,
+        "curve": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1,
+            "v": 1
+          }
+        ]
+      },
+      "rotationOverLifetime": {
+        "enabled": false,
+        "curve": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1,
+            "v": 0
+          }
+        ]
+      },
+      "uvAnimation": {
+        "enabled": false,
+        "tilesX": 1,
+        "tilesY": 1,
+        "animation": "wholeSheet",
+        "frameOverTime": {
+          "mode": "constant",
+          "constant": 0,
+          "min": 0,
+          "max": 1,
+          "curve": {
+            "min": 0,
+            "max": 1,
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "inTangent": {
+                  "dt": 0,
+                  "dv": 0
+                },
+                "outTangent": {
+                  "dt": 0.33,
+                  "dv": 0.3333333333333333
+                }
+              },
+              {
+                "time": 1,
+                "value": 1,
+                "inTangent": {
+                  "dt": -0.33,
+                  "dv": -0.3333333333333333
+                },
+                "outTangent": {
+                  "dt": 0,
+                  "dv": 0
+                }
+              }
+            ]
+          },
+          "curveMax": {
+            "min": 0,
+            "max": 1,
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "inTangent": {
+                  "dt": 0,
+                  "dv": 0
+                },
+                "outTangent": {
+                  "dt": 0.33,
+                  "dv": 0.3333333333333333
+                }
+              },
+              {
+                "time": 1,
+                "value": 1,
+                "inTangent": {
+                  "dt": -0.33,
+                  "dv": -0.3333333333333333
+                },
+                "outTangent": {
+                  "dt": 0,
+                  "dv": 0
+                }
+              }
+            ]
+          }
+        },
+        "startFrame": {
+          "mode": "constant",
+          "constant": 0,
+          "min": 0,
+          "max": 0,
+          "curve": {
+            "min": 0,
+            "max": 1,
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "inTangent": {
+                  "dt": 0,
+                  "dv": 0
+                },
+                "outTangent": {
+                  "dt": 0.33,
+                  "dv": 0
+                }
+              },
+              {
+                "time": 1,
+                "value": 0,
+                "inTangent": {
+                  "dt": -0.33,
+                  "dv": 0
+                },
+                "outTangent": {
+                  "dt": 0,
+                  "dv": 0
+                }
+              }
+            ]
+          },
+          "curveMax": {
+            "min": 0,
+            "max": 1,
+            "keys": [
+              {
+                "time": 0,
+                "value": 0,
+                "inTangent": {
+                  "dt": 0,
+                  "dv": 0
+                },
+                "outTangent": {
+                  "dt": 0.33,
+                  "dv": 0
+                }
+              },
+              {
+                "time": 1,
+                "value": 0,
+                "inTangent": {
+                  "dt": -0.33,
+                  "dv": 0
+                },
+                "outTangent": {
+                  "dt": 0,
+                  "dv": 0
+                }
+              }
+            ]
+          }
+        },
+        "cycle": 1
+      },
+      "trails": {
+        "enabled": false,
+        "lifetime": 0.4,
+        "minVertexDistance": 4,
+        "widthRatio": 0.5,
+        "inheritParticleColor": true,
+        "color": {
+          "color": "#ffffff",
+          "alpha": 0.6
+        }
+      },
+      "renderer": {
+        "texture": "",
+        "blendMode": "normal",
+        "parallelUpdate": false,
+        "parallelRendering": false,
+        "bloomEffect": false,
+        "bloomEffectColor": {
+          "color": "#ffffff",
+          "alpha": 0.75
+        }
+      }
+    },
+    "postfx": {
+      "enabled": false,
+      "duration": 0,
+      "preset": "tv_static",
+      "params": {
+        "mix": 1,
+        "grain": 0.25,
+        "chromaticAberration": 0.002,
+        "scanlineIntensity": 0.2,
+        "glitchIntensity": 0.6,
+        "staticSparkle": 0.75,
+        "threshold": 0.5,
+        "pixelSize": 33,
+        "warpAmount": 0.5,
+        "warpSpeed": 1.5,
+        "warpScale": 11,
+        "warpDirection": 180,
+        "warpStyle": 0.5,
+        "halftoneScale": 4,
+        "warmLift": 0,
+        "hudEnabled": true,
+        "hudColor": "#ff0000",
+        "hudOpacity": 1,
+        "hudShowRec": true,
+        "hudShowFrame": true,
+        "fisheyeAmount": 0.5,
+        "lensRadius": 0.4,
+        "lensFeather": 0.05
+      },
+      "paramCurves": {}
+    }
+  },
+  "scope": {
+    "affectsUi": false
+  }
+}

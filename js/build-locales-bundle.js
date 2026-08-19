@@ -56,3 +56,17 @@ fs.writeFileSync(path.join(dir, "locales-bundle.js"), out);
 
 console.log("locales-bundle.js written:", out.length, "bytes");
 
+
+
+/* 打包完成后同步 HTML 资源引用哈希：bundle 内容变化 → 各页面 ?v= 自动刷新（tools/sync-versions.js） */
+
+try {
+
+  require("../tools/sync-versions").run();
+
+} catch (err) {
+
+  console.error("sync-versions skipped:", err.message);
+
+}
+

@@ -1,5 +1,9 @@
 {
   "version": 1,
+  "common": {
+    "ok": "确定",
+    "cancel": "取消"
+  },
   "moduleTabs": {
     "aria": "模块导航",
     "leaveConfirm": "有未保存的更改，确定离开当前页面？",
@@ -435,6 +439,7 @@
       "compileSuccess": "已编译剧本列表中的 {count} 个剧本到 {dataPath} 与 {jsPath}{scriptHint}",
       "compileScriptList": "\n剧本列表：{scripts}",
       "compileFailed": "编译失败：{message}",
+      "spineLicenseTitle": "Spine 许可确认",
       "spineLicenseConfirm": "本项目已登记 Spine 立绘。发行游戏前请自行确认已取得 Esoteric Software 的 Spine 编辑器/Runtimes 许可。\n\nVN Studio 不提供许可，也不代售 Spine。\n\n是否已了解并继续？",
       "exportHtmlSuccess": "已导出到 {path}\n格式：{format}\n共 {count} 个文件。{minifyHint}{electronHint}{pruneHint}\n请运行 {launcher} 或通过 HTTP 访问。",
       "exportHtmlSuccessZip": "已导出 ZIP：{path}\n共 {count} 个文件。{minifyHint}{electronHint}{pruneHint}\n解压后运行 {launcher} 或通过 HTTP 访问。",
@@ -644,10 +649,27 @@
     "electronBuilding": "正在打包 Windows 便携版 EXE…",
     "electronRuntimeMissing": "无法导出 EXE：缺少 Electron 运行时（{version}）。",
     "electronRuntimeMissingHint": "当前缺少 Electron {version} 运行时。导出 EXE 时将询问是否从 GitHub 下载（进度见 start.bat 窗口）。",
+    "electronDownloadTitle": "下载 Electron 运行时",
     "electronDownloadConfirm": "缺少 Electron 运行时（{version}）。\n是否从以下地址下载？\n{url}\n\n安装位置：vendor\\electron\\dist\\\n文件约 140MB。确定后请看 start.bat 黑色窗口的下载进度。",
     "electronDownloading": "正在下载 Electron {version}…请看 start.bat 窗口进度（约 140MB）",
     "electronDownloadVerifyFailed": "下载完成但运行时仍不可用",
     "electronDownloadFailed": "Electron 下载失败：{message}\n\n请手动处理：\n1. 打开 {url}\n2. 下载 {fileName}\n3. 将 zip 内全部文件解压到项目下的 {path}/ 目录（需包含 electron.exe）\n4. 重新导出 EXE",
+    "noticeTitle": "发布前确认",
+    "noticeGroupAssets": "素材授权",
+    "noticeGroupAi": "AI 内容",
+    "noticeGroupSoftware": "软件许可",
+    "noticeGroupCompliance": "内容合规",
+    "noticeItem1": "所有素材（图片、音乐、字体、视频等）须获得授权后方可使用——「非商用」不代表可以自由使用。",
+    "noticeItem2": "发布前请自查素材来源与授权范围，保留授权凭证以备查验。",
+    "noticeItem3": "纯 AI 生成的剧本、素材等内容，请尽量不要直接发布。",
+    "noticeItem4": "使用 AI 辅助生成的内容，建议经人工审校、修改后再发布。",
+    "noticeItem5": "作品若使用 Spine 动画，须持有有效的 Spine 许可，并保留运行时中的版权与许可声明。",
+    "noticeItem6": "内嵌 Godot Web（HTML5 导出）即在再分发 Godot 引擎，请在职员表/说明中注明 Godot Engine 并附 godotengine.org/license 链接（MIT 要求）。",
+    "noticeItem7": "打包 Windows 便携版（Electron）即在再分发 Electron，请保留其 LICENSE 文件与版权声明。",
+    "noticeItem8": "含成人、血腥等敏感内容（R18/R18G）的作品，请如实标记年龄分级与内容警示，并遵守发布平台规则与当地法律法规。",
+    "noticeCancel": "取消",
+    "noticeAgree": "我已阅读并同意以上内容，继续导出",
+    "noticeDisclaimer": "确认导出即表示你承诺：上述事项已完成自查，作品内容合法合规、权利清晰；相关责任由你自行承担，与 VN Studio 及其开发者无关。",
     "progress": {
       "compile": "正在编译剧本…",
       "assemble": "正在组装游戏文件…",
@@ -1193,7 +1215,8 @@
       "addSpriteSlot": "立绘点位",
       "addSpriteLayer": "立绘",
       "addImageLayer": "图片",
-      "addVideoLayer": "视频"
+      "addVideoLayer": "视频",
+      "addEntity": "自定义图层"
     },
     "ctxMenu": {
       "create": "创建"
@@ -1318,6 +1341,21 @@
       "unifySpriteSize": "统一尺寸",
       "deleteImage": "删除图层",
       "deleteVideo": "删除视频层",
+      "deleteEntity": "删除自定义图层",
+      "entityBehaviours": "Behaviours",
+      "scriptBehaviourId": "脚本 Behaviour ID",
+      "addScriptBehaviour": "添加脚本 Behaviour",
+      "addBehaviour": "添加 Behaviour",
+      "behaviourSearchPlaceholder": "搜索组件脚本…",
+      "createBehaviourScript": "创建脚本「{id}」",
+      "createBehaviourMeta": "新建 js/ui-behaviours 脚本并挂载",
+      "behaviourAlreadyAttached": "已挂载",
+      "removeBehaviour": "移除",
+      "entityActive": "启用",
+      "componentTransform": "Transform",
+      "componentBuiltin": "内置",
+      "position": "位置",
+      "size": "大小",
       "runtimeCopy": "运行时文案",
       "runtimeCopyLocale": "文案语言",
       "hudPreviewAuto": "预览 AUTO",
@@ -1328,7 +1366,8 @@
       "image": "图片·{name}",
       "video": "视频·{name}",
       "sprite": "立绘·{name}",
-      "spriteSlot": "点位·{name}"
+      "spriteSlot": "点位·{name}",
+      "entity": "自定义·{name}"
     },
     "layerLabels": {
       "bg-layer": "背景",
@@ -1429,7 +1468,8 @@
     },
     "defaults": {
       "slotName": "点位",
-      "assetName": "名称"
+      "assetName": "名称",
+      "entityName": "自定义图层"
     },
     "hints": {
       "internalCoords": "坐标相对组件左上角。可在预览区拖拽，或使用底部参数栏。",
@@ -1445,6 +1485,12 @@
       "playComponent": "玩法屏布局来自 ui.json.playScreens；逻辑写在 play/<id>/logic.js。拖拽外框与内部图层可调整样式。",
       "historyComponent": "拖拽外框移动组件；内部图层决定条目样式。预览区展示示例对话。选中「头像」子图层可调整头像框的位置、大小、底色与圆角。",
       "titleBgLayer": "占位色与适配方式见下方；背景图请在图层面板选择「背景」并绑定素材。",
+      "entityLayer": "空自定义图层：可拖拽调整位置与大小；挂载脚本 Behaviour 后可在标题页响应点击。",
+      "entityInspector": "Inspector：头部为物体信息；下方为组件栈（Transform 必选，其余可添加/移除）。脚本可用 ctx.getComponent(\"Transform\")。",
+      "entityBehavioursEmpty": "尚未挂载其它组件。使用下方「添加 Behaviour」。",
+      "scriptComponentPropsLater": "脚本组件；专用属性面板将在后续版本提供。",
+      "entityBehaviourScriptPath": "脚本路径：js/ui-behaviours/<id>.js。搜索已有脚本点击挂载；未找到可直接创建。保存后在标题页运行；编辑器预览不执行。",
+      "behaviourPickerEmpty": "输入名称搜索，或创建新的组件脚本。",
       "spriteSlot": "拖拽锚点调整站位；预览立绘仅用于在此点位查看效果。",
       "spriteLayerDepth": "作用于整层 #sprite-layer（所有点位共用）。1=与镜头同速；大于 1 更近、镜头平移时更快；小于 1 更远更慢。需开启视差（默认开）。",
       "spriteSlotScript": "剧本写法：<code>[立绘出现：角色 @{slot} — 普通]</code>{legacy}",
@@ -1467,7 +1513,8 @@
       "imageLayer": "重命名图片图层",
       "videoLayer": "重命名视频图层",
       "spriteLayer": "重命名立绘图层",
-      "spriteSlot": "重命名立绘点位"
+      "spriteSlot": "重命名立绘点位",
+      "entity": "重命名自定义图层"
     },
     "messages": {
       "gameNotFound": "未找到游戏，请从 <a href=\"studio.html\" style=\"color:#c4a882\">游戏列表</a> 进入。",
@@ -1484,6 +1531,7 @@
       "confirmDeleteVideo": "删除视频图层「{name}」？",
       "confirmDeleteSlot": "删除立绘点位「{name}」？",
       "confirmDeleteSpriteLayer": "删除立绘图层「{name}」？",
+      "confirmDeleteEntity": "删除自定义图层「{name}」？",
       "confirmDeleteInternal": "删除内部图层「{name}」？",
       "minSpriteSlots": "至少保留一个立绘点位",
       "minVideoLayers": "至少保留一个视频图层",
@@ -1492,10 +1540,20 @@
       "maxVideoLayers": "已达视频图层上限（{max}）",
       "maxSpriteSlots": "已达点位上限（{max}）",
       "maxSpriteLayers": "已达立绘图层上限（{max}）",
+      "maxEntities": "已达自定义图层上限（{max}）",
+      "entityTitleOnly": "自定义图层目前仅支持标题页。",
       "addedImageLayer": "已添加图片图层「{name}」",
       "addedVideoLayer": "已添加视频图层「{name}」",
       "addedSpriteSlot": "已添加立绘点位「{name}」",
       "addedSpriteLayer": "已添加立绘图层「{name}」",
+      "addedEntity": "已添加自定义图层「{name}」",
+      "behaviourIdRequired": "请填写 Behaviour ID",
+      "behaviourIdInvalid": "Behaviour ID 无效（字母开头，可含数字、_ . -）",
+      "behaviourAddFailed": "无法添加「{id}」（可能已存在或已达上限）",
+      "addedBehaviour": "已添加脚本 Behaviour「{id}」",
+      "removedBehaviour": "已移除 Behaviour",
+      "behaviourScriptCreated": "已创建脚本「{id}」→ {path}",
+      "behaviourCreateFailed": "创建脚本失败：{error}",
       "unifySpriteSizeDone": "已将「{expr}」的尺寸同步到 {count} 个其他表情",
       "unifySpriteSizeNeedExpr": "请先选择角色与表情",
       "unifySpriteSizeNoOthers": "该角色没有其他可同步的表情",

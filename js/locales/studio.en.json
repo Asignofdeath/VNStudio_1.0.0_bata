@@ -1,5 +1,9 @@
 {
   "version": 1,
+  "common": {
+    "ok": "OK",
+    "cancel": "Cancel"
+  },
   "moduleTabs": {
     "aria": "Module navigation",
     "leaveConfirm": "You have unsaved changes. Leave this page anyway?",
@@ -435,6 +439,7 @@
       "compileSuccess": "Compiled {count} scripts from the project list to {dataPath} and {jsPath}{scriptHint}",
       "compileScriptList": "\nScripts: {scripts}",
       "compileFailed": "Compilation failed: {message}",
+      "spineLicenseTitle": "Spine License Confirmation",
       "spineLicenseConfirm": "This project uses Spine characters. Before shipping your game, ensure you have a valid Spine Editor / Runtimes license from Esoteric Software.\n\nVN Studio does not provide or resell Spine licenses.\n\nI understand — continue?",
       "exportHtmlSuccess": "Exported to {path}\nFormat: {format}\n{count} file(s).{minifyHint}{electronHint}{pruneHint}\nRun {launcher} or serve via HTTP.",
       "exportHtmlSuccessZip": "Exported ZIP: {path}\n{count} file(s).{minifyHint}{electronHint}{pruneHint}\nExtract, then run {launcher} or serve via HTTP.",
@@ -644,10 +649,27 @@
     "electronBuilding": "Building Windows portable EXE…",
     "electronRuntimeMissing": "Cannot export EXE: Electron runtime ({version}) is missing.",
     "electronRuntimeMissingHint": "Electron {version} runtime is missing. Exporting EXE will ask to download from GitHub (progress in the start.bat console).",
+    "electronDownloadTitle": "Download Electron Runtime",
     "electronDownloadConfirm": "Electron runtime ({version}) is missing.\nDownload from:\n{url}\n\nInstall to: vendor\\electron\\dist\\\nAbout 140MB. After OK, watch the start.bat console for progress.",
     "electronDownloading": "Downloading Electron {version}… Watch the start.bat console (about 140MB)",
     "electronDownloadVerifyFailed": "Download finished but the runtime is still unavailable",
     "electronDownloadFailed": "Electron download failed: {message}\n\nPlease do this manually:\n1. Open {url}\n2. Download {fileName}\n3. Extract all zip contents into {path}/ under the project (must include electron.exe)\n4. Export EXE again",
+    "noticeTitle": "Pre-Export Confirmation",
+    "noticeGroupAssets": "Asset Licensing",
+    "noticeGroupAi": "AI-Generated Content",
+    "noticeGroupSoftware": "Software Licenses",
+    "noticeGroupCompliance": "Content Compliance",
+    "noticeItem1": "All assets (images, music, fonts, video, etc.) must be properly licensed before use — 'non-commercial' does not mean free to use.",
+    "noticeItem2": "Before publishing, verify the source and license scope of every asset, and keep proof of authorization.",
+    "noticeItem3": "Avoid publishing scripts and assets that are purely AI-generated.",
+    "noticeItem4": "AI-assisted content should be reviewed and revised by a human before publishing.",
+    "noticeItem5": "If your work uses Spine animations, you must hold a valid Spine license and retain the copyright and license notices in the runtime.",
+    "noticeItem6": "Embedding a Godot web export redistributes the Godot Engine — credit Godot Engine in your staff list or documentation with a link to godotengine.org/license (required by MIT).",
+    "noticeItem7": "Building the Windows portable edition (.exe) redistributes Electron — keep its LICENSE file and copyright notice.",
+    "noticeItem8": "Works containing adult or graphic content (R18/R18G) must be properly labeled with age ratings and content warnings, and comply with platform rules and local laws.",
+    "noticeCancel": "Cancel",
+    "noticeAgree": "I have read and agree to the above — continue exporting",
+    "noticeDisclaimer": "By confirming the export, you warrant that the checks above have been completed and that your work is lawful and does not infringe any rights. You assume full responsibility for the content; VN Studio and its developers assume none.",
     "progress": {
       "compile": "Compiling scripts…",
       "assemble": "Assembling game files…",
@@ -1191,8 +1213,10 @@
     },
     "layerActions": {
       "addSpriteSlot": "Sprite slot",
+      "addSpriteLayer": "Sprite",
       "addImageLayer": "Image",
-      "addVideoLayer": "Video"
+      "addVideoLayer": "Video",
+      "addEntity": "Custom layer"
     },
     "ctxMenu": {
       "create": "Create"
@@ -1315,6 +1339,21 @@
       "unifySpriteSize": "Unify size",
       "deleteImage": "Delete layer",
       "deleteVideo": "Delete video layer",
+      "deleteEntity": "Delete custom layer",
+      "entityBehaviours": "Behaviours",
+      "scriptBehaviourId": "Script behaviour ID",
+      "addScriptBehaviour": "Add script behaviour",
+      "addBehaviour": "Add Behaviour",
+      "behaviourSearchPlaceholder": "Search component scripts…",
+      "createBehaviourScript": "New Script \"{id}\"",
+      "createBehaviourMeta": "Create js/ui-behaviours script and attach",
+      "behaviourAlreadyAttached": "Already attached",
+      "removeBehaviour": "Remove",
+      "entityActive": "Active",
+      "componentTransform": "Transform",
+      "componentBuiltin": "Built-in",
+      "position": "Position",
+      "size": "Size",
       "runtimeCopy": "Runtime copy",
       "runtimeCopyLocale": "Copy language",
       "hudPreviewAuto": "Preview AUTO",
@@ -1326,7 +1365,9 @@
     "layerPrefix": {
       "image": "Image·{name}",
       "video": "Video·{name}",
-      "sprite": "Sprite·{name}"
+      "sprite": "Sprite·{name}",
+      "spriteSlot": "Slot·{name}",
+      "entity": "Custom·{name}"
     },
     "layerLabels": {
       "bg-layer": "Background",
@@ -1415,7 +1456,8 @@
     },
     "defaults": {
       "slotName": "slot",
-      "assetName": "name"
+      "assetName": "name",
+      "entityName": "Custom layer"
     },
     "hints": {
       "internalCoords": "Coordinates are relative to the component top-left. Drag in the preview or use the coord bar.",
@@ -1429,6 +1471,12 @@
       "saveComponent": "Drag the outer frame; internal layers control styling. Preview shows sample slots.",
       "settingsComponent": "Drag the outer frame; internal layers control styling. Preview shows sample sliders.",
       "titleBgLayer": "Placeholder color and fit below; bind a background image via the Background layer in the layer panel.",
+      "entityLayer": "Empty custom layer: drag to move/resize. Attach a script behaviour to handle clicks on the title screen.",
+      "entityInspector": "Inspector: object header on top; component stack below (Transform is required). Scripts can use ctx.getComponent(\"Transform\").",
+      "entityBehavioursEmpty": "No other components yet. Use Add Behaviour below.",
+      "scriptComponentPropsLater": "Script component; dedicated props UI comes later.",
+      "entityBehaviourScriptPath": "Scripts live in js/ui-behaviours/<id>.js. Search to attach; if missing, create a new script. Runs on the title screen after save; editor preview does not execute them.",
+      "behaviourPickerEmpty": "Type a name to search, or create a new component script.",
       "spriteSlot": "Drag the anchor to adjust position; select the sprite bounds box to scale/rotate. Use the preview or coord bar for position/size.",
       "spriteLayerDepth": "Applies to the whole #sprite-layer (all slots share it). 1 = camera speed; >1 nearer/faster pan; <1 farther/slower. Requires parallax on (default).",
       "spriteSlotScript": "Script: <code>[立绘出现：角色 @{slot} — 普通]</code>{legacy}",
@@ -1451,7 +1499,9 @@
     "rename": {
       "imageLayer": "Rename image layer",
       "videoLayer": "Rename video layer",
-      "spriteSlot": "Rename sprite slot"
+      "spriteLayer": "Rename sprite layer",
+      "spriteSlot": "Rename sprite slot",
+      "entity": "Rename custom layer"
     },
     "messages": {
       "gameNotFound": "Game not found. Open from the <a href=\"studio.html\" style=\"color:#c4a882\">game list</a>.",
@@ -1467,6 +1517,8 @@
       "confirmDeleteImage": "Delete image layer \"{name}\"?",
       "confirmDeleteVideo": "Delete video layer \"{name}\"?",
       "confirmDeleteSlot": "Delete sprite slot \"{name}\"?",
+      "confirmDeleteSpriteLayer": "Delete sprite layer \"{name}\"?",
+      "confirmDeleteEntity": "Delete custom layer \"{name}\"?",
       "confirmDeleteInternal": "Delete internal layer \"{name}\"?",
       "minSpriteSlots": "Keep at least one sprite slot",
       "minVideoLayers": "Keep at least one video layer",
@@ -1474,9 +1526,20 @@
       "maxImageLayers": "Image layer limit reached ({max})",
       "maxVideoLayers": "Video layer limit reached ({max})",
       "maxSpriteSlots": "Sprite slot limit reached ({max})",
+      "maxEntities": "Custom layer limit reached ({max})",
+      "entityTitleOnly": "Custom layers are only available on the title screen for now.",
       "addedImageLayer": "Added image layer \"{name}\"",
       "addedVideoLayer": "Added video layer \"{name}\"",
       "addedSpriteSlot": "Added sprite slot \"{name}\"",
+      "addedSpriteLayer": "Added sprite layer \"{name}\"",
+      "addedEntity": "Added custom layer \"{name}\"",
+      "behaviourIdRequired": "Enter a behaviour ID",
+      "behaviourIdInvalid": "Invalid behaviour ID (letter first; letters, digits, _ . -)",
+      "behaviourAddFailed": "Could not add \"{id}\" (duplicate or limit reached)",
+      "addedBehaviour": "Added script behaviour \"{id}\"",
+      "removedBehaviour": "Behaviour removed",
+      "behaviourScriptCreated": "Created script \"{id}\" → {path}",
+      "behaviourCreateFailed": "Failed to create script: {error}",
       "unifySpriteSizeDone": "Synced size from \"{expr}\" to {count} other expression(s)",
       "unifySpriteSizeNeedExpr": "Select a character and expression first",
       "unifySpriteSizeNoOthers": "No other expressions to sync for this character",

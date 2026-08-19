@@ -1,5 +1,9 @@
 {
   "version": 1,
+  "common": {
+    "ok": "OK",
+    "cancel": "キャンセル"
+  },
   "moduleTabs": {
     "aria": "モジュールナビ",
     "leaveConfirm": "未保存の変更があります。このページを離れますか？",
@@ -435,6 +439,7 @@
       "compileSuccess": "プロジェクト一覧の {count} 件のスクリプトを {dataPath} と {jsPath} にコンパイルしました{scriptHint}",
       "compileScriptList": "\nスクリプト一覧：{scripts}",
       "compileFailed": "コンパイルに失敗しました：{message}",
+      "spineLicenseTitle": "Spine ライセンスの確認",
       "spineLicenseConfirm": "このプロジェクトには Spine 立ち絵が登録されています。配布前に Esoteric Software の Spine エディタ／Runtimes ライセンスをご確認ください。\n\nVN Studio はライセンスの提供・販売を行いません。\n\n理解した上で続行しますか？",
       "exportHtmlSuccess": "エクスポート先：{path}\n形式：{format}\n{count} ファイル。{minifyHint}{electronHint}{pruneHint}\n{launcher} を実行するか HTTP で配信してください。",
       "exportHtmlSuccessZip": "ZIP をエクスポートしました：{path}\n{count} ファイル。{minifyHint}{electronHint}{pruneHint}\n解凍後に {launcher} を実行するか HTTP で配信してください。",
@@ -644,10 +649,27 @@
     "electronBuilding": "Windows ポータブル EXE をビルド中…",
     "electronRuntimeMissing": "EXE をエクスポートできません：Electron ランタイム（{version}）がありません。",
     "electronRuntimeMissingHint": "Electron {version} ランタイムがありません。EXE エクスポート時に GitHub からのダウンロードを確認します（進捗は start.bat 画面）。",
+    "electronDownloadTitle": "Electron ランタイムのダウンロード",
     "electronDownloadConfirm": "Electron ランタイム（{version}）がありません。\n次の URL からダウンロードしますか？\n{url}\n\nインストール先：vendor\\electron\\dist\\\n約 140MB。OK 後は start.bat の黒い画面で進捗を確認してください。",
     "electronDownloading": "Electron {version} をダウンロード中… start.bat 画面の進捗を確認（約 140MB）",
     "electronDownloadVerifyFailed": "ダウンロードは完了しましたがランタイムが利用できません",
     "electronDownloadFailed": "Electron のダウンロードに失敗しました：{message}\n\n手動で対応してください：\n1. {url} を開く\n2. {fileName} をダウンロード\n3. zip の中身をすべてプロジェクトの {path}/ に展開（electron.exe が必要）\n4. もう一度 EXE をエクスポート",
+    "noticeTitle": "書き出し前の確認",
+    "noticeGroupAssets": "素材のライセンス",
+    "noticeGroupAi": "AI 生成コンテンツ",
+    "noticeGroupSoftware": "ソフトウェアライセンス",
+    "noticeGroupCompliance": "コンテンツのコンプライアンス",
+    "noticeItem1": "すべての素材（画像・音楽・フォント・動画など）は、使用前に正当なライセンスを取得してください。「非商用」でも無断使用はできません。",
+    "noticeItem2": "公開前に各素材の入手元とライセンス範囲を確認し、許諾の証拠を保管してください。",
+    "noticeItem3": "AI のみで生成したシナリオや素材は、そのまま公開しないでください。",
+    "noticeItem4": "AI を利用して作成したコンテンツは、人が校閲・修正してから公開してください。",
+    "noticeItem5": "Spine アニメーションを使用する作品は、有効な Spine ライセンスを保有し、ランタイムの著作権およびライセンス表示を保持してください。",
+    "noticeItem6": "Godot の Web 書き出しの埋め込みは Godot Engine の再配布にあたります。スタッフロールや説明文に Godot Engine のクレジットと godotengine.org/license へのリンクを記載してください（MIT ライセンスの要件）。",
+    "noticeItem7": "Windows ポータブル版（.exe）のビルドは Electron の再配布にあたります。LICENSE ファイルと著作権表示を保持してください。",
+    "noticeItem8": "成人向け・残酷表現を含む作品（R18/R18G）は、年齢レーティングとコンテンツ警告を適切に表示し、プラットフォームの規則と現地の法律を遵守してください。",
+    "noticeCancel": "キャンセル",
+    "noticeAgree": "上記を読み、同意して書き出す",
+    "noticeDisclaimer": "書き出しを確認すると、上記の確認事項をすべて満たし、作品が合法で権利侵害を含まないことを保証したものとみなされます。コンテンツに関する責任はあなたが負い、VN Studio とその開発者は一切の責任を負いません。",
     "progress": {
       "compile": "スクリプトをコンパイル中…",
       "assemble": "ゲームファイルを組み立て中…",
@@ -1191,8 +1213,10 @@
     },
     "layerActions": {
       "addSpriteSlot": "立ち絵スロット",
+      "addSpriteLayer": "立ち絵",
       "addImageLayer": "画像",
-      "addVideoLayer": "動画"
+      "addVideoLayer": "動画",
+      "addEntity": "カスタムレイヤー"
     },
     "ctxMenu": {
       "create": "作成"
@@ -1314,6 +1338,21 @@
       "unifySpriteSize": "サイズを統一",
       "deleteImage": "レイヤーを削除",
       "deleteVideo": "動画レイヤーを削除",
+      "deleteEntity": "カスタムレイヤーを削除",
+      "entityBehaviours": "Behaviours",
+      "scriptBehaviourId": "スクリプト Behaviour ID",
+      "addScriptBehaviour": "スクリプト Behaviour を追加",
+      "addBehaviour": "Behaviour を追加",
+      "behaviourSearchPlaceholder": "コンポーネントスクリプトを検索…",
+      "createBehaviourScript": "スクリプト「{id}」を作成",
+      "createBehaviourMeta": "js/ui-behaviours に新規作成して装着",
+      "behaviourAlreadyAttached": "装着済み",
+      "removeBehaviour": "削除",
+      "entityActive": "有効",
+      "componentTransform": "Transform",
+      "componentBuiltin": "内蔵",
+      "position": "位置",
+      "size": "サイズ",
       "runtimeCopy": "実行時文案",
       "runtimeCopyLocale": "文案言語",
       "hudPreviewAuto": "AUTO プレビュー",
@@ -1325,7 +1364,9 @@
     "layerPrefix": {
       "image": "画像·{name}",
       "video": "動画·{name}",
-      "sprite": "立ち絵·{name}"
+      "sprite": "立ち絵·{name}",
+      "spriteSlot": "スロット·{name}",
+      "entity": "カスタム·{name}"
     },
     "layerLabels": {
       "bg-layer": "背景",
@@ -1414,7 +1455,8 @@
     },
     "defaults": {
       "slotName": "スロット",
-      "assetName": "名称"
+      "assetName": "名称",
+      "entityName": "カスタムレイヤー"
     },
     "hints": {
       "internalCoords": "座標はコンポーネント左上基準。プレビューでドラッグするか下部の座標バーを使用。",
@@ -1428,6 +1470,12 @@
       "saveComponent": "外枠をドラッグ。内部レイヤーが样式を決定。プレビューに示例スロット。",
       "settingsComponent": "外枠をドラッグ。内部レイヤーが样式を決定。プレビューに示例スライダー。",
       "titleBgLayer": "プレースホルダ色とフィットは下記。背景图はレイヤー面板の「背景」で素材を绑定。",
+      "entityLayer": "空のカスタムレイヤー：ドラッグで位置/サイズ調整。スクリプト Behaviour を付けるとタイトルでクリック可能。",
+      "entityInspector": "Inspector：上部がオブジェクト、下はコンポーネント栈（Transform 必須）。スクリプトは ctx.getComponent(\"Transform\") を使用可。",
+      "entityBehavioursEmpty": "他のコンポーネントはまだありません。「Behaviour を追加」を使用。",
+      "scriptComponentPropsLater": "スクリプトコンポーネント。専用プロパティは今後対応。",
+      "entityBehaviourScriptPath": "スクリプトは js/ui-behaviours/<id>.js。検索して装着、なければ新規作成。保存後タイトルで実行（編集プレビューでは実行しません）。",
+      "behaviourPickerEmpty": "名前を入力して検索、または新規スクリプトを作成。",
       "spriteSlot": "アンカーをドラッグして站位調整。「立ち絵サイズ」枠選択後に拡大縮小・回転。位置・サイズはプレビューまたは座標バー。",
       "spriteLayerDepth": "整層 #sprite-layer に適用（全スロット共通）。1=カメラと同速、>1 で手前・パンが速い、<1 で奥・遅い。視差オン（既定）が必要。",
       "spriteSlotScript": "脚本：<code>[立绘出现：角色 @{slot} — 普通]</code>{legacy}",
@@ -1449,7 +1497,9 @@
     "rename": {
       "imageLayer": "画像レイヤーの名前変更",
       "videoLayer": "動画レイヤーの名前変更",
-      "spriteSlot": "立ち絵スロットの名前変更"
+      "spriteLayer": "立ち絵レイヤーの名前変更",
+      "spriteSlot": "立ち絵スロットの名前変更",
+      "entity": "カスタムレイヤーの名前変更"
     },
     "messages": {
       "gameNotFound": "ゲームが見つかりません。<a href=\"studio.html\" style=\"color:#c4a882\">ゲーム一覧</a> から開いてください。",
@@ -1465,6 +1515,8 @@
       "confirmDeleteImage": "画像レイヤー「{name}」を削除しますか？",
       "confirmDeleteVideo": "動画レイヤー「{name}」を削除しますか？",
       "confirmDeleteSlot": "立ち絵スロット「{name}」を削除しますか？",
+      "confirmDeleteSpriteLayer": "立ち絵レイヤー「{name}」を削除しますか？",
+      "confirmDeleteEntity": "カスタムレイヤー「{name}」を削除しますか？",
       "confirmDeleteInternal": "内部レイヤー「{name}」を削除しますか？",
       "minSpriteSlots": "立ち絵スロットは最低1つ必要です",
       "minVideoLayers": "動画レイヤーは最低1つ必要です",
@@ -1472,9 +1524,20 @@
       "maxImageLayers": "画像レイヤー上限に達しました（{max}）",
       "maxVideoLayers": "動画レイヤー上限に達しました（{max}）",
       "maxSpriteSlots": "スロット上限に達しました（{max}）",
+      "maxEntities": "カスタムレイヤー上限に達しました（{max}）",
+      "entityTitleOnly": "カスタムレイヤーは現在タイトル画面のみ対応です。",
       "addedImageLayer": "画像レイヤー「{name}」を追加しました",
       "addedVideoLayer": "動画レイヤー「{name}」を追加しました",
       "addedSpriteSlot": "立ち絵スロット「{name}」を追加しました",
+      "addedSpriteLayer": "立ち絵レイヤー「{name}」を追加しました",
+      "addedEntity": "カスタムレイヤー「{name}」を追加しました",
+      "behaviourIdRequired": "Behaviour ID を入力してください",
+      "behaviourIdInvalid": "Behaviour ID が無効です（英字先頭、英数字 _ . -）",
+      "behaviourAddFailed": "「{id}」を追加できません（重複または上限）",
+      "addedBehaviour": "スクリプト Behaviour「{id}」を追加しました",
+      "removedBehaviour": "Behaviour を削除しました",
+      "behaviourScriptCreated": "スクリプト「{id}」を作成 → {path}",
+      "behaviourCreateFailed": "スクリプト作成失敗：{error}",
       "unifySpriteSizeDone": "「{expr}」のサイズを他 {count} 表情に同期しました",
       "unifySpriteSizeNeedExpr": "先に角色と表情を選択してください",
       "unifySpriteSizeNoOthers": "同期できる他の表情がありません",

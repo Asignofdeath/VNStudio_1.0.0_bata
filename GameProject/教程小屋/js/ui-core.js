@@ -1,7 +1,8 @@
 /**
  * 游戏界面配置 — 浏览器 + Node 共用
  *
- * ui.json v12：主题 + 五内置屏 + playScreens（玩法屏布局）+ 内部图层 + textReveal + game-hud
+ * ui.json v12：主题 + 五内置屏 + playScreens + 内部图层 + textReveal + game-hud
+ * + title.entities（自定义空图层，Phase 1）
  */
 (function (root, factory) {
   const api = factory();
@@ -37,6 +38,7 @@
     "layerPrefix.image": "图片·{name}",
     "layerPrefix.sprite": "立绘·{name}",
     "layerPrefix.spriteSlot": "点位·{name}",
+    "layerPrefix.entity": "自定义·{name}",
     "layerLabels.bg-layer": "背景",
     "layerLabels.dialogue-box": "对话框",
     "layerLabels.choice-box": "选项层",
@@ -338,6 +340,9 @@
   const SPRITE_LAYER_PREFIX = "sprite-layer:";
   const IMAGE_LAYER_PREFIX = "image-layer:";
   const VIDEO_LAYER_PREFIX = "video-layer:";
+  const ENTITY_LAYER_PREFIX = "entity:";
+  const UI_ENTITIES_HOST_ID = "ui-entities";
+  const MAX_ENTITIES_PER_SCREEN = 64;
 
   const SNAP_THRESHOLD = 8;
   const MIN_RECT_SIZE = 40;
@@ -2369,6 +2374,17 @@
         img.editor = normalizeLayerEditor(img.editor);
       }
     }
+    const titleImages = cfg.screens?.title?.imageLayers;
+    if (titleImages) {
+      for (const img of titleImages) {
+        img.editor = normalizeLayerEditor(img.editor);
+      }
+    }
+    for (const screenId of SCREEN_IDS) {
+      for (const ent of entitiesForScreen(cfg, screenId)) {
+        ent.editor = normalizeLayerEditor(ent.editor);
+      }
+    }
     return cfg;
   }
 
@@ -2973,6 +2989,336 @@
     return rules.join("\n");
   }
 
+
+  function screenSupportsEntities(screenId) {
+    return resolveScreenId(screenId) === "title";
+  }
+
+  function entityLayerLayerId(entityId) {
+    return ENTITY_LAYER_PREFIX + entityId;
+  }
+
+  function parseEntityLayerId(layerId) {
+    if (!String(layerId || "").startsWith(ENTITY_LAYER_PREFIX)) return null;
+    return String(layerId).slice(ENTITY_LAYER_PREFIX.length);
+  }
+
+  function isSafeEntityId(id) {
+    return /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(String(id || ""));
+  }
+
+  function isSafeBehaviourId(id) {
+    return /^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(String(id || ""));
+  }
+
+  /** 内置 Transform 组件类型名（Inspector / getComponent） */
+  const COMPONENT_TYPE_TRANSFORM = "Transform";
+
+  /** behaviours：script 需 props.behaviourId；transform 不进数组（用 entity.rect） */
+  function normalizeBehaviour(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const type = trimStr(raw.type);
+    if (!type) return null;
+    // Transform 为内置组件，存盘在 entity.rect；若旧数据写在 behaviours 中则丢弃条目
+    if (type === "transform" || type === COMPONENT_TYPE_TRANSFORM) return null;
+    const props = raw.props && typeof raw.props === "object" ? Object.assign({}, raw.props) : {};
+    if (type === "script") {
+      const behaviourId = trimStr(props.behaviourId);
+      if (!isSafeBehaviourId(behaviourId)) return null;
+      const out = { type: "script", props: { behaviourId: behaviourId } };
+      const src = trimStr(props.src);
+      if (src && !src.includes("..") && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(src)) {
+        out.props.src = src.replace(/^\/+/, "");
+      }
+      return out;
+    }
+    return { type: type, props: props };
+  }
+
+  function extractTransformRectFromBehaviours(rawBehaviours, fallbackRect) {
+    let rect = fallbackRect;
+    if (!Array.isArray(rawBehaviours)) return rect;
+    for (const item of rawBehaviours) {
+      if (!item || typeof item !== "object") continue;
+      const type = trimStr(item.type);
+      if (type !== "transform" && type !== COMPONENT_TYPE_TRANSFORM) continue;
+      const props = item.props && typeof item.props === "object" ? item.props : item;
+      rect = normalizeRect(props.rect || props, rect);
+    }
+    return rect;
+  }
+
+  function normalizeEntity(raw, fallbackId) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    var id = trimStr(src.id) || trimStr(fallbackId);
+    if (!isSafeEntityId(id)) {
+      id = "ent_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+    }
+    const baseRect = normalizeRect(src.rect, { x: 100, y: 100, w: 160, h: 48 });
+    const rect = extractTransformRectFromBehaviours(src.behaviours, baseRect);
+    var behaviours = Array.isArray(src.behaviours)
+      ? src.behaviours.map(normalizeBehaviour).filter(Boolean).slice(0, 32)
+      : [];
+    return {
+      id: id,
+      name: trimStr(src.name) || "自定义图层",
+      rect: rect,
+      behaviours: behaviours,
+      editor: normalizeLayerEditor(src.editor),
+    };
+  }
+
+  /**
+   * Inspector / 文档用：Transform（必选）+ 可移除 behaviours。
+   * @returns {{ kind: string, type: string, removable: boolean, index?: number, behaviourId?: string, props?: object }[]}
+   */
+  function listEntityComponents(ent) {
+    const list = [
+      {
+        kind: "transform",
+        type: COMPONENT_TYPE_TRANSFORM,
+        removable: false,
+        rect: ent && ent.rect ? Object.assign({}, ent.rect) : { x: 0, y: 0, w: 100, h: 100 },
+      },
+    ];
+    const behs = Array.isArray(ent && ent.behaviours) ? ent.behaviours : [];
+    behs.forEach(function (b, index) {
+      if (!b) return;
+      list.push({
+        kind: "behaviour",
+        type: String(b.type || ""),
+        removable: true,
+        index: index,
+        behaviourId: b.type === "script" ? trimStr(b.props && b.props.behaviourId) : "",
+        props: b.props && typeof b.props === "object" ? Object.assign({}, b.props) : {},
+      });
+    });
+    return list;
+  }
+
+  function entitiesForScreen(cfg, screenId) {
+    const screen = getScreenData(cfg, resolveScreenId(screenId));
+    return Array.isArray(screen && screen.entities) ? screen.entities : [];
+  }
+
+  function ensureEntities(cfg) {
+    for (const screenId of SCREEN_IDS) {
+      const screen = getScreenData(cfg, screenId);
+      if (!screen) continue;
+      const rawList = Array.isArray(screen.entities) ? screen.entities : [];
+      const out = [];
+      const seen = new Set();
+      for (const item of rawList) {
+        if (out.length >= MAX_ENTITIES_PER_SCREEN) break;
+        const ent = normalizeEntity(item);
+        if (!ent || seen.has(ent.id)) continue;
+        seen.add(ent.id);
+        out.push(ent);
+      }
+      screen.entities = screenSupportsEntities(screenId) ? out : [];
+    }
+    return cfg;
+  }
+
+  function getEntities(ui, screenId) {
+    return entitiesForScreen(normalizeUi(ui), screenId);
+  }
+
+  function getEntity(ui, entityId, screenId) {
+    const key = trimStr(entityId);
+    if (!key) return null;
+    return getEntities(ui, screenId).find(function (e) { return e.id === key; }) || null;
+  }
+
+  function findEntityInCfg(cfg, entityId, screenId) {
+    const key = trimStr(entityId);
+    if (!key) return null;
+    return entitiesForScreen(cfg, screenId).find(function (e) { return e.id === key; }) || null;
+  }
+
+  function allocEntityId(cfg, screenId) {
+    const used = new Set(entitiesForScreen(cfg, screenId).map(function (e) { return e.id; }));
+    for (var i = 1; i < 10000; i++) {
+      var id = "ent_" + i;
+      if (!used.has(id)) return id;
+    }
+    return "ent_" + Date.now().toString(36);
+  }
+
+  function addEntity(ui, opts, screenId) {
+    const cfg = normalizeUi(ui);
+    const sid = resolveScreenId(screenId);
+    if (!screenSupportsEntities(sid)) return cfg;
+    const screen = getScreenData(cfg, sid);
+    if (!screen) return cfg;
+    if (!Array.isArray(screen.entities)) screen.entities = [];
+    if (screen.entities.length >= MAX_ENTITIES_PER_SCREEN) return cfg;
+    const id = isSafeEntityId(opts && opts.id) ? trimStr(opts.id) : allocEntityId(cfg, sid);
+    if (screen.entities.some(function (e) { return e.id === id; })) return cfg;
+    const ent = normalizeEntity({
+      id: id,
+      name: opts && opts.name,
+      rect: opts && opts.rect,
+      behaviours: opts && opts.behaviours,
+      editor: opts && opts.editor,
+    });
+    screen.entities.push(ent);
+    registerLayerInOrder(cfg, entityLayerLayerId(ent.id), sid);
+    return cfg;
+  }
+
+  function removeEntity(ui, entityId, screenId) {
+    const cfg = normalizeUi(ui);
+    const sid = resolveScreenId(screenId);
+    const screen = getScreenData(cfg, sid);
+    if (!screen || !Array.isArray(screen.entities)) return cfg;
+    const key = trimStr(entityId);
+    const before = screen.entities.length;
+    screen.entities = screen.entities.filter(function (e) { return e.id !== key; });
+    if (screen.entities.length === before) return cfg;
+    unregisterLayerFromOrder(cfg, entityLayerLayerId(key), sid);
+    return cfg;
+  }
+
+  function renameEntity(ui, entityId, name, screenId) {
+    const cfg = normalizeUi(ui);
+    const ent = findEntityInCfg(cfg, entityId, screenId);
+    if (!ent) return cfg;
+    ent.name = trimStr(name) || ent.name;
+    return cfg;
+  }
+
+  function setEntityBehaviours(ui, entityId, behaviours, screenId) {
+    const cfg = normalizeUi(ui);
+    const ent = findEntityInCfg(cfg, entityId, screenId);
+    if (!ent) return cfg;
+    const list = Array.isArray(behaviours) ? behaviours : [];
+    ent.behaviours = list.map(normalizeBehaviour).filter(Boolean).slice(0, 32);
+    return cfg;
+  }
+
+  function addEntityScriptBehaviour(ui, entityId, behaviourId, screenId) {
+    const cfg = normalizeUi(ui);
+    const ent = findEntityInCfg(cfg, entityId, screenId);
+    if (!ent) return cfg;
+    const id = trimStr(behaviourId);
+    if (!isSafeBehaviourId(id)) return cfg;
+    if (!Array.isArray(ent.behaviours)) ent.behaviours = [];
+    if (ent.behaviours.length >= 32) return cfg;
+    const dup = ent.behaviours.some(
+      (b) => b && b.type === "script" && trimStr(b.props && b.props.behaviourId) === id,
+    );
+    if (dup) return cfg;
+    const beh = normalizeBehaviour({ type: "script", props: { behaviourId: id } });
+    if (!beh) return cfg;
+    ent.behaviours.push(beh);
+    return cfg;
+  }
+
+  function removeEntityBehaviourAt(ui, entityId, index, screenId) {
+    const cfg = normalizeUi(ui);
+    const ent = findEntityInCfg(cfg, entityId, screenId);
+    if (!ent || !Array.isArray(ent.behaviours)) return cfg;
+    const i = Number(index);
+    if (!Number.isInteger(i) || i < 0 || i >= ent.behaviours.length) return cfg;
+    ent.behaviours.splice(i, 1);
+    return cfg;
+  }
+
+  function entityHasScriptBehaviour(ent) {
+    const list = Array.isArray(ent && ent.behaviours) ? ent.behaviours : [];
+    return list.some((b) => b && b.type === "script" && isSafeBehaviourId(b.props && b.props.behaviourId));
+  }
+
+  function getEntityRect(ui, entityId, screenId) {
+    const ent = getEntity(ui, entityId, screenId);
+    return ent ? Object.assign({}, ent.rect) : { x: 0, y: 0, w: 100, h: 100 };
+  }
+
+  function setEntityRect(ui, entityId, rect, screenId) {
+    const cfg = normalizeUi(ui);
+    const ent = findEntityInCfg(cfg, entityId, screenId);
+    if (!ent) return cfg;
+    ent.rect = normalizeRect(rect, ent.rect);
+    return cfg;
+  }
+
+  function ensureUiEntitiesHost(doc) {
+    if (!doc) return null;
+    var host = doc.getElementById(UI_ENTITIES_HOST_ID);
+    if (host) return host;
+    var parent = doc.getElementById("game-container") || doc.body;
+    if (!parent) return null;
+    host = doc.createElement("div");
+    host.id = UI_ENTITIES_HOST_ID;
+    host.className = "ui-entities-host";
+    parent.appendChild(host);
+    return host;
+  }
+
+  function buildEntityLayoutRules(cfg, screenId) {
+    if (!screenSupportsEntities(screenId)) return "";
+    var rules = [];
+    rules.push(
+      "#" + UI_ENTITIES_HOST_ID + " {\n" +
+      "  position: absolute !important;\n" +
+      "  inset: 0 !important;\n" +
+      "  pointer-events: none !important;\n" +
+      "  overflow: visible !important;\n" +
+      "}\n" +
+      "#" + UI_ENTITIES_HOST_ID + " .ui-entity {\n" +
+      "  position: absolute !important;\n" +
+      "  box-sizing: border-box !important;\n" +
+      "  pointer-events: none !important;\n" +
+      "  border: 1px dashed rgba(196, 168, 130, 0.55) !important;\n" +
+      "  background: rgba(196, 168, 130, 0.08) !important;\n" +
+      "}\n" +
+      "#" + UI_ENTITIES_HOST_ID + " .ui-entity[data-ui-interactive=\"1\"] {\n" +
+      "  pointer-events: auto !important;\n" +
+      "  cursor: pointer !important;\n" +
+      "}\n" +
+      "#" + UI_ENTITIES_HOST_ID + " .ui-entity[hidden] {\n" +
+      "  display: none !important;\n" +
+      "}"
+    );
+    entitiesForScreen(cfg, screenId).forEach(function (ent) {
+      var r = ent.rect || { x: 0, y: 0, w: 100, h: 100 };
+      var esc = String(ent.id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      var parts = [
+        "left: " + r.x + "px !important",
+        "top: " + r.y + "px !important",
+        "width: " + r.w + "px !important",
+        "height: " + r.h + "px !important",
+      ];
+      if (ent.editor && ent.editor.opacity < 1) {
+        parts.push("opacity: " + ent.editor.opacity + " !important");
+      }
+      if (entityHasScriptBehaviour(ent)) {
+        parts.push("pointer-events: auto !important");
+        parts.push("cursor: pointer !important");
+      }
+      rules.push(
+        "#" + UI_ENTITIES_HOST_ID + ' .ui-entity[data-entity-id="' + esc + '"] { ' + parts.join("; ") + "; }"
+      );
+    });
+    return rules.join("\n");
+  }
+
+  function renderUiEntities(doc, cfg, screenId) {
+    if (!doc || !screenSupportsEntities(screenId)) return;
+    var host = ensureUiEntitiesHost(doc);
+    if (!host) return;
+    host.innerHTML = "";
+    entitiesForScreen(cfg, screenId).forEach(function (ent) {
+      var el = doc.createElement("div");
+      el.className = "ui-entity";
+      el.dataset.entityId = ent.id;
+      el.setAttribute("data-ui-entity", "1");
+      el.setAttribute("aria-label", ent.name || ent.id);
+      if (ent.editor && ent.editor.visible === false) el.hidden = true;
+      host.appendChild(el);
+    });
+  }
 
   function imageLayerLayerId(imageId) {
     return `${IMAGE_LAYER_PREFIX}${imageId}`;
@@ -3781,7 +4127,8 @@
       const imageIds = (cfg.screens?.title?.imageLayers || [])
         .map((l) => imageLayerLayerId(l.id))
         .filter((id) => id !== systemBgId);
-      return [systemBgId, ...imageIds, "bg-layer", "title-header", "menu-panel", "title-footer"];
+      const entityIds = (cfg.screens?.title?.entities || []).map((e) => entityLayerLayerId(e.id));
+      return [systemBgId, ...imageIds, "bg-layer", "title-header", "menu-panel", "title-footer", ...entityIds];
     }
     const systemBgId = imageLayerLayerId(SYSTEM_BG_IMAGE_ID);
     const imageIds = (cfg.screens?.game?.imageLayers || [])
@@ -3894,6 +4241,11 @@
   }
 
   function layerZIndexSelector(layerId, cfg, screenId) {
+    const entityId = parseEntityLayerId(layerId);
+    if (entityId) {
+      const esc = entityId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      return "#" + UI_ENTITIES_HOST_ID + ' .ui-entity[data-entity-id="' + esc + '"]';
+    }
     const videoId = parseVideoLayerLayerId(layerId);
     if (videoId) {
       const esc = videoId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
@@ -4034,7 +4386,8 @@
       const imageIds = (cfg.screens?.title?.imageLayers || [])
         .filter((l) => trimStr(l.assetName) || isSystemBackgroundImageLayer(l))
         .map((l) => imageLayerLayerId(l.id));
-      return [...draggableComponentIdsForScreen(sid), ...imageIds];
+      const entityIds = (cfg.screens?.title?.entities || []).map((e) => entityLayerLayerId(e.id));
+      return [...draggableComponentIdsForScreen(sid), ...imageIds, ...entityIds];
     }
     if (sid === "save") {
       return [...draggableComponentIdsForScreen(sid)];
@@ -4075,6 +4428,8 @@
 
   function getLayerRect(ui, layerId, screenId) {
     if (layerId === "bg-layer") return getBgLayerRect(ui, screenId);
+    const entityId = parseEntityLayerId(layerId);
+    if (entityId) return getEntityRect(ui, entityId, screenId);
     const imageId = parseImageLayerLayerId(layerId);
     if (imageId) return getImageLayerRect(ui, imageId, screenId);
     const videoId = parseVideoLayerLayerId(layerId);
@@ -4090,6 +4445,8 @@
 
   function setLayerRect(ui, layerId, rect, screenId) {
     if (layerId === "bg-layer") return setBgLayerRect(ui, rect, screenId);
+    const entityId = parseEntityLayerId(layerId);
+    if (entityId) return setEntityRect(ui, entityId, rect, screenId);
     const imageId = parseImageLayerLayerId(layerId);
     if (imageId) return setImageLayerRect(ui, imageId, rect, screenId);
     const videoId = parseVideoLayerLayerId(layerId);
@@ -4104,6 +4461,11 @@
   }
 
   function getLayerLabel(ui, layerId, screenId) {
+    const entityId = parseEntityLayerId(layerId);
+    if (entityId) {
+      const ent = getEntity(ui, entityId, screenId);
+      return ent ? uiEditorText("layerPrefix.entity", { name: ent.name }) : layerId;
+    }
     const imageId = parseImageLayerLayerId(layerId);
     if (imageId) {
       const layer = getImageLayer(ui, imageId, screenId);
@@ -4136,7 +4498,8 @@
       parseSpriteLayerLayerId(layerId) ||
       parseSpriteSlotLayerId(layerId) ||
       parseImageLayerLayerId(layerId) ||
-      parseVideoLayerLayerId(layerId)
+      parseVideoLayerLayerId(layerId) ||
+      parseEntityLayerId(layerId)
     ) {
       return false;
     }
@@ -4145,6 +4508,7 @@
 
   function isUserLayer(layerId, screenId) {
     if (isSystemBackgroundImageLayerId(layerId)) return false;
+    if (parseEntityLayerId(layerId)) return screenSupportsEntities(screenId);
     if (!screenUsesGameRuntime(screenId)) {
       return !!parseImageLayerLayerId(layerId);
     }
@@ -4157,6 +4521,10 @@
   }
 
   function getLayerEditorTarget(cfg, layerId, screenId) {
+    const entityId = parseEntityLayerId(layerId);
+    if (entityId) {
+      return findEntityInCfg(cfg, entityId, screenId) || null;
+    }
     const imageId = parseImageLayerLayerId(layerId);
     if (imageId) {
       return findImageLayerInCfg(cfg, imageId, screenId) || null;
@@ -4201,6 +4569,7 @@
   }
 
   function getLayerDomId(layerId, screenId) {
+    if (parseEntityLayerId(layerId)) return null;
     if (parseSpriteLayerLayerId(layerId) || parseSpriteSlotLayerId(layerId) || parseImageLayerLayerId(layerId)) return null;
     const map = {
       "bg-layer": "bg-layer",
@@ -4395,6 +4764,7 @@
         },
         title: {
           imageLayers: [],
+          entities: [],
           layerOrder: [],
           runtimeCopy: buildDefaultRuntimeCopyMap(TITLE_RUNTIME_COPY_BY_LOCALE),
           components: titleComponents,
@@ -5132,6 +5502,7 @@
     ensureSpriteLayers(merged);
     ensureImageLayers(merged);
     ensureVideoLayers(merged);
+    ensureEntities(merged);
     ensureInternalLayers(merged);
     ensureTextReveal(merged);
     ensureSaveRuntimeCopy(merged);
@@ -5191,7 +5562,8 @@
     return !!(
       parseImageLayerLayerId(layerId) ||
       parseSpriteLayerLayerId(layerId) ||
-      parseSpriteSlotLayerId(layerId)
+      parseSpriteSlotLayerId(layerId) ||
+      parseEntityLayerId(layerId)
     );
   }
 
@@ -6122,6 +6494,20 @@ ${rot ? `  ${rot}\n` : ""}}`);
     if (!screenUsesGameRuntime(screenId)) {
       if (resolveScreenId(screenId) === "title") {
         appendImageLayerEditorRules(cfg, screenId, rules);
+        for (const ent of entitiesForScreen(cfg, screenId)) {
+          const ed = ent.editor;
+          if (!ed) continue;
+          const parts = [];
+          if (ed.opacity < 1) parts.push("opacity: " + ed.opacity + " !important");
+          if (ed.visible === false) {
+            parts.push("visibility: hidden !important", "pointer-events: none !important");
+          }
+          if (!parts.length) continue;
+          const esc = String(ent.id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+          rules.push(
+            "#" + UI_ENTITIES_HOST_ID + ' .ui-entity[data-entity-id="' + esc + '"] { ' + parts.join("; ") + "; }",
+          );
+        }
       }
       return rules.join("\n");
     }
@@ -6219,6 +6605,7 @@ ${sid === "settings" ? buildSettingsButtonHoverRules(cfg) : ""}
 ${sid === "game" ? buildVideoLayerLayoutRules(cfg) : ""}
 ${buildLayerZIndexRules(cfg, sid)}
 ${buildLayerEditorRules(cfg, sid)}
+${buildEntityLayoutRules(cfg, sid)}
 `.trim();
   }
 
@@ -6469,6 +6856,7 @@ ${buildLayerEditorRules(cfg, sid)}
     applyCanvasScale(doc, cfg);
     if (resolveScreenId(screenId) === "title") {
       renderScreenImageLayers(doc, cfg, screenId, imageResolver);
+      renderUiEntities(doc, cfg, screenId);
     }
 
     for (const componentId of internalLayerComponentIdsForScreen(screenId)) {
@@ -6567,6 +6955,9 @@ ${buildLayerEditorRules(cfg, sid)}
     SPRITE_SLOT_PREFIX,
     SPRITE_LAYER_PREFIX,
     IMAGE_LAYER_PREFIX,
+    ENTITY_LAYER_PREFIX,
+    UI_ENTITIES_HOST_ID,
+    MAX_ENTITIES_PER_SCREEN,
     SYSTEM_BG_IMAGE_ID,
     SNAP_THRESHOLD,
     MIN_RECT_SIZE,
@@ -6717,6 +7108,26 @@ ${buildLayerEditorRules(cfg, sid)}
     setImageLayerFit,
     imageLayerLayerId,
     parseImageLayerLayerId,
+    screenSupportsEntities,
+    entityLayerLayerId,
+    parseEntityLayerId,
+    normalizeEntity,
+    normalizeBehaviour,
+    getEntities,
+    getEntity,
+    addEntity,
+    removeEntity,
+    renameEntity,
+    setEntityBehaviours,
+    addEntityScriptBehaviour,
+    removeEntityBehaviourAt,
+    entityHasScriptBehaviour,
+    isSafeBehaviourId,
+    COMPONENT_TYPE_TRANSFORM,
+    listEntityComponents,
+    getEntityRect,
+    setEntityRect,
+    renderUiEntities,
     VIDEO_LAYER_PREFIX,
     DEFAULT_VIDEO_LAYER_ID,
     MAX_VIDEO_LAYERS,

@@ -79,6 +79,19 @@ function summarizeToolResult(name, result) {
         out.totalLines = result.totalLines;
       }
       break;
+    case "read_skill":
+      if (result.id) out.id = result.id;
+      if (result.file) out.file = result.file;
+      if (result.title) out.title = result.title;
+      if (result.partial) {
+        out.partial = true;
+        out.startLine = result.startLine;
+        out.endLine = result.endLine;
+        out.totalLines = result.totalLines;
+      } else if (result.totalLines != null) {
+        out.totalLines = result.totalLines;
+      }
+      break;
     case "search_project_text":
     case "search_studio_text":
       if (result.query) out.query = result.query;
@@ -175,6 +188,7 @@ function isLargeResultTool(name) {
   return (
     name === "read_project_file" ||
     name === "read_studio_file" ||
+    name === "read_skill" ||
     name === "read_project_rule" ||
     name === "search_project_text" ||
     name === "search_studio_text" ||

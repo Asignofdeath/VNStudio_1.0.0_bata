@@ -70,7 +70,7 @@
   function showGameNotFound() {
     notFound = true;
     document.querySelector(".vn-hub-main").innerHTML =
-      `<p style="color:#8a9aaa;padding:20px">${t("hub.messages.gameNotFound")}</p>`;
+      `<p class="vn-hub-error">${t("hub.messages.gameNotFound")}</p>`;
     document.title = t("hub.defaultTitle");
   }
 
@@ -97,7 +97,10 @@
     } catch {
       /* ignore */
     }
-    const ok = confirm(t("hub.messages.spineLicenseConfirm"));
+    const ok = await VNDialog.confirm({
+      title: t("hub.messages.spineLicenseTitle"),
+      body: t("hub.messages.spineLicenseConfirm"),
+    });
     if (!ok) return false;
     try {
       localStorage.setItem(spineLicenseStorageKey(), "1");

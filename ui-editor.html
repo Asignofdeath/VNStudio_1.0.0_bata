@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <title data-studio-key="uiEditor.documentTitle">界面</title>
-  <link rel="stylesheet" href="css/studio.css">
-  <link rel="stylesheet" href="css/ui-editor.css?v=28">
-  <link rel="stylesheet" href="css/studio-module-tabs.css?v=1">
+  <link rel="stylesheet"href="css/studio.css?v=9d72f3c6">
+  <link rel="stylesheet"href="css/ui-editor.css?v=5e26c834">
+  <link rel="stylesheet"href="css/studio-module-tabs.css?v=75e1a5e2">
 </head>
 <body>
   <div class="ue-app">
@@ -27,8 +28,8 @@
       </div>
     </header>
 
-    <main class="ue-main ue-main--3col">
-      <aside class="ue-side ue-side--layers">
+    <main class="ue-main ue-main--3col" id="ue-main">
+      <aside class="ue-side ue-side--layers" id="ue-side-layers">
         <div class="ue-side-head ue-side-head--row">
           <span data-studio-key="uiEditor.side.layers">图层</span>
           <div class="ue-layer-tools">
@@ -43,6 +44,7 @@
           <button type="button" class="ue-layer-new-action" data-action="add-sprite-layer" data-studio-key="uiEditor.layerActions.addSpriteLayer">立绘</button>
           <button type="button" class="ue-layer-new-action" data-action="add-image-layer" data-studio-key="uiEditor.layerActions.addImageLayer">图片</button>
           <button type="button" class="ue-layer-new-action" data-action="add-video-layer" data-studio-key="uiEditor.layerActions.addVideoLayer">视频</button>
+          <button type="button" class="ue-layer-new-action" data-action="add-entity" data-studio-key="uiEditor.layerActions.addEntity">自定义图层</button>
         </div>
 
         <div class="ue-side-section">
@@ -57,6 +59,8 @@
 
         <p class="ue-status" id="status-line"></p>
       </aside>
+
+      <div class="ue-col-resizer" id="ue-resize-left" data-resize="left" title="Drag to resize"></div>
 
       <section class="ue-canvas-panel">
         <div class="ue-canvas-toolbar">
@@ -109,7 +113,9 @@
         </div>
       </section>
 
-      <aside class="ue-side ue-side--props">
+      <div class="ue-col-resizer" id="ue-resize-right" data-resize="right" title="Drag to resize"></div>
+
+      <aside class="ue-side ue-side--props" id="ue-side-props">
         <div class="ue-side-head" data-studio-key="uiEditor.side.props">属性</div>
         <div class="ue-prop-scroll" id="prop-content"></div>
       </aside>
@@ -125,23 +131,25 @@
         <button type="button" class="ue-ctx-action" data-action="add-sprite-layer" data-studio-key="uiEditor.layerActions.addSpriteLayer">立绘</button>
         <button type="button" class="ue-ctx-action" data-action="add-image-layer" data-studio-key="uiEditor.layerActions.addImageLayer">图片</button>
         <button type="button" class="ue-ctx-action" data-action="add-video-layer" data-studio-key="uiEditor.layerActions.addVideoLayer">视频</button>
+        <button type="button" class="ue-ctx-action" data-action="add-entity" data-studio-key="uiEditor.layerActions.addEntity">自定义图层</button>
       </div>
     </div>
   </div>
 
-  <script src="js/games-registry.js"></script>
-  <script src="js/game-store.js"></script>
-  <script src="js/project-loader.js"></script>
-  <script src="js/locales/locales-bundle.js?v=31"></script>
-  <script src="js/studio-locale.js?v=2"></script>
-  <script src="js/studio-module-tabs.js?v=1"></script>
-  <script src="js/resource-core.js"></script>
-  <script src="js/vendor/spine-3.8/spine-webgl.js"></script>
-  <script src="js/spine-core.js"></script>
-  <script src="js/spine-runtime.js"></script>
-  <script src="js/ui-core.js?v=8"></script>
-  <script src="js/extension-core.js"></script>
-  <script src="js/writing-return.js?v=5"></script>
-  <script src="js/ui-editor.js?v=46"></script>
+  <script src="js/games-registry.js?v=106336c3"></script>
+  <script src="js/game-store.js?v=9d1ee422"></script>
+  <script src="js/project-loader.js?v=6ba16655"></script>
+  <script src="js/locales/locales-bundle.js?v=8fc26f22"></script>
+  <script src="js/studio-locale.js?v=d64f914f"></script>
+  <script src="js/studio-module-tabs.js?v=7e068d63"></script>
+  <script src="js/resource-core.js?v=8ebad72d"></script>
+  <script src="js/vendor/spine-3.8/spine-webgl.js?v=8d85cf65"></script>
+  <script src="js/spine-core.js?v=e6e1a654"></script>
+  <script src="js/spine-runtime.js?v=493f8057"></script>
+  <script src="js/ui-behaviour.js?v=28745b56"></script>
+  <script src="js/ui-core.js?v=2c9d7d90"></script>
+  <script src="js/extension-core.js?v=5a193d73"></script>
+  <script src="js/writing-return.js?v=d70233cb"></script>
+  <script src="js/ui-editor.js?v=a03e600d"></script>
 </body>
 </html>

@@ -97,6 +97,16 @@ function summarizeToolArgs(name, args) {
 
     }
 
+    if (name === "read_skill") {
+      const id = p.name || p.id || "";
+      if (p.offset != null || p.limit != null) {
+        const off = p.offset != null ? p.offset : 1;
+        const lim = p.limit != null ? `+${p.limit}` : "";
+        return id ? `${id} @${off}${lim}` : "";
+      }
+      return id;
+    }
+
     if (
 
       name === "read_project_file" ||
@@ -399,17 +409,25 @@ function buildChatContext({ folder, messages, context = {}, chatId = "" }) {
   const effectiveToolMode = resolveEffectiveToolMode(chatMode, sessionPlan);
   const tools = getToolDefinitionsForMode(chatMode, { effectiveMode: effectiveToolMode });
 
+  let history = sanitizeClientMessages(messages);
+  if (!history.length) throw new Error("messages 不能为空");
+
+  let userMessageForWarm = "";
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i]?.role === "user" && history[i].content) {
+      userMessageForWarm = history[i].content;
+      break;
+    }
+  }
+
   const promptContext = {
     ...context,
     mode: chatMode,
     plan: sessionPlan,
     planPhase: sessionPlan?.phase || "planning",
+    userMessage: userMessageForWarm,
   };
   const systemPrompt = buildSystemPrompt({ folder: relFolder, context: promptContext });
-
-  let history = sanitizeClientMessages(messages);
-
-  if (!history.length) throw new Error("messages 不能为空");
 
   if (id) {
     try {

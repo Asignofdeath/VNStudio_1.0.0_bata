@@ -1,5 +1,5 @@
 /**
- * AI system prompt 组装 — 加载 docs/ai Skills 与当前项目上下文。
+ * AI system prompt 组装 — Skills（manifest + Core/Catalog/Warm）与当前项目上下文。
  */
 const fs = require("fs");
 const path = require("path");
@@ -14,29 +14,13 @@ const { buildExtensionsSummary } = require("./validate-extensions.js");
 
 const STUDIO_ROOT = path.resolve(__dirname, "..");
 const SKILLS_DIR = path.join(STUDIO_ROOT, "docs", "ai");
+const SKILLS_MANIFEST_PATH = path.join(SKILLS_DIR, "skills.json");
 
-/** Skills 文件加载顺序（README 为索引，不注入模型）；terminology 置首以确立领域定位 */
-const SKILL_FILES = [
-  "terminology.md",
-  "project-layout.md",
-  "script-dsl.md",
-  "script-ir.md",
-  "script-locale.md",
-  "flow-ir.md",
-  "ui-and-play.md",
-  "play-ui.md",
-  "extensions.md",
-  "playbooks.md",
-  "forbidden.md",
-];
+/** @type {{ version: number, maxWarm: number, skills: object[] } | null} */
+let cachedManifest = null;
 
-/** Ask 模式不注入含写操作流程的 playbooks，避免与只读约束冲突 */
-const ASK_SKILL_FILES = SKILL_FILES.filter((name) => name !== "playbooks.md");
-
-/** Plan 规划阶段与 Ask 相同，不注入 playbooks */
-const PLAN_SKILL_FILES = ASK_SKILL_FILES;
-
-const cachedSkillsTextByMode = { ask: null, agent: null, plan: null };
+/** profile → 已注入正文缓存（不含 Warm） */
+const cachedInjectedByProfile = { ask: null, agent: null, plan: null };
 
 /** Studio 界面语言（与 js/studio-locale.js 的 SUPPORTED_LOCALES 对齐） */
 const SUPPORTED_STUDIO_LOCALES = ["zh", "en", "ja"];
@@ -45,6 +29,42 @@ const STUDIO_LOCALE_LABELS = {
   en: "English",
   ja: "日本語",
 };
+
+/** 预热：用户话术 / 上下文 → skill id（按优先级；已注入的会跳过） */
+const WARM_HINTS = [
+  {
+    ids: ["script-ir"],
+    test: (ctx, text) =>
+      !!(ctx.scriptName || /script|剧本|台词|章|场景|patch_script|dsl/i.test(text) ||
+        /script/i.test(String(ctx.editor || ""))),
+  },
+  {
+    ids: ["script-locale"],
+    test: (_ctx, text) => /译本|翻译|locale|\.lan\b|多语言|i18n|lan\.txt/i.test(text),
+  },
+  {
+    ids: ["flow-ir"],
+    test: (_ctx, text) => /导图|flow|分支|跳转|结局|故事链|patch_flow|连线/i.test(text),
+  },
+  {
+    ids: ["play-ui", "extensions"],
+    test: (_ctx, text) =>
+      /玩法|minigame|小游戏|扩展|UIKit|playScreens|play\/|validate_extensions/i.test(text) ||
+      /\bplay\b/i.test(text),
+  },
+  {
+    ids: ["ui-entities"],
+    test: (_ctx, text) => /entities|自定义图层|behaviour|UI Behaviour|VNUiBehaviour/i.test(text),
+  },
+  {
+    ids: ["ui-and-play"],
+    test: (_ctx, text) => /界面主题|ui\.json|对话框|theme\.colors|components\./i.test(text),
+  },
+  {
+    ids: ["script-dsl"],
+    test: (_ctx, text) => /新建.*章|手写.*剧本|script-dsl|指令语法|commands\.zh/i.test(text),
+  },
+];
 
 /**
  * 解析用户当前 Studio 界面语言；客户端通过 context.studioLocale 传入。
@@ -72,29 +92,282 @@ function formatUserLanguageRule(context = {}) {
   return `Communicate with the user in ${label}. Keep code snippets, paths, filenames, script command tags, and variable names unchanged.`;
 }
 
-/**
- * 加载 Skills 文档正文。
- * @param {"ask"|"agent"|"plan"} [mode]
- */
-function loadSkillDocs(mode = "agent") {
-  const key = mode === "ask" ? "ask" : mode === "plan" ? "plan" : "agent";
-  if (cachedSkillsTextByMode[key]) return cachedSkillsTextByMode[key];
+function resolvePromptMode(context = {}) {
+  if (context.mode === "ask") return "ask";
+  if (context.mode === "plan") return "plan";
+  return "agent";
+}
 
-  const files = key === "agent" ? SKILL_FILES : key === "plan" ? PLAN_SKILL_FILES : ASK_SKILL_FILES;
+/**
+ * Skills 注入档位：Plan 执行阶段与 Agent 相同（含剧本三件套 + playbooks）。
+ * @returns {"ask"|"agent"|"plan"}
+ */
+function resolveSkillProfile(mode, context = {}) {
+  if (mode === "plan") {
+    const phase = context.planPhase || context.plan?.phase || "planning";
+    if (phase === "executing") return "agent";
+    return "plan";
+  }
+  if (mode === "ask") return "ask";
+  return "agent";
+}
+
+function loadSkillsManifest() {
+  if (cachedManifest) return cachedManifest;
+  const raw = fs.readFileSync(SKILLS_MANIFEST_PATH, "utf8");
+  const data = JSON.parse(raw);
+  const skills = Array.isArray(data.skills) ? data.skills : [];
+  cachedManifest = {
+    version: Number(data.version) || 1,
+    maxWarm: Math.min(4, Math.max(0, Number(data.maxWarm) || 2)),
+    skills: skills
+      .filter((s) => s && s.id && s.file)
+      .map((s) => ({
+        id: String(s.id).trim(),
+        file: String(s.file).trim(),
+        title: String(s.title || s.id).trim(),
+        summary: String(s.summary || "").trim(),
+        modes: Array.isArray(s.modes) ? s.modes.map(String) : ["ask", "agent", "plan"],
+        when: Array.isArray(s.when) ? s.when.map(String) : [],
+        alwaysApply: !!s.alwaysApply,
+        defaultInject: Array.isArray(s.defaultInject) ? s.defaultInject.map(String) : [],
+      })),
+  };
+  return cachedManifest;
+}
+
+/** 测试/热更新时可清缓存 */
+function clearSkillsCache() {
+  cachedManifest = null;
+  cachedInjectedByProfile.ask = null;
+  cachedInjectedByProfile.agent = null;
+  cachedInjectedByProfile.plan = null;
+}
+
+function getSkillById(id) {
+  const want = String(id || "").trim();
+  if (!want) return null;
+  const { skills } = loadSkillsManifest();
+  return (
+    skills.find((s) => s.id === want) ||
+    skills.find((s) => s.file === want || s.file === `${want}.md`) ||
+    null
+  );
+}
+
+function readSkillFileText(skill) {
+  const file = path.join(SKILLS_DIR, skill.file);
+  if (!fs.existsSync(file)) {
+    throw new Error(`Skill 文件不存在: ${skill.file}`);
+  }
+  return fs.readFileSync(file, "utf8").trim();
+}
+
+/**
+ * 按需读取 Skill 全文（供 read_skill tool）。
+ * @param {string} name id 或文件名
+ * @param {{ offset?: number, limit?: number }} [options] 按行分段（1-based）
+ */
+function readSkillById(name, options = {}) {
+  const skill = getSkillById(name);
+  if (!skill) {
+    const { skills } = loadSkillsManifest();
+    return {
+      ok: false,
+      error: `未知 skill: ${name}`,
+      available: skills.map((s) => s.id),
+    };
+  }
+  const text = readSkillFileText(skill);
+  const lines = text.split(/\r?\n/);
+  const totalLines = lines.length;
+  const hasRange = options.offset != null || options.limit != null;
+  if (!hasRange) {
+    return {
+      ok: true,
+      id: skill.id,
+      file: `docs/ai/${skill.file}`,
+      title: skill.title,
+      content: text,
+      totalLines,
+    };
+  }
+  const start = Math.max(1, Math.floor(Number(options.offset) || 1));
+  const lim = Math.min(500, Math.max(1, Math.floor(Number(options.limit) || 200)));
+  const slice = lines.slice(start - 1, start - 1 + lim);
+  const numbered = slice.map((line, i) => `${start + i}|${line}`).join("\n");
+  return {
+    ok: true,
+    id: skill.id,
+    file: `docs/ai/${skill.file}`,
+    title: skill.title,
+    content: numbered,
+    partial: true,
+    startLine: start,
+    endLine: start + slice.length - 1,
+    totalLines,
+  };
+}
+
+function listSkillsCatalog() {
+  return loadSkillsManifest().skills.map((s) => ({
+    id: s.id,
+    file: s.file,
+    title: s.title,
+    summary: s.summary,
+    modes: s.modes,
+    when: s.when,
+    alwaysApply: s.alwaysApply,
+    defaultInject: s.defaultInject,
+  }));
+}
+
+function shouldInjectSkill(skill, profile) {
+  if (skill.alwaysApply && skill.modes.includes(profile)) return true;
+  if (skill.defaultInject.includes(profile)) return true;
+  // plan 规划档：与 ask 相同的 always/default（manifest 里 plan 与 ask 对齐的 always）
+  if (profile === "plan") {
+    if (skill.alwaysApply && skill.modes.includes("plan")) return true;
+    if (skill.defaultInject.includes("plan") || skill.defaultInject.includes("ask")) {
+      return skill.modes.includes("plan") || skill.modes.includes("ask");
+    }
+  }
+  return false;
+}
+
+function formatSkillBody(skill, text) {
+  return `## ${skill.file} (\`${skill.id}\`)\n\n${text}`;
+}
+
+/**
+ * 构建某 profile 下默认注入的 Skills 正文（缓存）。
+ */
+function buildDefaultInjectedSkills(profile) {
+  const key = profile === "ask" ? "ask" : profile === "plan" ? "plan" : "agent";
+  if (cachedInjectedByProfile[key]) return cachedInjectedByProfile[key];
+
+  const { skills } = loadSkillsManifest();
   const parts = [];
-  for (const name of files) {
-    const file = path.join(SKILLS_DIR, name);
-    if (!fs.existsSync(file)) continue;
-    const text = fs.readFileSync(file, "utf8").trim();
-    if (text) parts.push(`## ${name}\n\n${text}`);
+  const injectedIds = [];
+  for (const skill of skills) {
+    if (!shouldInjectSkill(skill, key)) continue;
+    try {
+      const text = readSkillFileText(skill);
+      if (!text) continue;
+      parts.push(formatSkillBody(skill, text));
+      injectedIds.push(skill.id);
+    } catch {
+      /* 缺文件则跳过 */
+    }
   }
   if (key === "ask" || key === "plan") {
     parts.push(
-      "## playbooks.md（只读模式未加载）\n\n该文件描述写回/编译等 Agent 操作流程；当前为只读/规划阶段，请勿执行其中写操作步骤。",
+      "## playbooks.md（只读/规划阶段未默认加载）\n\n写回与编译流程见 skill `playbooks`；需要了解步骤时用 `read_skill({ name: \"playbooks\" })`。当前勿执行写操作。",
     );
   }
-  cachedSkillsTextByMode[key] = parts.join("\n\n---\n\n");
-  return cachedSkillsTextByMode[key];
+  const block = parts.join("\n\n---\n\n");
+  cachedInjectedByProfile[key] = { block, injectedIds };
+  return cachedInjectedByProfile[key];
+}
+
+function formatSkillsCatalogBlock(profile, injectedIds) {
+  const { skills } = loadSkillsManifest();
+  const injected = new Set(injectedIds || []);
+  const lines = [
+    "## Skills 目录（按需 `read_skill`）",
+    "",
+    "下列文档**未全部注入**。处理对应领域前：若本轮未预热该篇，先调用 `read_skill({ name: \"<id>\" })`。",
+    "",
+    "| id | 标题 | 说明 | 本轮 |",
+    "|----|------|------|------|",
+  ];
+  for (const s of skills) {
+    if (!s.modes.includes(profile) && profile === "agent" && !s.modes.includes("agent")) continue;
+    const status = injected.has(s.id) ? "已注入" : "按需";
+    const summary = s.summary.length > 40 ? `${s.summary.slice(0, 40)}…` : s.summary;
+    lines.push(`| \`${s.id}\` | ${s.title} | ${summary} | ${status} |`);
+  }
+  lines.push("");
+  return lines.join("\n");
+}
+
+/**
+ * 根据编辑器上下文与用户话术选择预热 skill（不含已默认注入的）。
+ * @returns {string[]} skill ids
+ */
+function selectWarmSkillIds(context = {}, profile, injectedIds = []) {
+  const { maxWarm, skills } = loadSkillsManifest();
+  if (maxWarm <= 0) return [];
+  const injected = new Set(injectedIds);
+  const byId = new Map(skills.map((s) => [s.id, s]));
+  const text = [
+    String(context.userMessage || ""),
+    String(context.selection || ""),
+    String(context.scriptName || ""),
+    String(context.editor || ""),
+  ].join("\n");
+
+  const out = [];
+  for (const hint of WARM_HINTS) {
+    if (out.length >= maxWarm) break;
+    if (!hint.test(context, text)) continue;
+    for (const id of hint.ids) {
+      if (out.length >= maxWarm) break;
+      if (injected.has(id) || out.includes(id)) continue;
+      const skill = byId.get(id);
+      if (!skill) continue;
+      if (!skill.modes.includes(profile) && profile !== "agent") {
+        if (!skill.modes.includes("ask") && !skill.modes.includes("plan")) continue;
+      }
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+function buildWarmSkillsBlock(warmIds) {
+  if (!warmIds.length) return { block: "", warmedIds: [] };
+  const parts = [];
+  const warmedIds = [];
+  for (const id of warmIds) {
+    const skill = getSkillById(id);
+    if (!skill) continue;
+    try {
+      const text = readSkillFileText(skill);
+      if (!text) continue;
+      parts.push(formatSkillBody(skill, text));
+      warmedIds.push(skill.id);
+    } catch {
+      /* skip */
+    }
+  }
+  if (!parts.length) return { block: "", warmedIds: [] };
+  const block = `## 本轮预热 Skills\n\n系统根据当前上下文预载以下文档（仍可用 \`read_skill\` 读其它篇）：\n\n${parts.join("\n\n---\n\n")}`;
+  return { block, warmedIds };
+}
+
+/**
+ * 组装 Skills 知识库：默认注入 + 目录；Warm 单独返回以便放入动态层。
+ * @deprecated 名称保留：返回默认注入正文（兼容旧调用）
+ */
+function loadSkillDocs(mode = "agent") {
+  const profile = mode === "ask" ? "ask" : mode === "plan" ? "plan" : "agent";
+  return buildDefaultInjectedSkills(profile).block;
+}
+
+function buildSkillsPromptParts(profile, context = {}) {
+  const { block, injectedIds } = buildDefaultInjectedSkills(profile);
+  const catalog = formatSkillsCatalogBlock(profile, injectedIds);
+  const warmIds = selectWarmSkillIds(context, profile, injectedIds);
+  const warm = buildWarmSkillsBlock(warmIds);
+  const allInjected = [...injectedIds, ...warm.warmedIds];
+  return {
+    staticSkills: `${block}\n\n${catalog}`,
+    warmBlock: warm.block,
+    injectedIds: allInjected,
+    defaultInjectedIds: injectedIds,
+    warmedIds: warm.warmedIds,
+  };
 }
 
 /** 轻量项目摘要，避免模型盲写资源名 */
@@ -119,7 +392,6 @@ function _getProjectFingerprint(gameRoot, folder) {
       /* 文件不存在，跳过 */
     }
   }
-  // 脚本目录的修改时间（新建/删除脚本会影响）
   try {
     const scriptDir = path.join(gameRoot, "文本");
     const stat = fs.statSync(scriptDir);
@@ -133,7 +405,6 @@ function _getProjectFingerprint(gameRoot, folder) {
 function buildProjectSummary(folder) {
   const gameRoot = resolveProjectDir(folder);
 
-  // 缓存命中检查
   const fingerprint = _getProjectFingerprint(gameRoot, folder);
   const cached = _projectSummaryCache.get(folder);
   if (cached && cached.fingerprint === fingerprint) {
@@ -230,12 +501,6 @@ function formatContextBlock(context = {}) {
   return lines.join("\n");
 }
 
-function resolvePromptMode(context = {}) {
-  if (context.mode === "ask") return "ask";
-  if (context.mode === "plan") return "plan";
-  return "agent";
-}
-
 /** 构建 Plan 模式当前规划摘要块（注入 system prompt） */
 function formatPlanStateBlock(context = {}) {
   const plan = context.plan;
@@ -267,7 +532,7 @@ function formatModeBlock(mode, context = {}) {
 
 **你现在处于 Ask 只读模式。这是硬性约束，优先级高于下文一切「修改项目」相关说明。**
 
-- 你**只能**调用只读 tool：列出/读取项目文件、搜索文本、校验剧本（不写入）、查阅流程摘要与项目规则、只读查看 Studio 源码等。
+- 你**只能**调用只读 tool：列出/读取项目文件、搜索文本、校验剧本（不写入）、查阅流程摘要与项目规则、\`read_skill\` 查阅 Skills、只读查看 Studio 源码等。
 - 你**绝对不能**调用任何会改动项目的 tool，包括但不限于：\`write_project_file\`、\`search_replace_in_project_file\`、\`delete_project_file\`、\`rename_project_file\`、\`delete_project_directory\`、\`move_project_directory\`、\`create_script\`、\`rename_script\`、\`delete_script\`、\`compile_script\`、\`compile_all_scripts\`、\`write_project_rule\`、\`delete_project_rule\`。这些 tool 在本模式下已从 API 移除。
 - 若用户要求改剧本、写文件、编译、创建章节、保存规则等，你必须明确回复：**「当前为 Ask 只读模式，我无法修改项目；请切换到 Agent 模式。」** 之后可以给出纯文字修改建议或草稿，但**不要**调用写操作 tool。
 - 不要用「我来帮你写入」「正在保存」等暗示已修改项目的表述。`;
@@ -287,7 +552,7 @@ function formatModeBlock(mode, context = {}) {
 
 **你正在与用户协作编写实现计划。规划完成前不得修改项目。**
 
-- 你**只能**调用只读 tool 查阅项目；**禁止**任何写操作（与 Ask 相同）。
+- 你**只能**调用只读 tool 查阅项目与 \`read_skill\`；**禁止**任何写操作（与 Ask 相同）。
 - 每轮回复须包含：
   1. **【规划文档】** — 用 Markdown 输出完整规划（背景、范围、方案、风险；每次全量更新）
   2. **步骤清单** — 在回复末尾附 \`\`\`json 代码块，格式：
@@ -314,7 +579,7 @@ function buildHardRulesBlock(folder, mode, context = {}) {
 
 1. 本轮对话**仅查阅**：不要臆造路径；查阅范围限于 \`GameProject/${folder}/\`。
 2. Studio 引擎/编辑器源码用 \`list_studio_files\` / \`read_studio_file\`（只读）与 \`search_studio_text\`（可 glob、files/count 模式）；禁止修改 Studio 文件。
-3. 查引用、关键词用 \`search_project_text\` 或 \`search_studio_text\`（outputMode: content/files/count；glob 过滤文件名）定位行号，再用 \`read_project_file\` / \`read_studio_file\` 精读；读剧本用 \`read_script_ir\`。
+3. **Skills**：目录见下方；未注入篇用 \`read_skill({ name })\`（id 如 \`flow-ir\`、\`script-locale\`）。查引用用 \`search_project_text\` / \`search_studio_text\`，读剧本用 \`read_script_ir\`。
 4. 可用 \`validate_script\` **只作语法检查**，校验后不要将修改写回磁盘。
 5. 引用资源前用 \`read_project_summary\` 或 \`read_project_file\` 确认名称存在。
 6. 项目约定用 \`list_project_rules\` / \`read_project_rule\` 读取；**禁止** \`write_project_rule\` / \`delete_project_rule\`。
@@ -329,35 +594,51 @@ function buildHardRulesBlock(folder, mode, context = {}) {
 
 1. **修改**游戏内容仅限 \`GameProject/${folder}/\`，使用 \`*_project_*\` tools；不要臆造路径。
 2. **查阅** Studio 引擎/编辑器源码用 \`list_studio_files\` / \`read_studio_file\` / \`search_studio_text\`（只读）；**禁止**修改 Studio 源码，也不要让用户去改 Studio 文件。
-3. **剧本分场景操作**（见 [script-ir.md](./script-ir.md)）：
+3. **Skills**：剧本 DSL/IR 与 playbooks 通常已默认注入；导图/译本/玩法/扩展等见目录。处理**未注入**领域前先 \`read_skill({ name })\`（或依赖本轮预热块）。
+4. **剧本分场景操作**（见 script-ir）：
    - **新建整章 / 大段铺量（手写 DSL）**：先 \`validate_script({ scriptName, text })\` 干跑校验（不写盘），通过后再 \`create_script\` → \`compile_script\`；**禁止**先 \`create_script\` 再靠校验纠错。或在已有章用**一次** \`patch_script\`（\`ops\` 含多个 \`insert_step\`），**禁止**为每个 step 单独调 \`patch_script\`。
    - **修改已有内容**（改台词、插删单条指令）：\`read_script_ir\` → \`patch_script\`；不要对 \`文本/*.script.txt\` 用 \`search_replace_in_project_file\`（除非用户明确要求文本级操作）。
    - 含选择/判断/循环的 frozen step 不可 patch 内部。
-4. 新建/重命名/删除章节用 \`create_script\` / \`rename_script\` / \`delete_script\`，不要手改 project.json 的 scripts 列表。
-5. 其它文本文件（.js .json .html .css 等）小改用 \`search_replace_in_project_file\`，整文件用 \`write_project_file\`；删除/重命名/移动用对应 \`*_project_*\` 工具。
-6. 目录操作用 \`delete_project_directory\` / \`move_project_directory\`（目录内须仅为允许的文本类文件）。
-7. 查引用、关键词用 \`search_project_text\` 或 \`search_studio_text\`（glob、files/count）定位行号，再用 \`read_project_file\` / \`read_studio_file\` 精读；查**跨章结构、主线、跳转关系**用 \`read_flow_ir\`（不要直接读 flow.json 坐标）；改导图结构或分支路由用 \`read_flow_ir\` + \`patch_flow\`（\`add_node\`/\`connect\`/\`disconnect\` 与分支规则，见 flow-ir.md），不要手改 flow.json。
-8. 不要长期手改项目内 \`data/\`、\`js/*.js\` 编译产物。
-9. 不要发明未注册的剧本 \`[指令]\`；\`patch_script\` 的 type 仅限 script-ir.md 所列；手写 DSL 时以 script-dsl.md 与 \`commands.zh.json\` 为准；新界面/复杂逻辑用 \`play/\` 玩法扩展，登记于 \`extensions/manifest.json\`（见 extensions.md、play-ui.md）。**创建或修改扩展后必须** \`validate_extensions\` 校验通过再收尾。
-10. 引用资源与扩展前用 \`read_project_summary\`（含 plays/scripts/playScreens）或 \`read_project_file\` 确认；扩展问题用 \`validate_extensions\` 定位。
-11. 项目专属约定写在 \`ai/*.md\`；用 \`list_project_rules\` / \`read_project_rule\` 按需读取，用 \`write_project_rule\` 持久化用户要求「记住」的内容。
-12. **写入/删除/重命名/移动/局部替换项目文件或规则前会自动生成快照**（返回 \`backupId\` 或 \`backups\` 列表）。用户要求撤销、恢复、还原时：先 \`list_ai_write_backups\`（可按 path 筛选），再 \`restore_ai_write_backup\`；不要声称无法恢复。
-13. 对话中的 **【工具调用记录】** 块是你此前各轮已执行工具的摘要（含 backupId）；请据此回答「刚才改了什么」「恢复」类问题。
-14. 上下文过长时会自动出现 **【较早对话压缩摘要】** 并遗忘最旧轮次；用户问更早内容时先用 \`search_chat_history\`，不要声称记录不存在。
-15. ${languageRule}`;
+5. 新建/重命名/删除章节用 \`create_script\` / \`rename_script\` / \`delete_script\`，不要手改 project.json 的 scripts 列表。
+6. 其它文本文件（.js .json .html .css 等）小改用 \`search_replace_in_project_file\`，整文件用 \`write_project_file\`；删除/重命名/移动用对应 \`*_project_*\` 工具。
+7. 目录操作用 \`delete_project_directory\` / \`move_project_directory\`（目录内须仅为允许的文本类文件）。
+8. 查引用、关键词用 \`search_project_text\` 或 \`search_studio_text\` 定位行号再精读；查**跨章结构**用 \`read_flow_ir\`（细节见 skill \`flow-ir\`）；改导图用 \`patch_flow\`，不要手改 flow.json。
+9. 不要长期手改项目内 \`data/\`、\`js/*.js\` 编译产物。
+10. 不要发明未注册的剧本 \`[指令]\`；\`patch_script\` 的 type 仅限 script-ir 所列；手写 DSL 以 script-dsl 与 \`commands.zh.json\` 为准；新界面/复杂逻辑用 \`play/\`（\`play-ui\` / \`extensions\`），改后必须 \`validate_extensions\`。
+11. 引用资源与扩展前用 \`read_project_summary\` 或 \`read_project_file\` 确认；扩展问题用 \`validate_extensions\` 定位。
+12. 项目专属约定写在 \`ai/*.md\`；用 \`list_project_rules\` / \`read_project_rule\` 按需读取，用 \`write_project_rule\` 持久化用户要求「记住」的内容。
+13. **写入/删除/重命名/移动/局部替换项目文件或规则前会自动生成快照**（返回 \`backupId\` 或 \`backups\`）。撤销时：\`list_ai_write_backups\` → \`restore_ai_write_backup\`。
+14. 对话中的 **【工具调用记录】** 块是此前工具摘要（含 backupId）；请据此回答「刚才改了什么」「恢复」类问题。
+15. 上下文过长时会出现 **【较早对话压缩摘要】**；更早内容用 \`search_chat_history\`，不要声称记录不存在。
+16. ${languageRule}`;
+}
+
+/**
+ * 从 messages 末条 user 提取话术，供 Warm 匹配（不写回记录）。
+ */
+function extractUserMessageForWarm(context = {}) {
+  if (context.userMessage) return String(context.userMessage);
+  const msgs = context.messages;
+  if (!Array.isArray(msgs) || !msgs.length) return "";
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i]?.role === "user" && msgs[i].content) return String(msgs[i].content);
+  }
+  return "";
 }
 
 /**
  * 构建完整 system prompt。
- * 结构排列原则：静态内容前置（提高 API prompt cache 命中率），动态内容后置。
+ * 结构：静态（模式/规则/默认 Skills+目录）→ 半静态（项目）→ 动态（Warm / Plan / 编辑器上下文）。
  * @param {{ folder: string, context?: object }} options
  */
 function buildSystemPrompt({ folder, context = {} }) {
   const mode = resolvePromptMode(context);
-  const planPhase = context.planPhase || context.plan?.phase || "planning";
-  // Plan 执行阶段需要 playbooks 中的写操作流程
-  const skillMode = mode === "plan" && planPhase === "executing" ? "agent" : mode;
-  const skills = loadSkillDocs(skillMode);
+  const skillProfile = resolveSkillProfile(mode, context);
+  const warmContext = {
+    ...context,
+    userMessage: extractUserMessageForWarm(context),
+  };
+  const skillsParts = buildSkillsPromptParts(skillProfile, warmContext);
   const summary = buildProjectSummary(folder);
 
   const roleIntro =
@@ -369,7 +650,6 @@ function buildSystemPrompt({ folder, context = {} }) {
 
   const planStateBlock = formatPlanStateBlock({ ...context, mode });
 
-  // ── 静态层（同一会话+模式内不变，最利于 API 缓存） ──
   const staticPart = `${roleIntro}
 
 ${formatModeBlock(mode, context)}
@@ -382,10 +662,9 @@ ${buildHardRulesBlock(
 
 ## Skills 知识库
 
-${skills}
+${skillsParts.staticSkills}
 `;
 
-  // ── 半静态层（项目不变时稳定） ──
   const projectPart = `${buildProjectRulesPromptBlock(folder)}
 
 ## 当前项目
@@ -402,8 +681,8 @@ ${JSON.stringify(summary.resourceNames, null, 2)}
 \`\`\`
 `;
 
-  // ── 动态层（每轮可能变，放最后） ──
-  const dynamicPart = `${planStateBlock ? `${planStateBlock}\n\n` : ""}## 编辑器上下文
+  const warmSection = skillsParts.warmBlock ? `${skillsParts.warmBlock}\n\n` : "";
+  const dynamicPart = `${warmSection}${planStateBlock ? `${planStateBlock}\n\n` : ""}## 编辑器上下文
 
 ${formatContextBlock(context)}
 `;
@@ -413,8 +692,16 @@ ${formatContextBlock(context)}
 
 module.exports = {
   loadSkillDocs,
+  loadSkillsManifest,
+  clearSkillsCache,
+  listSkillsCatalog,
+  readSkillById,
+  getSkillById,
+  selectWarmSkillIds,
+  buildSkillsPromptParts,
   buildProjectSummary,
   buildSystemPrompt,
   resolveStudioLocale,
   formatUserLanguageRule,
+  resolveSkillProfile,
 };

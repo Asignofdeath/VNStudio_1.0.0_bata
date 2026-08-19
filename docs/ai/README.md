@@ -56,20 +56,31 @@ curl http://127.0.0.1:3456/api/ai/settings
 curl -X POST http://127.0.0.1:3456/api/ai/test
 ```
 
-## Skills 文档（第二期拼入 system prompt）
+## Skills 文档（manifest + 按需加载）
 
-| 文件 | 用途 |
-|------|------|
-| [project-layout.md](./project-layout.md) | 项目目录与源/编译产物 |
-| [script-dsl.md](./script-dsl.md) | 剧本指令语法 |
-| [script-ir.md](./script-ir.md) | 剧本 IR 与 patch |
-| [script-locale.md](./script-locale.md) | 主本 / 译本与翻译 Tool |
-| [flow-ir.md](./flow-ir.md) | 导图 Flow IR |
-| [ui-and-play.md](./ui-and-play.md) | 界面与玩法扩展 |
-| [play-ui.md](./play-ui.md) | 玩法屏 UIKit 与界面编辑器 |
-| [extensions.md](./extensions.md) | 运行时扩展 manifest |
-| [playbooks.md](./playbooks.md) | 标准操作流程 |
-| [forbidden.md](./forbidden.md) | 禁止事项 |
+权威清单：[`skills.json`](./skills.json)。组装规则见 `tools/ai-prompt.js`：
+
+| 层 | 内容 |
+|----|------|
+| **默认注入** | `alwaysApply` / `defaultInject`（Ask/Plan 规划仅 core；Agent 另含 script-dsl、script-ir、playbooks） |
+| **目录** | 全部 skill 一行索引；标注本轮已注入 / 按需 |
+| **预热** | 按编辑器上下文与用户话术最多预载 2 篇（动态层） |
+| **按需** | tool `read_skill({ name })` 读全文 |
+
+| 文件 | 用途 | 默认 |
+|------|------|------|
+| [terminology.md](./terminology.md) | 领域术语 | 始终 |
+| [project-layout.md](./project-layout.md) | 项目目录与源/编译产物 | 始终 |
+| [forbidden.md](./forbidden.md) | 禁止事项 | 始终 |
+| [script-dsl.md](./script-dsl.md) | 剧本指令语法 | Agent |
+| [script-ir.md](./script-ir.md) | 剧本 IR 与 patch | Agent |
+| [playbooks.md](./playbooks.md) | 标准操作流程 | Agent |
+| [script-locale.md](./script-locale.md) | 主本 / 译本与翻译 Tool | 按需/预热 |
+| [flow-ir.md](./flow-ir.md) | 导图 Flow IR | 按需/预热 |
+| [ui-and-play.md](./ui-and-play.md) | 界面与玩法扩展 | 按需/预热 |
+| [play-ui.md](./play-ui.md) | 玩法屏 UIKit 与界面编辑器 | 按需/预热 |
+| [extensions.md](./extensions.md) | 运行时扩展 manifest | 按需/预热 |
+| [ui-entities.md](./ui-entities.md) | 自定义图层 entities | 按需/预热 |
 
 ## 第二期：AI 对话
 
@@ -135,6 +146,7 @@ curl -X POST http://127.0.0.1:3456/api/ai/test
 | `read_flow_ir` | 剧本导图 Flow IR（跨章结构，推荐） |
 | `patch_flow` | IR patch 修改导图：节点/连线/分支规则（自动写回 flow.json） |
 | `list_project_rules` / `read_project_rule` / `write_project_rule` / `delete_project_rule` | 项目规则 `ai/*.md`（索引注入 + 按需读全文） |
+| `read_skill` | 按需读取 `docs/ai` Skills（id 见 `skills.json`） |
 | `compile_script` / `compile_all_scripts` | 编译剧本 |
 | `validate_extensions` | 校验 manifest / play / playScreens / 剧本扩展引用（只读） |
 

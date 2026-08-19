@@ -105,7 +105,10 @@
     } catch {
       /* ignore */
     }
-    const ok = confirm(t("hub.messages.spineLicenseConfirm"));
+    const ok = await VNDialog.confirm({
+      title: t("hub.messages.spineLicenseTitle"),
+      body: t("hub.messages.spineLicenseConfirm"),
+    });
     if (!ok) return false;
     try {
       localStorage.setItem(spineLicenseStorageKey(), "1");
@@ -113,6 +116,59 @@
       /* ignore */
     }
     return true;
+  }
+
+  /**
+   * 发布前确认（协议式）：每次导出前弹出，须同意才能继续，不做记忆。
+   * 同意 resolve(true)；取消 / ESC / 点击遮罩 resolve(false)。
+   */
+  function showExportNotice() {
+    return new Promise((resolve) => {
+      const modal = document.getElementById("modal-export-notice");
+      if (!modal) {
+        resolve(true);
+        return;
+      }
+
+      const btnClose = document.getElementById("btn-export-notice-close");
+      const btnCancel = document.getElementById("btn-export-notice-cancel");
+      const btnAgree = document.getElementById("btn-export-notice-agree");
+
+      function onCancel() {
+        close(false);
+      }
+
+      function onAgree() {
+        close(true);
+      }
+
+      function onKeydown(e) {
+        if (e.key === "Escape") onCancel();
+      }
+
+      function onBackdrop(e) {
+        if (e.target === modal) onCancel();
+      }
+
+      function close(agreed) {
+        modal.classList.remove("active");
+        btnClose?.removeEventListener("click", onCancel);
+        btnCancel?.removeEventListener("click", onCancel);
+        btnAgree?.removeEventListener("click", onAgree);
+        document.removeEventListener("keydown", onKeydown);
+        modal.removeEventListener("mousedown", onBackdrop);
+        resolve(agreed);
+      }
+
+      btnClose?.addEventListener("click", onCancel);
+      btnCancel?.addEventListener("click", onCancel);
+      btnAgree?.addEventListener("click", onAgree);
+      document.addEventListener("keydown", onKeydown);
+      modal.addEventListener("mousedown", onBackdrop);
+
+      modal.classList.add("active");
+      btnAgree?.focus();
+    });
   }
 
   function revokeIconObjectUrl() {
@@ -352,13 +408,15 @@
       const distPath = status?.vendorDistRelPath || "vendor/electron/dist";
 
       if (
-        !confirm(
-          t("exportPage.electronDownloadConfirm", {
-            version,
-            url,
-          }) ||
+        !(await VNDialog.confirm({
+          title: t("exportPage.electronDownloadTitle"),
+          body:
+            t("exportPage.electronDownloadConfirm", {
+              version,
+              url,
+            }) ||
             `缺少 Electron 运行时（${version}）。\n是否从以下地址下载？\n${url}\n\n安装位置：vendor\\electron\\dist\\\n文件约 140MB。确定后请看 start.bat 黑色窗口的下载进度。`,
-        )
+        }))
       ) {
         return false;
       }
@@ -407,6 +465,7 @@
       alert(t("hub.messages.startBatRequired"));
       return;
     }
+    if (!(await showExportNotice())) return;
     if (!(await ensureSpineLicenseAcknowledged())) return;
 
     if (!els.gameName?.value?.trim()) {

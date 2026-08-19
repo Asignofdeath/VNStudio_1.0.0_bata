@@ -200,73 +200,23 @@
   margin-bottom: 0;
 }
 
-/* 分组标题横幅：Wheel of Fate 神秘学线框纹样（替代实景照片） */
+/* 分组标题：细线极简（商务风） */
 .vn-hub-group-title {
-  position: relative;
   display: flex;
   align-items: center;
-  min-height: 40px;
-  padding: 0 14px;
-  margin-bottom: 10px;
-  border-radius: 8px;
-  font-family: "Noto Serif SC", SimSun, serif;
-  font-size: 16px;
+  gap: 12px;
+  margin: 0 0 10px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  color: #fff;
-  background-color: #12161e;
-  border: 1px solid rgba(196, 168, 130, 0.28);
-  box-shadow: inset 0 1px 0 rgba(196, 168, 130, 0.1);
-  overflow: hidden;
-  background-repeat: no-repeat, repeat;
-  background-position: center, center;
+  letter-spacing: 0.22em;
+  color: #aeb6c4;
 }
 
-/* 文本：抄本栏线 + 断续符点 */
-.vn-hub-group-title[data-studio-key="hub.groups.text"] {
-  background-image:
-    linear-gradient(90deg, rgba(13, 17, 23, 0.78) 0%, rgba(13, 17, 23, 0.38) 42%, rgba(13, 17, 23, 0.75) 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='40' viewBox='0 0 96 40'%3E%3Cg fill='none' stroke='%23d4bc9a' stroke-width='0.85' opacity='0.62'%3E%3Cline x1='0' y1='10' x2='96' y2='10'/%3E%3Cline x1='0' y1='20' x2='96' y2='20' opacity='0.9'/%3E%3Cline x1='0' y1='30' x2='96' y2='30'/%3E%3Cline x1='14' y1='6' x2='14' y2='34' opacity='0.7'/%3E%3Cline x1='48' y1='8' x2='48' y2='32' opacity='0.55'/%3E%3Cline x1='82' y1='6' x2='82' y2='34' opacity='0.7'/%3E%3Cpath d='M6 20h8M82 20h8' stroke-width='1.1' opacity='0.8'/%3E%3Ccircle cx='24' cy='20' r='1.2' fill='%23d4bc9a' stroke='none' opacity='0.75'/%3E%3Ccircle cx='72' cy='20' r='1.2' fill='%23d4bc9a' stroke='none' opacity='0.75'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 100% 100%, 96px 40px;
-}
-
-/* 视听：星轨弧环 + 月相点 */
-.vn-hub-group-title[data-studio-key="hub.groups.av"] {
-  background-image:
-    linear-gradient(90deg, rgba(13, 17, 23, 0.78) 0%, rgba(13, 17, 23, 0.36) 45%, rgba(13, 17, 23, 0.75) 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='40' viewBox='0 0 72 40'%3E%3Cg fill='none' stroke='%23d4bc9a' opacity='0.58'%3E%3Ccircle cx='36' cy='22' r='15' stroke-width='0.9'/%3E%3Ccircle cx='36' cy='22' r='9.5' stroke-width='0.65' opacity='0.85'/%3E%3Cpath d='M36 7 A15 15 0 0 1 51 22' stroke-width='1'/%3E%3Cpath d='M21 22 A15 15 0 0 1 36 37' stroke-width='1'/%3E%3Cpath d='M51 22 A15 15 0 0 1 36 7' stroke-width='0.7' opacity='0.75' stroke-dasharray='2 3'/%3E%3Ccircle cx='36' cy='5.5' r='1.4' fill='%23d4bc9a' stroke='none' opacity='0.85'/%3E%3Ccircle cx='53' cy='22' r='1.2' fill='%23d4bc9a' stroke='none' opacity='0.7'/%3E%3Ccircle cx='19' cy='22' r='1.2' fill='%23d4bc9a' stroke='none' opacity='0.7'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 100% 100%, 72px 40px;
-}
-
-/* 程序：菱形结界格 + 十字轴 */
-.vn-hub-group-title[data-studio-key="hub.groups.program"] {
-  background-image:
-    linear-gradient(90deg, rgba(13, 17, 23, 0.78) 0%, rgba(13, 17, 23, 0.36) 45%, rgba(13, 17, 23, 0.75) 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='40' viewBox='0 0 56 40'%3E%3Cg fill='none' stroke='%23d4bc9a' stroke-width='0.8' opacity='0.58'%3E%3Cpath d='M28 5 L50 20 L28 35 L6 20 Z'/%3E%3Cpath d='M28 13 L42 20 L28 27 L14 20 Z' opacity='0.88'/%3E%3Cline x1='6' y1='20' x2='50' y2='20' opacity='0.8'/%3E%3Cline x1='28' y1='5' x2='28' y2='35' opacity='0.8'/%3E%3Ccircle cx='28' cy='20' r='1.5' fill='%23d4bc9a' stroke='none' opacity='0.8'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 100% 100%, 56px 40px;
-}
-
-.vn-hub-group-title::before {
-  content: "";
-  width: 3px;
-  height: 20px;
-  margin-right: 10px;
-  border-radius: 2px;
-  flex-shrink: 0;
-  background: #d4bc9a;
-  box-shadow: 0 0 10px rgba(212, 188, 154, 0.55);
-}
-
-/* 右侧对称饰纹（三组共用） */
 .vn-hub-group-title::after {
   content: "";
-  margin-left: auto;
-  flex-shrink: 0;
-  width: 52px;
-  height: 12px;
-  opacity: 0.72;
-  background: center / contain no-repeat
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='12' viewBox='0 0 52 12'%3E%3Cg fill='none' stroke='%23d4bc9a' stroke-width='0.85'%3E%3Cpath d='M2 6h10M40 6h10'/%3E%3Cpath d='M18 6l4-3 4 3-4 3z'/%3E%3Cpath d='M30 6l4-3 4 3-4 3z'/%3E%3Ccircle cx='26' cy='6' r='1.3' fill='%23d4bc9a' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .vn-hub-grid {
@@ -350,6 +300,12 @@
 .vn-hub-card--disabled {
   opacity: 0.55;
   pointer-events: none;
+}
+
+/* 工作台主区错误态（如游戏不存在） */
+.vn-hub-error {
+  color: var(--vn-muted);
+  padding: 20px;
 }
 
 .vn-hub-sidebar {

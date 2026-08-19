@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <title data-studio-key="exportPage.documentTitle">导出</title>
-  <link rel="stylesheet" href="css/studio.css">
-  <link rel="stylesheet" href="css/export-page.css?v=2">
+  <link rel="stylesheet"href="css/studio.css?v=9d72f3c6">
+  <link rel="stylesheet"href="css/export-page.css?v=513bae8b">
 </head>
 <body>
   <div class="ep-app">
@@ -170,12 +171,60 @@
     </main>
   </div>
 
-  <script src="js/games-registry.js"></script>
-  <script src="js/game-store.js"></script>
-  <script src="js/project-loader.js"></script>
-  <script src="js/locales/locales-bundle.js?v=28"></script>
-  <script src="js/studio-locale.js?v=2"></script>
-  <script src="js/resource-core.js"></script>
-  <script src="js/export-page.js?v=7"></script>
+  <!-- 发布前确认（协议式）：每次导出前弹出，须同意才能继续 -->
+  <div class="vn-modal" id="modal-export-notice" role="dialog" aria-modal="true" aria-labelledby="export-notice-title">
+    <div class="vn-modal-content ep-notice-modal">
+      <div class="vn-modal-header">
+        <h3 id="export-notice-title" data-studio-key="exportPage.noticeTitle">发布前确认</h3>
+        <button class="vn-modal-close" type="button" id="btn-export-notice-close" aria-label="close">&times;</button>
+      </div>
+      <div class="vn-modal-body">
+        <div class="ep-notice-groups">
+          <section class="ep-notice-group">
+            <h4 data-studio-key="exportPage.noticeGroupAssets">素材授权</h4>
+            <ul>
+              <li data-studio-key="exportPage.noticeItem1">所有素材（图片、音乐、字体、视频等）须获得授权后方可使用——「非商用」不代表可以自由使用。</li>
+              <li data-studio-key="exportPage.noticeItem2">发布前请自查素材来源与授权范围，保留授权凭证以备查验。</li>
+            </ul>
+          </section>
+          <section class="ep-notice-group">
+            <h4 data-studio-key="exportPage.noticeGroupAi">AI 内容</h4>
+            <ul>
+              <li data-studio-key="exportPage.noticeItem3">纯 AI 生成的剧本、素材等内容，请尽量不要直接发布。</li>
+              <li data-studio-key="exportPage.noticeItem4">使用 AI 辅助生成的内容，建议经人工审校、修改后再发布。</li>
+            </ul>
+          </section>
+          <section class="ep-notice-group">
+            <h4 data-studio-key="exportPage.noticeGroupSoftware">软件许可</h4>
+            <ul>
+              <li data-studio-key="exportPage.noticeItem5">作品若使用 Spine 动画，须持有有效的 Spine 许可，并保留运行时中的版权与许可声明。</li>
+              <li data-studio-key="exportPage.noticeItem6">内嵌 Godot Web（HTML5 导出）即在再分发 Godot 引擎，请在职员表/说明中注明 Godot Engine 并附 godotengine.org/license 链接（MIT 要求）。</li>
+              <li data-studio-key="exportPage.noticeItem7">打包 Windows 便携版（Electron）即在再分发 Electron，请保留其 LICENSE 文件与版权声明。</li>
+            </ul>
+          </section>
+          <section class="ep-notice-group">
+            <h4 data-studio-key="exportPage.noticeGroupCompliance">内容合规</h4>
+            <ul>
+              <li data-studio-key="exportPage.noticeItem8">含成人、血腥等敏感内容（R18/R18G）的作品，请如实标记年龄分级与内容警示，并遵守发布平台规则与当地法律法规。</li>
+            </ul>
+          </section>
+        </div>
+        <p class="ep-notice-disclaimer" data-studio-key="exportPage.noticeDisclaimer">确认导出即表示你承诺：上述事项已完成自查，作品内容合法合规、权利清晰；相关责任由你自行承担，与 VN Studio 及其开发者无关。</p>
+      </div>
+      <div class="vn-modal-footer">
+        <button type="button" class="vn-btn vn-btn-secondary active" id="btn-export-notice-cancel" data-studio-key="exportPage.noticeCancel">取消</button>
+        <button type="button" class="vn-btn vn-btn-primary" id="btn-export-notice-agree" data-studio-key="exportPage.noticeAgree">我已阅读并同意以上内容，继续导出</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/games-registry.js?v=106336c3"></script>
+  <script src="js/game-store.js?v=9d1ee422"></script>
+  <script src="js/project-loader.js?v=6ba16655"></script>
+  <script src="js/locales/locales-bundle.js?v=8fc26f22"></script>
+  <script src="js/studio-locale.js?v=d64f914f"></script>
+  <script src="js/resource-core.js?v=8ebad72d"></script>
+  <script src="js/vn-dialog.js?v=5162e815"></script>
+  <script src="js/export-page.js?v=f0e29d36"></script>
 </body>
 </html>

@@ -31,8 +31,11 @@ function buildApiMessagesForEstimate({ folder, messages, context = {}, chatId = 
     return { apiMessages, contextTrim };
   }
 
-  // 空白会话：仅 system prompt（及可选草稿）
-  const systemPrompt = buildSystemPrompt({ folder: relFolder, context });
+  // 空白会话：仅 system prompt（及可选草稿）；草稿参与 Skills 预热匹配
+  const systemPrompt = buildSystemPrompt({
+    folder: relFolder,
+    context: draftText ? { ...context, userMessage: draftText } : context,
+  });
   const apiMessages = [{ role: "system", content: systemPrompt }];
   if (draftText) {
     const chatMode = normalizeChatMode(context.mode);

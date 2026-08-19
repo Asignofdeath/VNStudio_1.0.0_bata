@@ -15,6 +15,8 @@ function formatToolLabel(name, args) {
       return detail ? `读取${detail}` : "读取项目文件";
     case "read_studio_file":
       return `读取 Studio${detail || " 文件"}`;
+    case "read_skill":
+      return detail ? `读取 Skill${detail}` : "读取 Skill";
     case "write_project_file":
       return `写入${detail || " 项目文件"}`;
     case "search_replace_in_project_file":

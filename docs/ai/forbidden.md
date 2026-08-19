@@ -4,6 +4,7 @@
 
 - **禁止**用 project tools 读写 `GameProject/<当前项目>/` 以外的路径
 - **允许**用 `list_studio_files` / `read_studio_file` **只读**查阅 Studio 源码（`js/`、`tools/`、`docs/` 等）
+- **允许**用 `read_skill` 按需读取 `docs/ai` Skills（优先于直接 `read_studio_file` 读 Skills）
 - **禁止**修改、删除或创建任何 Studio 源码文件（无 write/delete studio tool）
 - **禁止**通过 studio tools 访问 `GameProject/`、`node_modules/`、`vendor/`、`exports/` 等目录
 - **禁止**操作 `GameProject/_template/`（模板目录）

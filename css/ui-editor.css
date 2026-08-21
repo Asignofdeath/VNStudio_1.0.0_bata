@@ -336,6 +336,11 @@ body.ue-is-col-resizing iframe {
   cursor: not-allowed;
 }
 
+.ue-layer-new-action[hidden],
+.ue-ctx-action[hidden] {
+  display: none !important;
+}
+
 .ue-layer-tools {
   display: flex;
   align-items: center;

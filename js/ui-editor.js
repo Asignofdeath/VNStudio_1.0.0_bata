@@ -117,6 +117,7 @@
     modeBtns: document.getElementById("mode-btns"),
     saveModeBtns: document.getElementById("save-mode-btns"),
     selScreen: document.getElementById("sel-screen"),
+    btnNewOverlayScreen: document.getElementById("btn-new-overlay-screen"),
     statusLine: document.getElementById("status-line"),
     ueMain: document.getElementById("ue-main"),
     resizeLeft: document.getElementById("ue-resize-left"),
@@ -268,11 +269,11 @@
 
   function applyScreenUiState(screenId) {
     const st = screenUiState[screenId] || {
-      selectedLayer: UICore.getDefaultSelectedLayer(screenId),
+      selectedLayer: UICore.getDefaultSelectedLayer(screenId, ui),
       selectedInternalLayerId: null,
       previewMode: screenId === "save" ? "save" : "dialogue",
     };
-    selectedLayer = "selectedLayer" in st ? st.selectedLayer : UICore.getDefaultSelectedLayer(screenId);
+    selectedLayer = "selectedLayer" in st ? st.selectedLayer : UICore.getDefaultSelectedLayer(screenId, ui);
     selectedInternalLayerId = st.selectedInternalLayerId || null;
     previewMode = st.previewMode || (screenId === "save" ? "save" : "dialogue");
   }
@@ -303,26 +304,22 @@
 
   function populateScreenSelect() {
     if (!els.selScreen) return;
-    const builtInScreens = [
-      { id: "game", label: t("screens.game") },
-      { id: "title", label: t("screens.title") },
-      { id: "save", label: t("screens.save") },
-      { id: "settings", label: t("screens.settings") },
-      { id: "history", label: t("screens.history") },
-    ];
     const prev = currentScreenId;
-    els.selScreen.innerHTML = builtInScreens
-      .map((screen) => `<option value="${screen.id}">${screen.label}</option>`)
+    const kindSuffix = {
+      system: "",
+      overlay: " · overlay",
+      play: " · play",
+    };
+    const assets = UICore.listScreenAssets(ui, getPlayDefs());
+    els.selScreen.innerHTML = assets
+      .map((asset) => {
+        const label =
+          asset.kind === "system" ? t(`screens.${asset.id}`) : escHtml(asset.name);
+        const suffix = kindSuffix[asset.kind] || "";
+        return `<option value="${asset.editorId}">${label}${suffix}</option>`;
+      })
       .join("");
-    for (const play of getPlayDefs()) {
-      const editorId = UICore.makePlayEditorScreenId(play.id);
-      const label = UICore.getPlayScreenLabel(ui, play.id, play.name);
-      const opt = document.createElement("option");
-      opt.value = editorId;
-      opt.textContent = `${label} · play`;
-      els.selScreen.appendChild(opt);
-    }
-    const validIds = [...builtInScreens.map((s) => s.id), ...getPlayDefs().map((p) => UICore.makePlayEditorScreenId(p.id))];
+    const validIds = assets.map((a) => a.editorId);
     currentScreenId = validIds.includes(prev) ? prev : UICore.DEFAULT_SCREEN_ID;
     els.selScreen.value = currentScreenId;
   }
@@ -340,9 +337,7 @@
   }
 
   function switchScreen(screenId) {
-    const next = UICore.screenUsesPlayRuntime(screenId)
-      ? String(screenId || "").trim()
-      : UICore.resolveScreenId(screenId);
+    const next = UICore.resolveEditorScreenId(screenId);
     if (next === currentScreenId) return;
     saveScreenUiState();
     currentScreenId = next;
@@ -407,7 +402,7 @@
       return;
     }
     if (!listEditorLayerIds().includes(selectedLayer)) {
-      selectedLayer = UICore.getDefaultSelectedLayer(currentScreenId);
+      selectedLayer = UICore.getDefaultSelectedLayer(currentScreenId, ui);
       selectedInternalLayerId = null;
       return;
     }
@@ -663,7 +658,7 @@
     history.isOperation = true;
     const prevScreen = currentScreenId;
     ui = UICore.normalizeUi(JSON.parse(JSON.stringify(snap.ui)));
-    if (snap.currentScreenId) currentScreenId = UICore.resolveScreenId(snap.currentScreenId);
+    if (snap.currentScreenId) currentScreenId = UICore.resolveEditorScreenId(snap.currentScreenId);
     if (snap.screenUiState) {
       for (const id of UICore.SCREEN_IDS) {
         if (snap.screenUiState[id]) screenUiState[id] = { ...screenUiState[id], ...snap.screenUiState[id] };
@@ -1151,6 +1146,7 @@
       || UICore.screenUsesSettingsRuntime(currentScreenId)
       || UICore.screenUsesHistoryRuntime(currentScreenId)
       || UICore.screenUsesPlayRuntime(currentScreenId)
+      || UICore.screenUsesOverlayRuntime(currentScreenId)
     ) {
       return PREVIEW_CSS_GAME;
     }
@@ -1158,34 +1154,6 @@
   }
 
   function previewBodyHtml() {
-    if (UICore.screenUsesGameRuntime(currentScreenId)) {
-      return `<div id="game-container">
-    <div id="bg-layer" class="bg-layer">
-      <div id="bg-placeholder" class="bg-placeholder"></div>
-      <p id="bg-label" class="bg-label">林间小道</p>
-    </div>
-    <div id="effect-layer" class="effect-layer" hidden></div>
-    <div id="image-layer" class="image-layer"></div>
-    <div id="video-layer" class="video-layer"></div>
-    <div id="sprite-layer" class="sprite-layer"></div>
-    <div id="scene-banner" class="scene-banner">
-      <p id="scene-location" class="scene-location">林间小道</p>
-      <p id="scene-time" class="scene-time">午后</p>
-    </div>
-    <div id="dialogue-box" class="dialogue-box ui-component-root"></div>
-    <div id="choice-box" class="choice-box ui-component-root" hidden></div>
-    <div id="game-hud" class="game-hud ui-component-root"></div>
-    <nav class="game-toolbar" aria-hidden="true">
-      <button type="button" class="toolbar-btn" disabled>存档</button>
-      <button type="button" class="toolbar-btn" disabled>读档</button>
-      <button type="button" class="toolbar-btn" disabled>设置</button>
-      <button type="button" class="toolbar-btn" disabled>历史</button>
-      <button type="button" class="toolbar-btn" disabled>菜单</button>
-      <button type="button" class="toolbar-btn" disabled>日志</button>
-      <button type="button" class="toolbar-btn" disabled>全屏</button>
-    </nav>
-  </div>`;
-    }
     if (UICore.screenUsesSaveRuntime(currentScreenId)) {
       return `<div id="game-container">
     <div id="save-screen" class="save-screen">
@@ -1224,6 +1192,43 @@
       <div id="history-list" class="ui-component-root"></div>
       <div id="history-entry-template" class="ui-component-root" aria-hidden="true"></div>
     </div>
+  </div>`;
+    }
+    if (UICore.screenUsesOverlayRuntime(currentScreenId)) {
+      const hostId = UICore.uiEntitiesHostId(currentScreenId);
+      return `<div id="game-container">
+    <div id="custom-overlay-root" class="custom-overlay-root">
+      <div class="custom-overlay-backdrop"></div>
+      <div id="${hostId}" class="ui-entities-host"></div>
+    </div>
+  </div>`;
+    }
+    if (UICore.screenUsesGameRuntime(currentScreenId)) {
+      return `<div id="game-container">
+    <div id="bg-layer" class="bg-layer">
+      <div id="bg-placeholder" class="bg-placeholder"></div>
+      <p id="bg-label" class="bg-label">林间小道</p>
+    </div>
+    <div id="effect-layer" class="effect-layer" hidden></div>
+    <div id="image-layer" class="image-layer"></div>
+    <div id="video-layer" class="video-layer"></div>
+    <div id="sprite-layer" class="sprite-layer"></div>
+    <div id="scene-banner" class="scene-banner">
+      <p id="scene-location" class="scene-location">林间小道</p>
+      <p id="scene-time" class="scene-time">午后</p>
+    </div>
+    <div id="dialogue-box" class="dialogue-box ui-component-root"></div>
+    <div id="choice-box" class="choice-box ui-component-root" hidden></div>
+    <div id="game-hud" class="game-hud ui-component-root"></div>
+    <nav class="game-toolbar" aria-hidden="true">
+      <button type="button" class="toolbar-btn" disabled>存档</button>
+      <button type="button" class="toolbar-btn" disabled>读档</button>
+      <button type="button" class="toolbar-btn" disabled>设置</button>
+      <button type="button" class="toolbar-btn" disabled>历史</button>
+      <button type="button" class="toolbar-btn" disabled>菜单</button>
+      <button type="button" class="toolbar-btn" disabled>日志</button>
+      <button type="button" class="toolbar-btn" disabled>全屏</button>
+    </nav>
   </div>`;
     }
     return `<div id="game-container">
@@ -1578,6 +1583,8 @@
         imageResolver: (name) => resolveImageUrlForPreview(name),
       });
       applyPreviewPlayTexts(doc);
+    } else if (UICore.screenUsesOverlayRuntime(currentScreenId)) {
+      UICore.applyOverlayScreenToDocument(doc, ui, currentScreenId, { hidden: false });
     } else {
       UICore.applyToDocument(doc, ui, {
         screenId: currentScreenId,
@@ -1617,16 +1624,12 @@
       applyPreviewHistorySamples(doc);
     } else if (UICore.screenUsesTitleRuntime(currentScreenId)) {
       applyPreviewTitleTexts(doc);
-    } else if (
-      !UICore.screenUsesSaveRuntime(currentScreenId)
-      && !UICore.screenUsesSettingsRuntime(currentScreenId)
-      && !UICore.screenUsesHistoryRuntime(currentScreenId)
-      && !UICore.screenUsesPlayRuntime(currentScreenId)
-    ) {
       applyPreviewImageLayersToPreview(doc);
     }
 
-    const layerIds = ["bg-layer", ...UICore.listLayerIds(ui, currentScreenId)];
+    const layerIds = UICore.screenUsesOverlayRuntime(currentScreenId)
+      ? UICore.listLayerIds(ui, currentScreenId)
+      : ["bg-layer", ...UICore.listLayerIds(ui, currentScreenId)];
     for (const id of layerIds) {
       const domId = UICore.getLayerDomId(id, currentScreenId);
       if (!domId) continue;
@@ -2046,9 +2049,68 @@
     updateLayerToolState();
   }
 
-  function updateLayerToolState() {
+  function syncLayerAddActionsMenu(menuEl) {
+    if (!menuEl) return;
     const onGame = UICore.screenUsesGameRuntime(currentScreenId);
-    const onTitle = UICore.screenSupportsEntities?.(currentScreenId);
+    const onOverlay = UICore.screenUsesOverlayRuntime(currentScreenId);
+    const onTitle = UICore.screenUsesTitleRuntime(currentScreenId);
+    const supportsEntities = UICore.screenSupportsEntities?.(currentScreenId);
+    const onSave = UICore.screenUsesSaveRuntime(currentScreenId);
+    const onSettings = UICore.screenUsesSettingsRuntime(currentScreenId);
+    const onHistory = UICore.screenUsesHistoryRuntime(currentScreenId);
+    const slotsFull = UICore.getSpriteSlots(ui).length >= UICore.MAX_SPRITE_SLOTS;
+    const spritesFull = UICore.getSpriteLayers(ui).length >= UICore.MAX_SPRITE_LAYERS;
+    const imagesFull = UICore.getImageLayers(ui, currentScreenId).length >= UICore.MAX_IMAGE_LAYERS;
+    const videosFull = UICore.getVideoLayers(ui, currentScreenId).length >= UICore.MAX_VIDEO_LAYERS;
+    const entitiesFull =
+      supportsEntities &&
+      UICore.getEntities(ui, currentScreenId).length >= UICore.MAX_ENTITIES_PER_SCREEN;
+
+    const slotBtn = menuEl.querySelector('[data-action="add-sprite-slot"]');
+    const spriteBtn = menuEl.querySelector('[data-action="add-sprite-layer"]');
+    const imageBtn = menuEl.querySelector('[data-action="add-image-layer"]');
+    const videoBtn = menuEl.querySelector('[data-action="add-video-layer"]');
+    const entityBtn = menuEl.querySelector('[data-action="add-entity"]');
+
+    if (onOverlay) {
+      if (slotBtn) slotBtn.hidden = true;
+      if (spriteBtn) spriteBtn.hidden = true;
+      if (imageBtn) imageBtn.hidden = true;
+      if (videoBtn) videoBtn.hidden = true;
+      if (entityBtn) {
+        entityBtn.hidden = false;
+        entityBtn.disabled = !!entitiesFull;
+      }
+      return;
+    }
+
+    if (slotBtn) {
+      slotBtn.hidden = !onGame;
+      slotBtn.disabled = slotsFull;
+    }
+    if (spriteBtn) {
+      spriteBtn.hidden = !onGame;
+      spriteBtn.disabled = spritesFull;
+    }
+    if (imageBtn) {
+      imageBtn.hidden = onSave || onSettings || onHistory || !(onGame || onTitle);
+      imageBtn.disabled = imagesFull;
+    }
+    if (videoBtn) {
+      videoBtn.hidden = !onGame;
+      videoBtn.disabled = videosFull;
+    }
+    if (entityBtn) {
+      entityBtn.hidden = !supportsEntities;
+      entityBtn.disabled = !!entitiesFull;
+    }
+  }
+
+  function updateLayerToolState() {
+    syncLayerAddActionsMenu(els.layerNewMenu);
+
+    const onGame = UICore.screenUsesGameRuntime(currentScreenId);
+    const supportsEntities = UICore.screenSupportsEntities?.(currentScreenId);
     const onSave = UICore.screenUsesSaveRuntime(currentScreenId);
     const onSettings = UICore.screenUsesSettingsRuntime(currentScreenId);
     const onPlay = UICore.screenUsesPlayRuntime(currentScreenId);
@@ -2057,17 +2119,17 @@
     const spritesFull = UICore.getSpriteLayers(ui).length >= UICore.MAX_SPRITE_LAYERS;
     const imagesFull = UICore.getImageLayers(ui, currentScreenId).length >= UICore.MAX_IMAGE_LAYERS;
     const entitiesFull =
-      onTitle &&
+      supportsEntities &&
       UICore.getEntities(ui, currentScreenId).length >= UICore.MAX_ENTITIES_PER_SCREEN;
     const canAddOnGame = onGame && !(slotsFull && spritesFull && imagesFull);
-    const canAddOnTitle = !!onTitle && !entitiesFull;
+    const canAddOnEntities = !!supportsEntities && !entitiesFull;
 
     if (!selectedLayer) {
       if (els.btnLayerRename) els.btnLayerRename.disabled = true;
       if (els.btnLayerDelete) els.btnLayerDelete.disabled = true;
       if (els.btnLayerNew) {
         els.btnLayerNew.disabled =
-          !(canAddOnGame || canAddOnTitle) || onSave || onSettings || onPlay || onHistory;
+          !(canAddOnGame || canAddOnEntities) || onSave || onSettings || onPlay || onHistory;
       }
       return;
     }
@@ -2087,35 +2149,7 @@
     }
     if (els.btnLayerNew) {
       els.btnLayerNew.disabled =
-        !(canAddOnGame || canAddOnTitle) || onSave || onSettings || onPlay || onHistory;
-    }
-    if (els.layerNewMenu) {
-      const slotBtn = els.layerNewMenu.querySelector('[data-action="add-sprite-slot"]');
-      const spriteBtn = els.layerNewMenu.querySelector('[data-action="add-sprite-layer"]');
-      const imageBtn = els.layerNewMenu.querySelector('[data-action="add-image-layer"]');
-      const videoBtn = els.layerNewMenu.querySelector('[data-action="add-video-layer"]');
-      const entityBtn = els.layerNewMenu.querySelector('[data-action="add-entity"]');
-      if (slotBtn) {
-        slotBtn.disabled = slotsFull;
-        slotBtn.hidden = !onGame;
-      }
-      if (spriteBtn) {
-        spriteBtn.disabled = spritesFull;
-        spriteBtn.hidden = !onGame;
-      }
-      if (imageBtn) {
-        imageBtn.disabled = imagesFull;
-        imageBtn.hidden = onSave || onSettings || onHistory || !onGame;
-      }
-      if (videoBtn) {
-        const videosFull = UICore.getVideoLayers(ui, currentScreenId).length >= UICore.MAX_VIDEO_LAYERS;
-        videoBtn.disabled = videosFull;
-        videoBtn.hidden = !onGame;
-      }
-      if (entityBtn) {
-        entityBtn.hidden = !onTitle;
-        entityBtn.disabled = !!entitiesFull;
-      }
+        !(canAddOnGame || canAddOnEntities) || onSave || onSettings || onPlay || onHistory;
     }
   }
 
@@ -2192,7 +2226,7 @@
       if (!ent) return;
       if (!confirm(t("messages.confirmDeleteEntity", { name: ent.name }))) return;
       ui = UICore.removeEntity(ui, entityId, currentScreenId);
-      selectedLayer = UICore.getDefaultSelectedLayer(currentScreenId);
+      selectedLayer = UICore.getDefaultSelectedLayer(currentScreenId, ui);
       setStatus(t("messages.deleted", { name: ent.name }));
     } else if (imageId) {
       const layer = UICore.getImageLayer(ui, imageId, currentScreenId);
@@ -2206,7 +2240,7 @@
         ? UICore.imageLayerLayerId(images[images.length - 1].id)
         : (UICore.screenUsesGameRuntime(currentScreenId)
           ? (firstSlot ? UICore.spriteSlotLayerId(firstSlot.id) : "dialogue-box")
-          : UICore.getDefaultSelectedLayer(currentScreenId));
+          : UICore.getDefaultSelectedLayer(currentScreenId, ui));
       setStatus(t("messages.deleted", { name: deletedName }));
     } else if (videoId) {
       const layer = UICore.getVideoLayer(ui, videoId, currentScreenId);
@@ -3065,22 +3099,79 @@
 
   function behaviourScriptPath(behaviourId) {
     const id = String(behaviourId || "").trim();
-    return `js/ui-behaviours/${id}.js`;
+    return `js/behaviours/${id}.js`;
+  }
+
+  /** behaviourId → "loading" | "done" | "fail" */
+  const behaviourSchemaLoadState = Object.create(null);
+
+  function getBehaviourPropsSchema(behaviourId) {
+    const id = String(behaviourId || "").trim();
+    if (!id || typeof EntityBehaviour === "undefined" || !EntityBehaviour.getPropsSchema) {
+      return {};
+    }
+    return EntityBehaviour.getPropsSchema(id) || {};
+  }
+
+  async function ensureBehaviourSchema(behaviourId) {
+    const id = String(behaviourId || "").trim();
+    if (!id || typeof EntityBehaviour === "undefined") return;
+    const existing = getBehaviourPropsSchema(id);
+    if (Object.keys(existing).length) {
+      behaviourSchemaLoadState[id] = "done";
+      return;
+    }
+    if (behaviourSchemaLoadState[id] === "loading") return;
+    behaviourSchemaLoadState[id] = "loading";
+    try {
+      const url = game
+        ? GameStore.gamePage(game, behaviourScriptPath(id))
+        : behaviourScriptPath(id);
+      await EntityBehaviour.loadScript(url);
+      behaviourSchemaLoadState[id] = "done";
+    } catch (e) {
+      console.warn("[ui-editor] behaviour schema load failed:", id, e);
+      behaviourSchemaLoadState[id] = "fail";
+    }
+    renderPropertyPanel();
   }
 
   function behaviourScriptTemplate(behaviourId) {
     const id = String(behaviourId || "").trim();
+    const className = id
+      .split(/[-_.]+/)
+      .filter(Boolean)
+      .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+      .join("") || "MyBehaviour";
     return `/**
- * UI Behaviour: ${id}
+ * EntityBehaviour: ${id}
  * Path: ${behaviourScriptPath(id)}
+ *
+ * 点击请用内置 Button；本脚本只写逻辑生命周期。
+ * static props → Inspector；运行时 this.ctx.props
  */
-VNUiBehaviour.define("${id}", {
-  onAttach(ctx) {},
-  onEnable(ctx) {},
-  onClick(ctx, ev) {},
-  onDisable(ctx) {},
-  onDetach(ctx) {},
-});
+class ${className} extends EntityBehaviour {
+  static id = "${id}";
+  static props = {
+    // message: { type: "string", default: "hello", label: "Message" },
+    // count: { type: "number", default: 1, min: 0, max: 99, label: "Count" },
+    // enabled: { type: "boolean", default: true, label: "Enabled" },
+    // mode: { type: "enum", options: ["a", "b"], default: "a", label: "Mode" },
+  };
+
+  onAttach() {
+    // this.ctx.entity / this.ctx.props / this.ctx.getComponent("Text")
+    // this.ctx.screen.open / this.ctx.save.listSlots / this.ctx.settings.read
+  }
+
+  onEnable() {}
+
+  onDisable() {}
+
+  onDetach() {}
+}
+
+EntityBehaviour.register(${className});
 `;
   }
 
@@ -3095,6 +3186,23 @@ VNUiBehaviour.define("${id}", {
     return out;
   }
 
+  function attachedBuiltinTypes(entityId) {
+    const ent = UICore.getEntity(ui, entityId, currentScreenId);
+    const out = new Set();
+    for (const b of ent?.behaviours || []) {
+      if (b?.type === "shape" || b?.type === "text" || b?.type === "button") {
+        out.add(b.type);
+      }
+    }
+    return out;
+  }
+
+  const BUILTIN_PICKER_ITEMS = [
+    { type: "shape", label: "Shape", meta: "Fill / stroke / radius" },
+    { type: "text", label: "Text", meta: "Label content & style" },
+    { type: "button", label: "Button", meta: "Click → openPlay" },
+  ];
+
   async function loadBehaviourCatalog(force) {
     if (!force && Array.isArray(behaviourCatalogCache)) {
       return behaviourCatalogCache;
@@ -3107,7 +3215,7 @@ VNUiBehaviour.define("${id}", {
       behaviourCatalogCache = [];
       return behaviourCatalogCache;
     }
-    const result = await ProjectLoader.listProjectFiles(game.folder, "js/ui-behaviours");
+    const result = await ProjectLoader.listProjectFiles(game.folder, "js/behaviours");
     if (result.error) {
       // 目录不存在时当作空目录
       behaviourCatalogCache = [];
@@ -3148,6 +3256,26 @@ VNUiBehaviour.define("${id}", {
     renderPropertyPanel();
     applyPreviewUi();
     setStatus(t("messages.addedBehaviour", { id }));
+    return true;
+  }
+
+  function mountBuiltinBehaviour(entityId, type) {
+    const typeKey = String(type || "").trim().toLowerCase();
+    if (!typeKey || !["shape", "text", "button"].includes(typeKey)) {
+      setStatus(t("messages.behaviourAddFailed", { id: typeKey || "?" }), "err");
+      return false;
+    }
+    const before = UICore.getEntity(ui, entityId, currentScreenId)?.behaviours?.length || 0;
+    ui = UICore.addEntityBuiltinBehaviour(ui, entityId, typeKey, null, currentScreenId);
+    const after = UICore.getEntity(ui, entityId, currentScreenId)?.behaviours?.length || 0;
+    if (after === before) {
+      setStatus(t("messages.builtinBehaviourAddFailed", { type: typeKey }), "err");
+      return false;
+    }
+    markDirty({ immediate: true });
+    renderPropertyPanel();
+    applyPreviewUi();
+    setStatus(t("messages.addedBuiltinBehaviour", { type: typeKey }));
     return true;
   }
 
@@ -3198,27 +3326,43 @@ VNUiBehaviour.define("${id}", {
     }
   }
 
-  function buildBehaviourPickerItems(catalog, query, attached) {
+  function buildBehaviourPickerItems(catalog, query, attachedScripts, attachedBuiltins) {
     const q = String(query || "").trim();
     const qLower = q.toLowerCase();
     const items = [];
+    const builtins = attachedBuiltins instanceof Set ? attachedBuiltins : new Set();
+    for (const b of BUILTIN_PICKER_ITEMS) {
+      if (qLower && !b.label.toLowerCase().includes(qLower) && !b.type.includes(qLower)) {
+        continue;
+      }
+      items.push({
+        kind: "builtin",
+        id: b.type,
+        attached: builtins.has(b.type),
+        label: b.label,
+        meta: b.meta,
+      });
+    }
     for (const id of catalog) {
       if (qLower && !id.toLowerCase().includes(qLower)) continue;
       items.push({
         kind: "existing",
         id,
-        attached: attached.has(id),
+        attached: attachedScripts.has(id),
         label: id,
+        meta: behaviourScriptPath(id),
       });
     }
     if (q && UICore.isSafeBehaviourId?.(q)) {
       const exact = catalog.some((id) => id === q);
-      if (!exact) {
+      const isBuiltinName = BUILTIN_PICKER_ITEMS.some((b) => b.type === qLower);
+      if (!exact && !isBuiltinName) {
         items.push({
           kind: "create",
           id: q,
-          attached: attached.has(q),
-          label: `New Script "${q}"`,
+          attached: attachedScripts.has(q),
+          label: t("props.createBehaviourScript", { id: q }),
+          meta: t("props.createBehaviourMeta"),
         });
       }
     } else if (q && !UICore.isSafeBehaviourId?.(q)) {
@@ -3226,7 +3370,8 @@ VNUiBehaviour.define("${id}", {
         kind: "invalid",
         id: q,
         attached: false,
-        label: "Invalid ID",
+        label: t("messages.behaviourIdInvalid"),
+        meta: "",
       });
     }
     return items;
@@ -3238,9 +3383,10 @@ VNUiBehaviour.define("${id}", {
     if (!listEl || !searchEl) return [];
     const catalog = Array.isArray(behaviourCatalogCache) ? behaviourCatalogCache : [];
     const attached = attachedScriptBehaviourIds(entityId);
-    const items = buildBehaviourPickerItems(catalog, searchEl.value, attached);
+    const attachedBuiltins = attachedBuiltinTypes(entityId);
+    const items = buildBehaviourPickerItems(catalog, searchEl.value, attached, attachedBuiltins);
     if (!items.length) {
-      listEl.innerHTML = `<div class="ue-beh-picker-empty">Type to search or create a script.</div>`;
+      listEl.innerHTML = `<div class="ue-beh-picker-empty">${t("hints.behaviourPickerEmpty")}</div>`;
       return items;
     }
     if (behaviourPickerActiveIndex >= items.length) behaviourPickerActiveIndex = 0;
@@ -3250,17 +3396,19 @@ VNUiBehaviour.define("${id}", {
         const active = i === behaviourPickerActiveIndex ? " is-active" : "";
         const attachedCls = item.attached ? " is-attached" : "";
         const createCls = item.kind === "create" ? " is-create" : "";
+        const builtinCls = item.kind === "builtin" ? " is-builtin" : "";
         const invalidCls = item.kind === "invalid" ? " is-invalid" : "";
         const disabled = item.kind === "invalid" || item.attached;
         const meta =
-          item.kind === "create"
-            ? "Create js/ui-behaviours script and attach"
+          item.meta ||
+          (item.kind === "create"
+            ? t("props.createBehaviourMeta")
             : item.attached
-              ? "Already attached"
-              : behaviourScriptPath(item.id);
-        return `<button type="button" class="ue-beh-picker-item${active}${attachedCls}${createCls}${invalidCls}" data-beh-kind="${item.kind}" data-beh-id="${String(item.id).replace(/"/g, "&quot;")}" ${disabled ? "disabled" : ""}>
-          <span class="ue-beh-picker-name">${item.label}</span>
-          <span class="ue-beh-picker-meta">${meta}</span>
+              ? t("props.behaviourAlreadyAttached")
+              : behaviourScriptPath(item.id));
+        return `<button type="button" class="ue-beh-picker-item${active}${attachedCls}${createCls}${builtinCls}${invalidCls}" data-beh-kind="${item.kind}" data-beh-id="${String(item.id).replace(/"/g, "&quot;")}" ${disabled ? "disabled" : ""}>
+          <span class="ue-beh-picker-name">${escHtml(item.label)}</span>
+          <span class="ue-beh-picker-meta">${escHtml(meta)}</span>
         </button>`;
       })
       .join("");
@@ -3279,6 +3427,7 @@ VNUiBehaviour.define("${id}", {
         if (kind === "invalid" || btn.disabled) return;
         closeBehaviourPicker();
         if (kind === "create") await createAndMountScriptBehaviour(entityId, id);
+        else if (kind === "builtin") mountBuiltinBehaviour(entityId, id);
         else mountScriptBehaviour(entityId, id);
       });
     });
@@ -3394,6 +3543,7 @@ VNUiBehaviour.define("${id}", {
           behaviourCatalogCache || [],
           searchEl.value,
           attachedScriptBehaviourIds(entityId),
+          attachedBuiltinTypes(entityId),
         );
         if (e.key === "Escape") {
           e.preventDefault();
@@ -3418,6 +3568,7 @@ VNUiBehaviour.define("${id}", {
           if (!item || item.kind === "invalid" || item.attached) return;
           closeBehaviourPicker();
           if (item.kind === "create") await createAndMountScriptBehaviour(entityId, item.id);
+          else if (item.kind === "builtin") mountBuiltinBehaviour(entityId, item.id);
           else mountScriptBehaviour(entityId, item.id);
         }
       });
@@ -3433,6 +3584,44 @@ VNUiBehaviour.define("${id}", {
         setStatus(t("messages.removedBehaviour"));
       });
     });
+
+    const patchBehaviourProp = (index, patch) => {
+      ui = UICore.updateEntityBehaviourProps(ui, entityId, index, patch, currentScreenId);
+      markDirty({ immediate: true });
+      applyPreviewUi();
+    };
+
+    els.propContent?.querySelectorAll("[data-beh-prop]")?.forEach((input) => {
+      const idx = Number(input.getAttribute("data-beh-index"));
+      const key = input.getAttribute("data-beh-prop");
+      if (!key || !Number.isInteger(idx)) return;
+      const apply = () => {
+        let value = input.type === "number" ? Number(input.value) : input.value;
+        if (input.type === "checkbox") value = input.checked;
+        patchBehaviourProp(idx, { [key]: value });
+        if (key === "action") renderPropertyPanel();
+      };
+      input.addEventListener("change", apply);
+      if (input.tagName === "TEXTAREA" || input.type === "text") {
+        input.addEventListener("blur", apply);
+      }
+    });
+
+    els.propContent?.querySelectorAll("[data-beh-field]")?.forEach((input) => {
+      const idx = Number(input.getAttribute("data-beh-index"));
+      const field = input.getAttribute("data-beh-field");
+      if (!field || !Number.isInteger(idx)) return;
+      const apply = () => {
+        let value = input.type === "number" ? Number(input.value) : input.value;
+        if (input.type === "checkbox") value = input.checked;
+        patchBehaviourProp(idx, { fields: { [field]: value } });
+      };
+      input.addEventListener("change", apply);
+      if (input.tagName === "TEXTAREA" || input.type === "text") {
+        input.addEventListener("blur", apply);
+      }
+    });
+
     const btnDelete = document.getElementById("prop-entity-delete");
     if (btnDelete) {
       btnDelete.addEventListener("click", () => {
@@ -3769,10 +3958,91 @@ VNUiBehaviour.define("${id}", {
       .join("");
   }
 
+  function bindOverlayScreenProps(overlayId) {
+    const nameInput = document.getElementById("prop-overlay-name");
+    const backdropInput = document.getElementById("prop-overlay-backdrop");
+    const deleteBtn = document.getElementById("btn-delete-overlay");
+
+    nameInput?.addEventListener("change", () => {
+      ui = UICore.renameOverlay(ui, overlayId, nameInput.value);
+      markDirty({ immediate: true });
+      populateScreenSelect();
+      els.selScreen.value = currentScreenId;
+      renderPropertyPanel();
+    });
+
+    backdropInput?.addEventListener("change", () => {
+      ui = UICore.setOverlayBackdrop(ui, overlayId, backdropInput.value, currentScreenId);
+      markDirty({ immediate: true });
+      applyPreviewUi();
+      renderOverlay();
+    });
+
+    deleteBtn?.addEventListener("click", () => {
+      const ov = UICore.getOverlay(ui, overlayId);
+      const label = ov?.name || overlayId;
+      if (!window.confirm(t("confirm.deleteOverlayScreen", { name: label }) || `删除 overlay 界面「${label}」？`)) {
+        return;
+      }
+      ui = UICore.removeOverlay(ui, overlayId);
+      markDirty({ immediate: true });
+      populateScreenSelect();
+      switchScreen("title");
+      setStatus(t("messages.deletedOverlay", { name: label }) || `已删除 overlay：${label}`);
+    });
+  }
+
+  function createOverlayScreen() {
+    const nextIndex = UICore.listOverlays(ui).length + 1;
+    const defaultId = `screen_${nextIndex}`;
+    const idRaw = window.prompt(t("prompts.overlayId") || "界面 ID（字母开头，如 screen_shop）", defaultId);
+    if (idRaw == null) return;
+    const id = String(idRaw).trim();
+    if (!UICore.isSafeOverlayId(id)) {
+      setStatus(t("messages.invalidOverlayId") || "ID 无效：需字母开头，仅含字母数字 _-", "err");
+      return;
+    }
+    if (UICore.getOverlay(ui, id)) {
+      setStatus(t("messages.overlayIdExists") || "该 ID 已存在。", "err");
+      return;
+    }
+    const nameRaw = window.prompt(t("prompts.overlayName") || "显示名称", id);
+    if (nameRaw == null) return;
+    const name = String(nameRaw).trim() || id;
+    ui = UICore.addOverlay(ui, { id, name });
+    markDirty({ immediate: true });
+    populateScreenSelect();
+    switchScreen(UICore.makeOverlayEditorScreenId(id));
+    setStatus(t("messages.addedOverlay", { name }) || `已创建 overlay：${name}`);
+  }
+
   function renderPropertyPanel() {
     closeBehaviourPicker();
     if (!els.propContent) return;
     if (!selectedLayer) {
+      if (UICore.screenUsesOverlayRuntime(currentScreenId)) {
+        const overlayId = UICore.parseOverlayEditorScreenId(currentScreenId);
+        const ov = UICore.getOverlay(ui, overlayId);
+        els.propContent.innerHTML = `
+          <div class="ue-prop-title">${escHtml(ov?.name || overlayId)}</div>
+          <p class="ue-prop-hint">${t("hints.overlayScreen")}</p>
+          <div class="ue-prop-field">
+            <span>${t("props.overlayName")}</span>
+            <input type="text" id="prop-overlay-name" value="${escProp(ov?.name || "")}">
+          </div>
+          <div class="ue-prop-field">
+            <span>${t("props.overlayBackdrop")}</span>
+            <input type="text" id="prop-overlay-backdrop" value="${escProp(ov?.backdrop || "")}">
+          </div>
+          <div class="ue-prop-field">
+            <span>ID</span>
+            <input type="text" value="${escProp(overlayId)}" disabled>
+          </div>
+          <button type="button" class="ue-btn ue-btn--danger" id="btn-delete-overlay">${t("actions.deleteOverlayScreen")}</button>`;
+        bindOverlayScreenProps(overlayId);
+        updateLayerToolState();
+        return;
+      }
       els.propContent.innerHTML = `
         <div class="ue-prop-title">${t("props.noLayerSelected")}</div>
         <p class="ue-prop-hint">${t("hints.noLayerSelected")}</p>`;
@@ -3935,19 +4205,132 @@ VNUiBehaviour.define("${id}", {
       const scriptBlocks = components
         .filter((c) => c.kind === "behaviour")
         .map((c) => {
-          const title =
-            c.type === "script"
-              ? escHtml(c.behaviourId || "Script")
-              : escHtml(c.type || "Component");
+          const title = escHtml(c.title || c.behaviourId || c.type || "Component");
+          const p = c.props || {};
+          let body = "";
+          if (c.type === "shape") {
+            body = `
+              <div class="ue-insp-row"><span class="ue-insp-label">${t("props.shapeFill")}</span>
+                <input type="text" data-beh-index="${c.index}" data-beh-prop="fill" value="${escProp(p.fill || "")}"></div>
+              <div class="ue-insp-row"><span class="ue-insp-label">${t("props.shapeStroke")}</span>
+                <input type="text" data-beh-index="${c.index}" data-beh-prop="stroke" value="${escProp(p.stroke || "")}"></div>
+              <div class="ue-insp-row"><span class="ue-insp-label">${t("props.shapeStrokeWidth")}</span>
+                <input type="number" min="0" max="32" step="1" data-beh-index="${c.index}" data-beh-prop="strokeWidth" value="${Number(p.strokeWidth) || 0}"></div>
+              <div class="ue-insp-row"><span class="ue-insp-label">${t("props.shapeRadius")}</span>
+                <input type="number" min="0" max="999" step="1" data-beh-index="${c.index}" data-beh-prop="radius" value="${Number(p.radius) || 0}"></div>`;
+          } else if (c.type === "text") {
+            const align = p.align === "left" || p.align === "right" ? p.align : "center";
+            body = `
+              <div class="ue-insp-row"><span class="ue-insp-label">${t("props.textContent")}</span>
+                <textarea rows="2" data-beh-index="${c.index}" data-beh-prop="content">${escHtml(p.content || "")}</textarea></div>
+              <div class="ue-insp-row"><span class="ue-insp-label">${t("props.textColor")}</span>
+                <input type="text" data-beh-index="${c.index}" data-beh-prop="color" value="${escProp(p.color || "")}"></div>
+              <div class="ue-insp-row"><span class="ue-insp-label">${t("props.textAlign")}</span>
+                <select data-beh-index="${c.index}" data-beh-prop="align">
+                  <option value="left"${align === "left" ? " selected" : ""}>left</option>
+                  <option value="center"${align === "center" ? " selected" : ""}>center</option>
+                  <option value="right"${align === "right" ? " selected" : ""}>right</option>
+                </select></div>
+              <div class="ue-insp-row"><span class="ue-insp-label">${t("props.textFontSize")}</span>
+                <input type="number" min="8" max="120" step="1" data-beh-index="${c.index}" data-beh-prop="fontSize" value="${Number(p.fontSize) || 20}"></div>
+              <div class="ue-insp-row"><span class="ue-insp-label">${t("props.textFontWeight")}</span>
+                <select data-beh-index="${c.index}" data-beh-prop="fontWeight">
+                  <option value="normal"${p.fontWeight !== "bold" ? " selected" : ""}>normal</option>
+                  <option value="bold"${p.fontWeight === "bold" ? " selected" : ""}>bold</option>
+                </select></div>`;
+          } else if (c.type === "button") {
+            const action =
+              p.action === "openPlay"
+                ? "openPlay"
+                : p.action === "openScreen"
+                  ? "openScreen"
+                  : p.action === "closeScreen"
+                    ? "closeScreen"
+                    : "none";
+            const overlayOpts = UICore.listOverlays(ui)
+              .map(
+                (o) =>
+                  `<option value="${escProp(o.id)}"${p.screenId === o.id ? " selected" : ""}>${escHtml(o.name)}</option>`,
+              )
+              .join("");
+            body = `
+              <div class="ue-insp-row"><span class="ue-insp-label">${t("props.buttonAction")}</span>
+                <select data-beh-index="${c.index}" data-beh-prop="action">
+                  <option value="none"${action === "none" ? " selected" : ""}>none</option>
+                  <option value="openPlay"${action === "openPlay" ? " selected" : ""}>openPlay</option>
+                  <option value="openScreen"${action === "openScreen" ? " selected" : ""}>openScreen</option>
+                  <option value="closeScreen"${action === "closeScreen" ? " selected" : ""}>closeScreen</option>
+                </select></div>
+              <div class="ue-insp-row ue-btn-play-row"${action === "openPlay" ? "" : " hidden"}><span class="ue-insp-label">${t("props.buttonPlayId")}</span>
+                <input type="text" data-beh-index="${c.index}" data-beh-prop="playId" value="${escProp(p.playId || "")}" placeholder="demo-panel"></div>
+              <div class="ue-insp-row ue-btn-screen-row"${action === "openScreen" || action === "closeScreen" ? "" : " hidden"}><span class="ue-insp-label">${t("props.buttonScreenId")}</span>
+                <select data-beh-index="${c.index}" data-beh-prop="screenId">
+                  <option value="">${action === "closeScreen" ? t("props.buttonScreenCurrent") : ""}</option>
+                  ${overlayOpts}
+                </select></div>
+              <p class="ue-insp-hint">${t("hints.entityButtonAction")}</p>`;
+          } else if (c.type === "script") {
+            const bid = c.behaviourId || p.behaviourId || "";
+            const schema = getBehaviourPropsSchema(bid);
+            const schemaKeys = Object.keys(schema);
+            const loadState = behaviourSchemaLoadState[bid];
+            if (bid && !schemaKeys.length && loadState !== "done" && loadState !== "fail") {
+              ensureBehaviourSchema(bid);
+              body = `<p class="ue-insp-hint">${t("hints.scriptPropsLoading")}</p>`;
+            } else if (!schemaKeys.length) {
+              body = `<p class="ue-insp-hint">${t("hints.scriptPropsEmpty")}</p>`;
+            } else {
+              const fields = p.fields && typeof p.fields === "object" ? p.fields : {};
+              const resolved =
+                typeof EntityBehaviour !== "undefined" && EntityBehaviour.resolveInstanceProps
+                  ? EntityBehaviour.resolveInstanceProps(schema, fields)
+                  : fields;
+              body =
+                schemaKeys
+                  .map((key) => {
+                    const def = schema[key];
+                    const label = escHtml(def.label || key);
+                    const val = Object.prototype.hasOwnProperty.call(resolved, key)
+                      ? resolved[key]
+                      : def.default;
+                    if (def.type === "boolean") {
+                      return `<div class="ue-insp-row"><span class="ue-insp-label">${label}</span>
+                <input type="checkbox" data-beh-index="${c.index}" data-beh-field="${escProp(key)}"${val ? " checked" : ""}></div>`;
+                    }
+                    if (def.type === "number") {
+                      const minAttr = Number.isFinite(def.min) ? ` min="${def.min}"` : "";
+                      const maxAttr = Number.isFinite(def.max) ? ` max="${def.max}"` : "";
+                      return `<div class="ue-insp-row"><span class="ue-insp-label">${label}</span>
+                <input type="number" step="any"${minAttr}${maxAttr} data-beh-index="${c.index}" data-beh-field="${escProp(key)}" value="${escProp(val)}"></div>`;
+                    }
+                    if (def.type === "enum") {
+                      const opts = (def.options || [])
+                        .map(
+                          (o) =>
+                            `<option value="${escProp(o)}"${String(val) === String(o) ? " selected" : ""}>${escHtml(o)}</option>`,
+                        )
+                        .join("");
+                      return `<div class="ue-insp-row"><span class="ue-insp-label">${label}</span>
+                <select data-beh-index="${c.index}" data-beh-field="${escProp(key)}">${opts}</select></div>`;
+                    }
+                    return `<div class="ue-insp-row"><span class="ue-insp-label">${label}</span>
+                <input type="text" data-beh-index="${c.index}" data-beh-field="${escProp(key)}" value="${escProp(val)}"></div>`;
+                  })
+                  .join("") + `<p class="ue-insp-hint">${t("hints.scriptPropsHint")}</p>`;
+            }
+          } else {
+            body = `<p class="ue-insp-hint">${t("hints.scriptComponentPropsLater")}</p>`;
+          }
           return `
           <section class="ue-insp-comp" data-comp-block>
             <div class="ue-insp-comp-head">
               <button type="button" class="ue-insp-fold" data-comp-fold aria-label="Fold">▾</button>
               <span class="ue-insp-comp-name">${title}</span>
+              ${c.type !== "script" ? `<span class="ue-insp-comp-badge">Built-in</span>` : ""}
               <button type="button" class="ue-insp-comp-remove" data-remove-behaviour="${c.index}" title="Remove">×</button>
             </div>
             <div class="ue-insp-comp-body">
-              <p class="ue-insp-hint">Script component. Custom serialized props come later.</p>
+              ${body}
             </div>
           </section>`;
         })
@@ -4003,7 +4386,7 @@ VNUiBehaviour.define("${id}", {
           <div class="ue-insp-add-wrap ue-beh-picker-wrap">
             <button type="button" class="ue-insp-add-btn" id="prop-entity-add-behaviour">Add Component</button>
             <div class="ue-beh-picker" id="entity-behaviour-picker" hidden>
-              <input type="search" id="entity-behaviour-search" class="ue-beh-picker-search" placeholder="Search..." autocomplete="off" spellcheck="false">
+              <input type="search" id="entity-behaviour-search" class="ue-beh-picker-search" placeholder="${escProp(t("props.behaviourSearchPlaceholder"))}" autocomplete="off" spellcheck="false">
               <div class="ue-beh-picker-list" id="entity-behaviour-list"></div>
             </div>
           </div>
@@ -4245,42 +4628,17 @@ VNUiBehaviour.define("${id}", {
     const menu = els.ctxMenu;
     if (!menu) return;
 
+    syncLayerAddActionsMenu(menu);
+
     const onGame = UICore.screenUsesGameRuntime(currentScreenId);
-    const onTitle = UICore.screenSupportsEntities?.(currentScreenId);
+    const supportsEntities = UICore.screenSupportsEntities?.(currentScreenId);
     const onSave = UICore.screenUsesSaveRuntime(currentScreenId);
     const onSettings = UICore.screenUsesSettingsRuntime(currentScreenId);
-    const slotBtn = menu.querySelector('[data-action="add-sprite-slot"]');
-    const spriteBtn = menu.querySelector('[data-action="add-sprite-layer"]');
-    const imageBtn = menu.querySelector('[data-action="add-image-layer"]');
-    if (slotBtn) {
-      slotBtn.hidden = !onGame;
-      slotBtn.disabled = UICore.getSpriteSlots(ui).length >= UICore.MAX_SPRITE_SLOTS;
-    }
-    if (spriteBtn) {
-      spriteBtn.hidden = !onGame;
-      spriteBtn.disabled = UICore.getSpriteLayers(ui).length >= UICore.MAX_SPRITE_LAYERS;
-    }
-    if (imageBtn) {
-      imageBtn.hidden = onSave || onSettings || UICore.screenUsesPlayRuntime(currentScreenId) || UICore.screenUsesHistoryRuntime(currentScreenId) || !onGame;
-      imageBtn.disabled = UICore.getImageLayers(ui, currentScreenId).length >= UICore.MAX_IMAGE_LAYERS;
-    }
-    const videoBtn = menu.querySelector('[data-action="add-video-layer"]');
-    if (videoBtn) {
-      videoBtn.hidden = !onGame;
-      videoBtn.disabled = UICore.getVideoLayers(ui, currentScreenId).length >= UICore.MAX_VIDEO_LAYERS;
-    }
-    const entityBtn = menu.querySelector('[data-action="add-entity"]');
-    if (entityBtn) {
-      entityBtn.hidden = !onTitle;
-      entityBtn.disabled =
-        !!onTitle &&
-        UICore.getEntities(ui, currentScreenId).length >= UICore.MAX_ENTITIES_PER_SCREEN;
-    }
     if (onSave || onSettings || UICore.screenUsesPlayRuntime(currentScreenId)) {
       menu.hidden = true;
       return;
     }
-    if (!onGame && !onTitle) {
+    if (!onGame && !supportsEntities) {
       menu.hidden = true;
       return;
     }
@@ -4381,7 +4739,7 @@ VNUiBehaviour.define("${id}", {
 
   function addEntityAt(logical) {
     if (!UICore.screenSupportsEntities?.(currentScreenId)) {
-      setStatus(t("messages.entityTitleOnly") || "自定义图层目前仅支持标题页。", "err");
+      setStatus(t("messages.entityScreenOnly") || "自定义图层仅支持 overlay 界面。", "err");
       return;
     }
     if (UICore.getEntities(ui, currentScreenId).length >= UICore.MAX_ENTITIES_PER_SCREEN) {
@@ -4956,6 +5314,10 @@ VNUiBehaviour.define("${id}", {
       switchScreen(els.selScreen.value);
     });
 
+    els.btnNewOverlayScreen?.addEventListener("click", () => {
+      createOverlayScreen();
+    });
+
     els.selZoom?.addEventListener("change", () => {
       previewZoom = Number(els.selZoom.value) || 1;
       updatePreviewLayout();
@@ -5024,11 +5386,10 @@ VNUiBehaviour.define("${id}", {
       && (
         UICore.SCREEN_IDS.includes(UICore.resolveScreenId(pendingScreenId))
         || UICore.screenUsesPlayRuntime(pendingScreenId)
+        || UICore.screenUsesOverlayRuntime(pendingScreenId)
       )
     ) {
-      currentScreenId = UICore.screenUsesPlayRuntime(pendingScreenId)
-        ? pendingScreenId
-        : UICore.resolveScreenId(pendingScreenId);
+      currentScreenId = UICore.resolveEditorScreenId(pendingScreenId);
       applyScreenUiState(currentScreenId);
     }
     ensureValidSelectedLayer();

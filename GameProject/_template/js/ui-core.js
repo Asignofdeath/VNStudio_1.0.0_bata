@@ -2,15 +2,15 @@
  * 游戏界面配置 — 浏览器 + Node 共用
  *
  * ui.json v12：主题 + 五内置屏 + playScreens + 内部图层 + textReveal + game-hud
- * + title.entities（自定义空图层，Phase 1）
+ * + overlays.*.entities（自定义图层 + 内置 Shape/Text/Button + script）
+ *   标题等系统屏不再支持 entities（仅 overlay）
  */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) {
     module.exports = api;
-  } else {
-    root.UICore = api;
   }
+  if (root) root.UICore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
@@ -21,6 +21,10 @@
   const HISTORY_STYLE_ID = "vn-ui-history-styles";
   const PLAY_STYLE_ID = "vn-ui-play-styles";
   const PLAY_SCREEN_PREFIX = "play:";
+  const OVERLAY_SCREEN_PREFIX = "overlay:";
+  const OVERLAY_STYLE_ID = "vn-ui-overlay-styles";
+  const CUSTOM_OVERLAY_ROOT_ID = "custom-overlay-root";
+  const MAX_OVERLAY_SCREENS = 32;
   const CANVAS_W = 1920;
   const CANVAS_H = 1080;
   const SCREEN_IDS = ["game", "title", "save", "settings", "history"];
@@ -1653,9 +1657,30 @@
     return !!parsePlayEditorScreenId(screenId);
   }
 
+  function parseOverlayEditorScreenId(screenId) {
+    const id = trimStr(screenId);
+    if (!id.startsWith(OVERLAY_SCREEN_PREFIX)) return null;
+    const overlayId = id.slice(OVERLAY_SCREEN_PREFIX.length);
+    return isSafeOverlayId(overlayId) ? overlayId : null;
+  }
+
+  function makeOverlayEditorScreenId(overlayId) {
+    return `${OVERLAY_SCREEN_PREFIX}${trimStr(overlayId)}`;
+  }
+
+  function screenUsesOverlayRuntime(screenId) {
+    return !!parseOverlayEditorScreenId(screenId);
+  }
+
+  function isSafeOverlayId(id) {
+    return /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(String(id || ""));
+  }
+
   function resolveEditorScreenId(screenId) {
-    if (screenUsesPlayRuntime(screenId)) return trimStr(screenId);
-    return resolveScreenId(screenId);
+    const id = trimStr(screenId);
+    if (screenUsesPlayRuntime(id)) return id;
+    if (screenUsesOverlayRuntime(id)) return id;
+    return resolveScreenId(id);
   }
 
   function listPlayScreenIds(ui) {
@@ -1665,22 +1690,55 @@
   }
 
   function listEditorScreenIds(ui, playDefs) {
-    const ids = [...SCREEN_IDS];
+    return listScreenAssets(ui, playDefs).map((a) => a.editorId);
+  }
+
+  function listScreenAssets(ui, playDefs) {
+    const cfg = normalizeUi(ui);
+    const out = [];
+    for (const id of SCREEN_IDS) {
+      out.push({
+        id: id,
+        editorId: id,
+        kind: "system",
+        name: SCREEN_LABELS[id] || id,
+      });
+    }
+    for (const [oid, ov] of Object.entries(cfg.overlays || {})) {
+      if (!isSafeOverlayId(oid)) continue;
+      out.push({
+        id: oid,
+        editorId: makeOverlayEditorScreenId(oid),
+        kind: "overlay",
+        name: trimStr(ov?.name) || oid,
+      });
+    }
     const manifestIds = new Set();
     if (Array.isArray(playDefs)) {
       for (const play of playDefs) {
         const id = trimStr(play?.id);
         if (!id || play.uiKit === false) continue;
         manifestIds.add(id);
-        ids.push(makePlayEditorScreenId(id));
+        out.push({
+          id: id,
+          editorId: makePlayEditorScreenId(id),
+          kind: "play",
+          name: getPlayScreenLabel(cfg, id, play.name),
+        });
       }
     }
     for (const playId of listPlayScreenIds(ui)) {
       if (manifestIds.size && !manifestIds.has(playId)) continue;
       const editorId = makePlayEditorScreenId(playId);
-      if (!ids.includes(editorId)) ids.push(editorId);
+      if (out.some((a) => a.editorId === editorId)) continue;
+      out.push({
+        id: playId,
+        editorId: editorId,
+        kind: "play",
+        name: getPlayScreenLabel(cfg, playId, playId),
+      });
     }
-    return ids;
+    return out;
   }
 
   function getPlayScreenLabel(ui, playId, fallbackName) {
@@ -1689,6 +1747,7 @@
   }
 
   function screenUsesGameRuntime(screenId) {
+    if (screenUsesPlayRuntime(screenId) || screenUsesOverlayRuntime(screenId)) return false;
     return resolveScreenId(screenId) === "game";
   }
 
@@ -1710,6 +1769,7 @@
 
   function internalLayerComponentIdsForScreen(screenId) {
     if (screenUsesPlayRuntime(screenId)) return PLAY_INTERNAL_LAYER_COMPONENT_IDS;
+    if (screenUsesOverlayRuntime(screenId)) return [];
     const sid = resolveScreenId(screenId);
     if (sid === "game") return INTERNAL_LAYER_COMPONENT_IDS;
     if (sid === "save") return SAVE_INTERNAL_LAYER_COMPONENT_IDS;
@@ -1720,6 +1780,7 @@
 
   function systemLayerIdsForScreen(screenId) {
     if (screenUsesPlayRuntime(screenId)) return PLAY_SYSTEM_LAYER_IDS;
+    if (screenUsesOverlayRuntime(screenId)) return [];
     const sid = resolveScreenId(screenId);
     if (sid === "game") return SYSTEM_LAYER_IDS;
     if (sid === "save") return SAVE_SYSTEM_LAYER_IDS;
@@ -1730,6 +1791,7 @@
 
   function draggableComponentIdsForScreen(screenId) {
     if (screenUsesPlayRuntime(screenId)) return PLAY_DRAGGABLE_COMPONENT_IDS;
+    if (screenUsesOverlayRuntime(screenId)) return [];
     const sid = resolveScreenId(screenId);
     if (sid === "game") return DRAGGABLE_COMPONENT_IDS;
     if (sid === "save") return SAVE_DRAGGABLE_COMPONENT_IDS;
@@ -1740,6 +1802,7 @@
 
   function layoutSelectorsForScreen(screenId) {
     if (screenUsesPlayRuntime(screenId)) return PLAY_LAYOUT_SELECTORS;
+    if (screenUsesOverlayRuntime(screenId)) return {};
     const sid = resolveScreenId(screenId);
     if (sid === "game") return LAYOUT_SELECTORS;
     if (sid === "save") return SAVE_LAYOUT_SELECTORS;
@@ -2036,8 +2099,135 @@
   function getScreenData(cfg, screenId) {
     const playId = parsePlayEditorScreenId(screenId);
     if (playId) return cfg.playScreens?.[playId] || null;
+    const overlayId = parseOverlayEditorScreenId(screenId);
+    if (overlayId) return cfg.overlays?.[overlayId] || null;
     const id = resolveScreenId(screenId);
     return cfg.screens?.[id] || null;
+  }
+
+  function defaultOverlayScreen(overlayId, name) {
+    const id = trimStr(overlayId);
+    return {
+      id: id,
+      name: trimStr(name) || id,
+      backdrop: "rgba(0, 0, 0, 0.55)",
+      entities: [],
+      layerOrder: [],
+    };
+  }
+
+  function ensureOverlays(cfg) {
+    if (!cfg.overlays || typeof cfg.overlays !== "object") {
+      cfg.overlays = {};
+    }
+    const out = {};
+    for (const [rawId, raw] of Object.entries({ ...cfg.overlays })) {
+      if (Object.keys(out).length >= MAX_OVERLAY_SCREENS) break;
+      if (!isSafeOverlayId(rawId)) continue;
+      const base = defaultOverlayScreen(rawId, raw?.name);
+      const merged = mergeDeep(base, raw || {});
+      merged.id = rawId;
+      merged.name = trimStr(merged.name) || rawId;
+      merged.backdrop = sanitizeCssColor(merged.backdrop, "rgba(0, 0, 0, 0.55)");
+      const rawList = Array.isArray(merged.entities) ? merged.entities : [];
+      const ents = [];
+      const seen = new Set();
+      for (const item of rawList) {
+        if (ents.length >= MAX_ENTITIES_PER_SCREEN) break;
+        const ent = normalizeEntity(item);
+        if (!ent || seen.has(ent.id)) continue;
+        seen.add(ent.id);
+        ents.push(ent);
+      }
+      merged.entities = ents;
+      merged.layerOrder = Array.isArray(merged.layerOrder)
+        ? merged.layerOrder.filter((lid) => parseEntityLayerId(lid))
+        : [];
+      for (const ent of ents) {
+        const lid = entityLayerLayerId(ent.id);
+        if (!merged.layerOrder.includes(lid)) merged.layerOrder.push(lid);
+      }
+      out[rawId] = merged;
+    }
+    cfg.overlays = out;
+    return cfg;
+  }
+
+  function ensureScreensIndex(cfg) {
+    const index = [];
+    for (const id of SCREEN_IDS) {
+      index.push({ id: id, kind: "system", name: SCREEN_LABELS[id] || id });
+    }
+    for (const [oid, ov] of Object.entries(cfg.overlays || {})) {
+      index.push({ id: oid, kind: "overlay", name: trimStr(ov?.name) || oid });
+    }
+    for (const [pid, ps] of Object.entries(cfg.playScreens || {})) {
+      if (!/^[a-z][a-z0-9-]*$/.test(pid)) continue;
+      index.push({ id: pid, kind: "play", name: trimStr(ps?.name) || pid });
+    }
+    cfg.screensIndex = index;
+    return cfg;
+  }
+
+  function listOverlays(ui) {
+    const cfg = normalizeUi(ui);
+    return Object.keys(cfg.overlays || {}).map(function (id) {
+      const ov = cfg.overlays[id];
+      return { id: id, name: trimStr(ov?.name) || id, editorId: makeOverlayEditorScreenId(id) };
+    });
+  }
+
+  function getOverlay(ui, overlayId) {
+    const key = trimStr(overlayId);
+    if (!key) return null;
+    return normalizeUi(ui).overlays?.[key] || null;
+  }
+
+  function allocOverlayId(cfg) {
+    const used = new Set(Object.keys(cfg.overlays || {}));
+    for (var i = 1; i < 10000; i++) {
+      var id = "screen_" + i;
+      if (!used.has(id)) return id;
+    }
+    return "screen_" + Date.now().toString(36);
+  }
+
+  function addOverlay(ui, opts) {
+    let cfg = normalizeUi(ui);
+    if (!cfg.overlays) cfg.overlays = {};
+    if (Object.keys(cfg.overlays).length >= MAX_OVERLAY_SCREENS) return cfg;
+    const id = isSafeOverlayId(opts?.id) ? trimStr(opts.id) : allocOverlayId(cfg);
+    if (cfg.overlays[id]) return cfg;
+    cfg.overlays[id] = defaultOverlayScreen(id, opts?.name);
+    cfg = normalizeUi(cfg);
+    return cfg;
+  }
+
+  function removeOverlay(ui, overlayId) {
+    const cfg = normalizeUi(ui);
+    const key = trimStr(overlayId);
+    if (!key || !cfg.overlays?.[key]) return cfg;
+    delete cfg.overlays[key];
+    ensureScreensIndex(cfg);
+    return cfg;
+  }
+
+  function renameOverlay(ui, overlayId, name) {
+    const cfg = normalizeUi(ui);
+    const ov = cfg.overlays?.[trimStr(overlayId)];
+    if (!ov) return cfg;
+    ov.name = trimStr(name) || ov.name;
+    ensureScreensIndex(cfg);
+    return cfg;
+  }
+
+  function setOverlayBackdrop(ui, overlayId, backdrop, screenId) {
+    const cfg = normalizeUi(ui);
+    const key = trimStr(overlayId);
+    const ov = cfg.overlays?.[key];
+    if (!ov) return cfg;
+    ov.backdrop = sanitizeCssColor(backdrop, ov.backdrop || "rgba(0, 0, 0, 0.55)");
+    return cfg;
   }
 
   function normalizePlayRuntimeCopy(raw, locale = "zh") {
@@ -2991,7 +3181,14 @@
 
 
   function screenSupportsEntities(screenId) {
-    return resolveScreenId(screenId) === "title";
+    return screenUsesOverlayRuntime(screenId);
+  }
+
+  function uiEntitiesHostId(screenId) {
+    const sid = resolveEditorScreenId(screenId);
+    const overlayId = parseOverlayEditorScreenId(sid);
+    if (overlayId) return "ui-entities-overlay-" + overlayId;
+    return "";
   }
 
   function entityLayerLayerId(entityId) {
@@ -3011,18 +3208,99 @@
     return /^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/.test(String(id || ""));
   }
 
-  /** 内置 Transform 组件类型名（Inspector / getComponent） */
+  /** 内置组件类型名（Inspector / getComponent；JSON 存盘用小写 type） */
   const COMPONENT_TYPE_TRANSFORM = "Transform";
+  const COMPONENT_TYPE_SHAPE = "Shape";
+  const COMPONENT_TYPE_TEXT = "Text";
+  const COMPONENT_TYPE_BUTTON = "Button";
+
+  /** 每种 type 在单个 entity 上最多挂一份（script 除外） */
+  const SINGLETON_BEHAVIOUR_TYPES = new Set(["shape", "text", "button"]);
+
+  function sanitizeCssColor(raw, fallback) {
+    const s = trimStr(raw);
+    if (!s || s.length > 64) return fallback;
+    if (/[;{}<>]|url\s*\(/i.test(s)) return fallback;
+    return s;
+  }
+
+  function normalizeShapeProps(props) {
+    const src = props && typeof props === "object" ? props : {};
+    const strokeWidthRaw =
+      src.strokeWidth != null && src.strokeWidth !== "" ? Number(src.strokeWidth) : 1;
+    const radiusRaw = src.radius != null && src.radius !== "" ? Number(src.radius) : 8;
+    const strokeWidth = Math.max(0, Math.min(32, Math.round(Number.isFinite(strokeWidthRaw) ? strokeWidthRaw : 1)));
+    const radius = Math.max(0, Math.min(999, Math.round(Number.isFinite(radiusRaw) ? radiusRaw : 8)));
+    return {
+      fill: sanitizeCssColor(src.fill, "rgba(70, 90, 120, 0.9)"),
+      stroke: sanitizeCssColor(src.stroke, "rgba(255, 255, 255, 0.35)"),
+      strokeWidth: strokeWidth,
+      radius: radius,
+    };
+  }
+
+  function normalizeTextProps(props) {
+    const src = props && typeof props === "object" ? props : {};
+    const alignRaw = trimStr(src.align).toLowerCase();
+    const align =
+      alignRaw === "left" || alignRaw === "right" || alignRaw === "center" ? alignRaw : "center";
+    const weightRaw = trimStr(src.fontWeight).toLowerCase();
+    const fontWeight = weightRaw === "bold" || weightRaw === "700" ? "bold" : "normal";
+    const fontSize = Math.max(8, Math.min(120, Math.round(Number(src.fontSize) || 20)));
+    return {
+      content: String(src.content != null ? src.content : "Label").slice(0, 500),
+      color: sanitizeCssColor(src.color, "#ffffff"),
+      align: align,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+    };
+  }
+
+  function normalizeButtonProps(props) {
+    const src = props && typeof props === "object" ? props : {};
+    const actionRaw = trimStr(src.action).toLowerCase();
+    let action = "none";
+    if (actionRaw === "openplay") action = "openPlay";
+    else if (actionRaw === "openscreen") action = "openScreen";
+    else if (actionRaw === "closescreen") action = "closeScreen";
+    const out = { action: action };
+    if (action === "openPlay") {
+      const playId = trimStr(src.playId).replace(/[\\/]/g, "");
+      if (playId && playId.length <= 64 && !playId.includes("..")) {
+        out.playId = playId;
+      } else {
+        out.playId = "";
+      }
+    }
+    if (action === "openScreen") {
+      const target = trimStr(src.screenId).replace(/[\\/]/g, "");
+      if (isSafeOverlayId(target)) out.screenId = target;
+      else out.screenId = "";
+    }
+    if (action === "closeScreen") {
+      const target = trimStr(src.screenId).replace(/[\\/]/g, "");
+      if (target && isSafeOverlayId(target)) out.screenId = target;
+    }
+    return out;
+  }
+
+  function defaultBuiltinBehaviourProps(type) {
+    if (type === "shape") return normalizeShapeProps({});
+    if (type === "text") return normalizeTextProps({});
+    if (type === "button") return normalizeButtonProps({ action: "openPlay", playId: "" });
+    return {};
+  }
 
   /** behaviours：script 需 props.behaviourId；transform 不进数组（用 entity.rect） */
   function normalizeBehaviour(raw) {
     if (!raw || typeof raw !== "object") return null;
-    const type = trimStr(raw.type);
-    if (!type) return null;
+    const typeRaw = trimStr(raw.type);
+    if (!typeRaw) return null;
     // Transform 为内置组件，存盘在 entity.rect；若旧数据写在 behaviours 中则丢弃条目
-    if (type === "transform" || type === COMPONENT_TYPE_TRANSFORM) return null;
+    if (typeRaw === "transform" || typeRaw === COMPONENT_TYPE_TRANSFORM) return null;
     const props = raw.props && typeof raw.props === "object" ? Object.assign({}, raw.props) : {};
-    if (type === "script") {
+    const typeLower = typeRaw.toLowerCase();
+    if (typeLower === "script" || typeRaw === "script") {
       const behaviourId = trimStr(props.behaviourId);
       if (!isSafeBehaviourId(behaviourId)) return null;
       const out = { type: "script", props: { behaviourId: behaviourId } };
@@ -3030,9 +3308,44 @@
       if (src && !src.includes("..") && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(src)) {
         out.props.src = src.replace(/^\/+/, "");
       }
+      const fields = normalizeScriptFields(props.fields);
+      if (fields && Object.keys(fields).length) out.props.fields = fields;
       return out;
     }
-    return { type: type, props: props };
+    if (typeLower === "shape" || typeRaw === COMPONENT_TYPE_SHAPE) {
+      return { type: "shape", props: normalizeShapeProps(props) };
+    }
+    if (typeLower === "text" || typeRaw === COMPONENT_TYPE_TEXT) {
+      return { type: "text", props: normalizeTextProps(props) };
+    }
+    if (typeLower === "button" || typeRaw === COMPONENT_TYPE_BUTTON) {
+      return { type: "button", props: normalizeButtonProps(props) };
+    }
+    // 未知 type：保留但截断 props，便于向前兼容
+    const safeProps = {};
+    Object.keys(props).slice(0, 24).forEach(function (k) {
+      const v = props[k];
+      if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+        safeProps[k] = typeof v === "string" ? String(v).slice(0, 500) : v;
+      }
+    });
+    return { type: typeLower || typeRaw, props: safeProps };
+  }
+
+  /** script props.fields：仅保留安全 key 与标量值 */
+  function normalizeScriptFields(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const out = {};
+    const keys = Object.keys(raw);
+    for (let i = 0; i < keys.length && Object.keys(out).length < 24; i++) {
+      const k = keys[i];
+      if (!/^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/.test(k)) continue;
+      const v = raw[k];
+      if (typeof v === "string") out[k] = String(v).slice(0, 500);
+      else if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+      else if (typeof v === "boolean") out[k] = v;
+    }
+    return out;
   }
 
   function extractTransformRectFromBehaviours(rawBehaviours, fallbackRect) {
@@ -3059,6 +3372,15 @@
     var behaviours = Array.isArray(src.behaviours)
       ? src.behaviours.map(normalizeBehaviour).filter(Boolean).slice(0, 32)
       : [];
+    if (behaviours.length) {
+      const seenSingleton = new Set();
+      behaviours = behaviours.filter(function (b) {
+        if (!b || !SINGLETON_BEHAVIOUR_TYPES.has(b.type)) return true;
+        if (seenSingleton.has(b.type)) return false;
+        seenSingleton.add(b.type);
+        return true;
+      });
+    }
     return {
       id: id,
       name: trimStr(src.name) || "自定义图层",
@@ -3070,7 +3392,7 @@
 
   /**
    * Inspector / 文档用：Transform（必选）+ 可移除 behaviours。
-   * @returns {{ kind: string, type: string, removable: boolean, index?: number, behaviourId?: string, props?: object }[]}
+   * @returns {{ kind: string, type: string, removable: boolean, index?: number, behaviourId?: string, props?: object, title?: string }[]}
    */
   function listEntityComponents(ent) {
     const list = [
@@ -3084,12 +3406,19 @@
     const behs = Array.isArray(ent && ent.behaviours) ? ent.behaviours : [];
     behs.forEach(function (b, index) {
       if (!b) return;
+      const type = String(b.type || "");
+      var title = type;
+      if (type === "script") title = trimStr(b.props && b.props.behaviourId) || "Script";
+      else if (type === "shape") title = COMPONENT_TYPE_SHAPE;
+      else if (type === "text") title = COMPONENT_TYPE_TEXT;
+      else if (type === "button") title = COMPONENT_TYPE_BUTTON;
       list.push({
         kind: "behaviour",
-        type: String(b.type || ""),
+        type: type,
+        title: title,
         removable: true,
         index: index,
-        behaviourId: b.type === "script" ? trimStr(b.props && b.props.behaviourId) : "",
+        behaviourId: type === "script" ? trimStr(b.props && b.props.behaviourId) : "",
         props: b.props && typeof b.props === "object" ? Object.assign({}, b.props) : {},
       });
     });
@@ -3097,15 +3426,12 @@
   }
 
   function entitiesForScreen(cfg, screenId) {
-    const screen = getScreenData(cfg, resolveScreenId(screenId));
-    return Array.isArray(screen && screen.entities) ? screen.entities : [];
+    const data = getScreenData(cfg, resolveEditorScreenId(screenId));
+    return Array.isArray(data && data.entities) ? data.entities : [];
   }
 
   function ensureEntities(cfg) {
-    for (const screenId of SCREEN_IDS) {
-      const screen = getScreenData(cfg, screenId);
-      if (!screen) continue;
-      const rawList = Array.isArray(screen.entities) ? screen.entities : [];
+    function normalizeEntityList(rawList) {
       const out = [];
       const seen = new Set();
       for (const item of rawList) {
@@ -3115,7 +3441,31 @@
         seen.add(ent.id);
         out.push(ent);
       }
-      screen.entities = screenSupportsEntities(screenId) ? out : [];
+      return out;
+    }
+
+    for (const screenId of SCREEN_IDS) {
+      const screen = getScreenData(cfg, screenId);
+      if (!screen) continue;
+      // 系统屏不再承载 entities（历史 title.entities 在 normalize 时清空）
+      if (Object.prototype.hasOwnProperty.call(screen, "entities")) {
+        screen.entities = [];
+      }
+    }
+
+    if (cfg.overlays && typeof cfg.overlays === "object") {
+      for (const [oid, screen] of Object.entries(cfg.overlays)) {
+        if (!screen || !isSafeOverlayId(oid)) continue;
+        const rawList = Array.isArray(screen.entities) ? screen.entities : [];
+        screen.entities = normalizeEntityList(rawList);
+        if (!Array.isArray(screen.layerOrder)) screen.layerOrder = [];
+        const valid = new Set(screen.entities.map(function (e) { return entityLayerLayerId(e.id); }));
+        screen.layerOrder = screen.layerOrder.filter(function (lid) { return valid.has(lid); });
+        for (const ent of screen.entities) {
+          const lid = entityLayerLayerId(ent.id);
+          if (!screen.layerOrder.includes(lid)) screen.layerOrder.push(lid);
+        }
+      }
     }
     return cfg;
   }
@@ -3147,7 +3497,7 @@
 
   function addEntity(ui, opts, screenId) {
     const cfg = normalizeUi(ui);
-    const sid = resolveScreenId(screenId);
+    const sid = resolveEditorScreenId(screenId);
     if (!screenSupportsEntities(sid)) return cfg;
     const screen = getScreenData(cfg, sid);
     if (!screen) return cfg;
@@ -3169,7 +3519,7 @@
 
   function removeEntity(ui, entityId, screenId) {
     const cfg = normalizeUi(ui);
-    const sid = resolveScreenId(screenId);
+    const sid = resolveEditorScreenId(screenId);
     const screen = getScreenData(cfg, sid);
     if (!screen || !Array.isArray(screen.entities)) return cfg;
     const key = trimStr(entityId);
@@ -3215,6 +3565,54 @@
     return cfg;
   }
 
+  /**
+   * 挂载内置 Shape / Text / Button（每种 type 至多一份）。
+   * @param {string} type "shape" | "text" | "button"
+   */
+  function addEntityBuiltinBehaviour(ui, entityId, type, props, screenId) {
+    const cfg = normalizeUi(ui);
+    const ent = findEntityInCfg(cfg, entityId, screenId);
+    if (!ent) return cfg;
+    const typeKey = trimStr(type).toLowerCase();
+    if (!SINGLETON_BEHAVIOUR_TYPES.has(typeKey)) return cfg;
+    if (!Array.isArray(ent.behaviours)) ent.behaviours = [];
+    if (ent.behaviours.length >= 32) return cfg;
+    if (ent.behaviours.some((b) => b && b.type === typeKey)) return cfg;
+    const merged =
+      props && typeof props === "object"
+        ? Object.assign({}, defaultBuiltinBehaviourProps(typeKey), props)
+        : defaultBuiltinBehaviourProps(typeKey);
+    const beh = normalizeBehaviour({ type: typeKey, props: merged });
+    if (!beh) return cfg;
+    ent.behaviours.push(beh);
+    return cfg;
+  }
+
+  function updateEntityBehaviourProps(ui, entityId, index, propsPatch, screenId) {
+    const cfg = normalizeUi(ui);
+    const ent = findEntityInCfg(cfg, entityId, screenId);
+    if (!ent || !Array.isArray(ent.behaviours)) return cfg;
+    const i = Number(index);
+    if (!Number.isInteger(i) || i < 0 || i >= ent.behaviours.length) return cfg;
+    const cur = ent.behaviours[i];
+    if (!cur) return cfg;
+    const baseProps = cur.props && typeof cur.props === "object" ? cur.props : {};
+    const patch = propsPatch && typeof propsPatch === "object" ? propsPatch : {};
+    let nextProps = Object.assign({}, baseProps, patch);
+    // script：fields 深度合并（Inspector 逐字段 patch）
+    if (cur.type === "script" && patch.fields && typeof patch.fields === "object") {
+      const baseFields =
+        baseProps.fields && typeof baseProps.fields === "object" ? baseProps.fields : {};
+      nextProps = Object.assign({}, baseProps, patch, {
+        fields: Object.assign({}, baseFields, patch.fields),
+      });
+    }
+    const beh = normalizeBehaviour({ type: cur.type, props: nextProps });
+    if (!beh) return cfg;
+    ent.behaviours[i] = beh;
+    return cfg;
+  }
+
   function removeEntityBehaviourAt(ui, entityId, index, screenId) {
     const cfg = normalizeUi(ui);
     const ent = findEntityInCfg(cfg, entityId, screenId);
@@ -3230,6 +3628,21 @@
     return list.some((b) => b && b.type === "script" && isSafeBehaviourId(b.props && b.props.behaviourId));
   }
 
+  function entityHasButtonBehaviour(ent) {
+    const list = Array.isArray(ent && ent.behaviours) ? ent.behaviours : [];
+    return list.some((b) => b && b.type === "button");
+  }
+
+  function entityIsInteractive(ent) {
+    return entityHasScriptBehaviour(ent) || entityHasButtonBehaviour(ent);
+  }
+
+  function getEntityBuiltinBehaviour(ent, type) {
+    const typeKey = trimStr(type).toLowerCase();
+    const list = Array.isArray(ent && ent.behaviours) ? ent.behaviours : [];
+    return list.find((b) => b && b.type === typeKey) || null;
+  }
+
   function getEntityRect(ui, entityId, screenId) {
     const ent = getEntity(ui, entityId, screenId);
     return ent ? Object.assign({}, ent.rect) : { x: 0, y: 0, w: 100, h: 100 };
@@ -3243,14 +3656,45 @@
     return cfg;
   }
 
-  function ensureUiEntitiesHost(doc) {
+  function ensureCustomOverlayRoot(doc) {
     if (!doc) return null;
-    var host = doc.getElementById(UI_ENTITIES_HOST_ID);
-    if (host) return host;
+    var root = doc.getElementById(CUSTOM_OVERLAY_ROOT_ID);
+    if (root) return root;
     var parent = doc.getElementById("game-container") || doc.body;
     if (!parent) return null;
+    root = doc.createElement("div");
+    root.id = CUSTOM_OVERLAY_ROOT_ID;
+    root.className = "custom-overlay-root";
+    root.hidden = true;
+    parent.appendChild(root);
+    return root;
+  }
+
+  function ensureUiEntitiesHost(doc, screenId) {
+    if (!doc) return null;
+    const sid = resolveEditorScreenId(screenId || "title");
+    const hostId = uiEntitiesHostId(sid);
+    if (!hostId) return null;
+    var host = doc.getElementById(hostId);
+    if (host) return host;
+    var parent;
+    const overlayId = parseOverlayEditorScreenId(sid);
+    if (overlayId) {
+      const root = ensureCustomOverlayRoot(doc);
+      if (!root) return null;
+      var backdrop = root.querySelector(".custom-overlay-backdrop");
+      if (!backdrop) {
+        backdrop = doc.createElement("div");
+        backdrop.className = "custom-overlay-backdrop";
+        root.insertBefore(backdrop, root.firstChild);
+      }
+      parent = root;
+    } else {
+      parent = doc.getElementById("game-container") || doc.body;
+    }
+    if (!parent) return null;
     host = doc.createElement("div");
-    host.id = UI_ENTITIES_HOST_ID;
+    host.id = hostId;
     host.className = "ui-entities-host";
     parent.appendChild(host);
     return host;
@@ -3258,26 +3702,51 @@
 
   function buildEntityLayoutRules(cfg, screenId) {
     if (!screenSupportsEntities(screenId)) return "";
+    const hostId = uiEntitiesHostId(screenId) || UI_ENTITIES_HOST_ID;
     var rules = [];
     rules.push(
-      "#" + UI_ENTITIES_HOST_ID + " {\n" +
+      "#" + hostId + " {\n" +
       "  position: absolute !important;\n" +
       "  inset: 0 !important;\n" +
       "  pointer-events: none !important;\n" +
       "  overflow: visible !important;\n" +
       "}\n" +
-      "#" + UI_ENTITIES_HOST_ID + " .ui-entity {\n" +
+      "#" + hostId + " .ui-entity {\n" +
       "  position: absolute !important;\n" +
       "  box-sizing: border-box !important;\n" +
       "  pointer-events: none !important;\n" +
       "  border: 1px dashed rgba(196, 168, 130, 0.55) !important;\n" +
       "  background: rgba(196, 168, 130, 0.08) !important;\n" +
+      "  overflow: hidden !important;\n" +
       "}\n" +
-      "#" + UI_ENTITIES_HOST_ID + " .ui-entity[data-ui-interactive=\"1\"] {\n" +
+      "#" + hostId + " .ui-entity.has-visual {\n" +
+      "  border: none !important;\n" +
+      "  background: transparent !important;\n" +
+      "}\n" +
+      "#" + hostId + " .ui-entity-shape {\n" +
+      "  position: absolute !important;\n" +
+      "  inset: 0 !important;\n" +
+      "  box-sizing: border-box !important;\n" +
+      "  pointer-events: none !important;\n" +
+      "}\n" +
+      "#" + hostId + " .ui-entity-text {\n" +
+      "  position: absolute !important;\n" +
+      "  inset: 0 !important;\n" +
+      "  display: flex !important;\n" +
+      "  align-items: center !important;\n" +
+      "  box-sizing: border-box !important;\n" +
+      "  padding: 4px 10px !important;\n" +
+      "  pointer-events: none !important;\n" +
+      "  overflow: hidden !important;\n" +
+      "  white-space: pre-wrap !important;\n" +
+      "  word-break: break-word !important;\n" +
+      "  line-height: 1.25 !important;\n" +
+      "}\n" +
+      "#" + hostId + " .ui-entity[data-ui-interactive=\"1\"] {\n" +
       "  pointer-events: auto !important;\n" +
       "  cursor: pointer !important;\n" +
       "}\n" +
-      "#" + UI_ENTITIES_HOST_ID + " .ui-entity[hidden] {\n" +
+      "#" + hostId + " .ui-entity[hidden] {\n" +
       "  display: none !important;\n" +
       "}"
     );
@@ -3293,20 +3762,78 @@
       if (ent.editor && ent.editor.opacity < 1) {
         parts.push("opacity: " + ent.editor.opacity + " !important");
       }
-      if (entityHasScriptBehaviour(ent)) {
+      if (entityIsInteractive(ent)) {
         parts.push("pointer-events: auto !important");
         parts.push("cursor: pointer !important");
       }
       rules.push(
-        "#" + UI_ENTITIES_HOST_ID + ' .ui-entity[data-entity-id="' + esc + '"] { ' + parts.join("; ") + "; }"
+        "#" + hostId + ' .ui-entity[data-entity-id="' + esc + '"] { ' + parts.join("; ") + "; }"
       );
     });
     return rules.join("\n");
   }
 
+  function fillEntityVisualDom(doc, el, ent) {
+    if (!doc || !el || !ent) return;
+    el.classList.remove("has-visual", "has-shape", "has-text", "has-button");
+    delete el.dataset.uiButtonAction;
+    delete el.dataset.uiButtonPlayId;
+    delete el.dataset.uiButtonScreenId;
+    el.innerHTML = "";
+    var hasVisual = false;
+    var list = Array.isArray(ent.behaviours) ? ent.behaviours : [];
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      if (!b) continue;
+      if (b.type === "shape") {
+        hasVisual = true;
+        el.classList.add("has-shape");
+        var shape = doc.createElement("div");
+        shape.className = "ui-entity-shape";
+        var sp = b.props || {};
+        shape.style.background = sp.fill || "transparent";
+        shape.style.borderRadius = (Number(sp.radius) || 0) + "px";
+        var sw = Number(sp.strokeWidth) || 0;
+        if (sw > 0 && sp.stroke && sp.stroke !== "transparent") {
+          shape.style.border = sw + "px solid " + sp.stroke;
+        } else {
+          shape.style.border = "none";
+        }
+        el.appendChild(shape);
+      } else if (b.type === "text") {
+        hasVisual = true;
+        el.classList.add("has-text");
+        var text = doc.createElement("div");
+        text.className = "ui-entity-text";
+        var tp = b.props || {};
+        text.textContent = tp.content != null ? String(tp.content) : "";
+        text.style.color = tp.color || "#ffffff";
+        text.style.fontSize = (Number(tp.fontSize) || 20) + "px";
+        text.style.fontWeight = tp.fontWeight === "bold" ? "bold" : "normal";
+        var align = tp.align === "left" || tp.align === "right" ? tp.align : "center";
+        text.style.justifyContent =
+          align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center";
+        text.style.textAlign = align;
+        el.appendChild(text);
+      } else if (b.type === "button") {
+        el.classList.add("has-button");
+        var bp = b.props || {};
+        el.dataset.uiButtonAction = bp.action || "none";
+        if (bp.playId) el.dataset.uiButtonPlayId = String(bp.playId);
+        if (bp.screenId) el.dataset.uiButtonScreenId = String(bp.screenId);
+      }
+    }
+    if (hasVisual) el.classList.add("has-visual");
+    if (entityIsInteractive(ent)) {
+      el.dataset.uiInteractive = "1";
+    } else {
+      delete el.dataset.uiInteractive;
+    }
+  }
+
   function renderUiEntities(doc, cfg, screenId) {
     if (!doc || !screenSupportsEntities(screenId)) return;
-    var host = ensureUiEntitiesHost(doc);
+    var host = ensureUiEntitiesHost(doc, screenId);
     if (!host) return;
     host.innerHTML = "";
     entitiesForScreen(cfg, screenId).forEach(function (ent) {
@@ -3316,6 +3843,7 @@
       el.setAttribute("data-ui-entity", "1");
       el.setAttribute("aria-label", ent.name || ent.id);
       if (ent.editor && ent.editor.visible === false) el.hidden = true;
+      fillEntityVisualDom(doc, el, ent);
       host.appendChild(el);
     });
   }
@@ -3330,8 +3858,7 @@
   }
 
   function getImageLayers(ui, screenId) {
-    const sid = resolveScreenId(screenId);
-    return getScreenData(normalizeUi(ui), sid)?.imageLayers || [];
+    return getScreenData(normalizeUi(ui), resolveEditorScreenId(screenId))?.imageLayers || [];
   }
 
   function getImageLayer(ui, imageId, screenId) {
@@ -4127,8 +4654,11 @@
       const imageIds = (cfg.screens?.title?.imageLayers || [])
         .map((l) => imageLayerLayerId(l.id))
         .filter((id) => id !== systemBgId);
-      const entityIds = (cfg.screens?.title?.entities || []).map((e) => entityLayerLayerId(e.id));
-      return [systemBgId, ...imageIds, "bg-layer", "title-header", "menu-panel", "title-footer", ...entityIds];
+      return [systemBgId, ...imageIds, "bg-layer", "title-header", "menu-panel", "title-footer"];
+    }
+    const overlayId = parseOverlayEditorScreenId(screenId);
+    if (overlayId) {
+      return (cfg.overlays?.[overlayId]?.entities || []).map((e) => entityLayerLayerId(e.id));
     }
     const systemBgId = imageLayerLayerId(SYSTEM_BG_IMAGE_ID);
     const imageIds = (cfg.screens?.game?.imageLayers || [])
@@ -4162,6 +4692,11 @@
     for (const screenId of SCREEN_IDS) {
       ensureLayerOrderForScreen(cfg, screenId);
     }
+    if (cfg.overlays && typeof cfg.overlays === "object") {
+      for (const overlayId of Object.keys(cfg.overlays)) {
+        ensureLayerOrderForScreen(cfg, makeOverlayEditorScreenId(overlayId));
+      }
+    }
     if (cfg.playScreens && typeof cfg.playScreens === "object") {
       for (const playId of Object.keys(cfg.playScreens)) {
         ensureLayerOrderForScreen(cfg, makePlayEditorScreenId(playId));
@@ -4188,6 +4723,8 @@
     } else if (screenUsesPlayRuntime(screenId)) {
       order.push(layerId);
     } else if (screenUsesHistoryRuntime(sid)) {
+      order.push(layerId);
+    } else if (screenUsesOverlayRuntime(sid)) {
       order.push(layerId);
     } else {
       const anchor = order.indexOf("bg-layer");
@@ -4243,8 +4780,9 @@
   function layerZIndexSelector(layerId, cfg, screenId) {
     const entityId = parseEntityLayerId(layerId);
     if (entityId) {
+      const hostId = uiEntitiesHostId(screenId) || UI_ENTITIES_HOST_ID;
       const esc = entityId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      return "#" + UI_ENTITIES_HOST_ID + ' .ui-entity[data-entity-id="' + esc + '"]';
+      return "#" + hostId + ' .ui-entity[data-entity-id="' + esc + '"]';
     }
     const videoId = parseVideoLayerLayerId(layerId);
     if (videoId) {
@@ -4381,13 +4919,18 @@
 
   function listDraggableLayerIds(ui, screenId) {
     const cfg = normalizeUi(ui);
+    const editorSid = resolveEditorScreenId(screenId);
+    if (screenUsesOverlayRuntime(editorSid)) {
+      const overlayId = parseOverlayEditorScreenId(editorSid);
+      const ents = cfg.overlays?.[overlayId]?.entities || [];
+      return ents.map((e) => entityLayerLayerId(e.id));
+    }
     const sid = resolveScreenId(screenId);
     if (sid === "title") {
       const imageIds = (cfg.screens?.title?.imageLayers || [])
         .filter((l) => trimStr(l.assetName) || isSystemBackgroundImageLayer(l))
         .map((l) => imageLayerLayerId(l.id));
-      const entityIds = (cfg.screens?.title?.entities || []).map((e) => entityLayerLayerId(e.id));
-      return [...draggableComponentIdsForScreen(sid), ...imageIds, ...entityIds];
+      return [...draggableComponentIdsForScreen(sid), ...imageIds];
     }
     if (sid === "save") {
       return [...draggableComponentIdsForScreen(sid)];
@@ -4411,8 +4954,9 @@
 
   function listLayerIds(ui, screenId) {
     const cfg = normalizeUi(ui);
-    const screen = getScreenData(cfg, screenId);
-    return [...(screen?.layerOrder || buildDefaultLayerOrder(cfg, screenId))];
+    const sid = resolveEditorScreenId(screenId);
+    const screen = getScreenData(cfg, sid);
+    return [...(screen?.layerOrder || buildDefaultLayerOrder(cfg, sid))];
   }
 
   /** 剧本可引用的游戏屏顶层图层（不含组件 internalLayers） */
@@ -4764,7 +5308,6 @@
         },
         title: {
           imageLayers: [],
-          entities: [],
           layerOrder: [],
           runtimeCopy: buildDefaultRuntimeCopyMap(TITLE_RUNTIME_COPY_BY_LOCALE),
           components: titleComponents,
@@ -4787,6 +5330,7 @@
         },
       },
       playScreens: {},
+      overlays: {},
     };
   }
 
@@ -5502,6 +6046,7 @@
     ensureSpriteLayers(merged);
     ensureImageLayers(merged);
     ensureVideoLayers(merged);
+    ensureOverlays(merged);
     ensureEntities(merged);
     ensureInternalLayers(merged);
     ensureTextReveal(merged);
@@ -5513,6 +6058,7 @@
     ensurePlayScreensNormalized(merged);
     ensureLayerEditors(merged);
     ensureLayerOrder(merged);
+    ensureScreensIndex(merged);
     ensureSpriteAssetLayout(merged);
     ensureBgAssetLayout(merged);
     ensureBgGroupLayout(merged);
@@ -6492,9 +7038,13 @@ ${rot ? `  ${rot}\n` : ""}}`);
     }
 
     if (!screenUsesGameRuntime(screenId)) {
-      if (resolveScreenId(screenId) === "title") {
-        appendImageLayerEditorRules(cfg, screenId, rules);
-        for (const ent of entitiesForScreen(cfg, screenId)) {
+      const sid = resolveEditorScreenId(screenId);
+      if (resolveScreenId(sid) === "title") {
+        appendImageLayerEditorRules(cfg, sid, rules);
+      }
+      if (resolveScreenId(sid) === "title" || screenUsesOverlayRuntime(sid)) {
+        const hostId = uiEntitiesHostId(sid) || UI_ENTITIES_HOST_ID;
+        for (const ent of entitiesForScreen(cfg, sid)) {
           const ed = ent.editor;
           if (!ed) continue;
           const parts = [];
@@ -6505,7 +7055,7 @@ ${rot ? `  ${rot}\n` : ""}}`);
           if (!parts.length) continue;
           const esc = String(ent.id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
           rules.push(
-            "#" + UI_ENTITIES_HOST_ID + ' .ui-entity[data-entity-id="' + esc + '"] { ' + parts.join("; ") + "; }",
+            "#" + hostId + ' .ui-entity[data-entity-id="' + esc + '"] { ' + parts.join("; ") + "; }",
           );
         }
       }
@@ -6870,8 +7420,88 @@ ${buildLayerEditorRules(cfg, sid)}
     return cfg;
   }
 
-  function getDefaultSelectedLayer(screenId) {
+  function buildOverlayStylesheet(ui, screenId) {
+    const cfg = normalizeUi(ui);
+    const sid = resolveEditorScreenId(screenId);
+    const overlayId = parseOverlayEditorScreenId(sid);
+    if (!overlayId) return "";
+    const ov = cfg.overlays?.[overlayId];
+    const backdrop = ov?.backdrop || "rgba(0, 0, 0, 0.55)";
+    const hostId = uiEntitiesHostId(sid);
+    return `
+html, body, #game-container {
+  width: ${CANVAS_W}px;
+  height: ${CANVAS_H}px;
+  overflow: hidden;
+  margin: 0;
+  position: relative;
+}
+#${CUSTOM_OVERLAY_ROOT_ID} {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 9000 !important;
+}
+#${CUSTOM_OVERLAY_ROOT_ID}[hidden] {
+  display: none !important;
+}
+#${CUSTOM_OVERLAY_ROOT_ID} .custom-overlay-backdrop {
+  position: absolute !important;
+  inset: 0 !important;
+  background: ${backdrop} !important;
+  pointer-events: auto !important;
+}
+#${hostId} {
+  position: absolute !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+  overflow: visible !important;
+  z-index: 1 !important;
+}
+${buildEntityLayoutRules(cfg, sid)}
+${buildLayerZIndexRules(cfg, sid)}
+${buildLayerEditorRules(cfg, sid)}
+`.trim();
+  }
+
+  function applyOverlayScreenToDocument(doc, ui, screenId, options) {
+    if (!doc) return normalizeUi(ui);
+    const cfg = normalizeUi(ui);
+    const sid = resolveEditorScreenId(screenId);
+    if (!screenUsesOverlayRuntime(sid)) return cfg;
+    const overlayId = parseOverlayEditorScreenId(sid);
+    ensureCustomOverlayRoot(doc);
+    const root = doc.getElementById(CUSTOM_OVERLAY_ROOT_ID);
+    if (root) {
+      if (options?.hidden !== true) root.hidden = false;
+      let backdrop = root.querySelector(".custom-overlay-backdrop");
+      if (!backdrop) {
+        backdrop = doc.createElement("div");
+        backdrop.className = "custom-overlay-backdrop";
+        root.insertBefore(backdrop, root.firstChild);
+      }
+      const ov = cfg.overlays?.[overlayId];
+      backdrop.style.background = ov?.backdrop || "rgba(0, 0, 0, 0.55)";
+    }
+    let el = doc.getElementById(OVERLAY_STYLE_ID);
+    if (!el) {
+      el = doc.createElement("style");
+      el.id = OVERLAY_STYLE_ID;
+      doc.head.appendChild(el);
+    }
+    el.textContent = buildOverlayStylesheet(cfg, sid);
+    renderUiEntities(doc, cfg, sid);
+    return cfg;
+  }
+
+  function getDefaultSelectedLayer(screenId, ui) {
     if (screenUsesPlayRuntime(screenId)) return "play-header";
+    if (screenUsesOverlayRuntime(screenId)) {
+      if (ui) {
+        const ents = entitiesForScreen(normalizeUi(ui), screenId);
+        if (ents.length) return entityLayerLayerId(ents[0].id);
+      }
+      return null;
+    }
     const sid = resolveScreenId(screenId);
     if (sid === "title") return "title-header";
     if (sid === "save") return "save-header";
@@ -6917,14 +7547,29 @@ ${buildLayerEditorRules(cfg, sid)}
     HISTORY_STYLE_ID,
     PLAY_STYLE_ID,
     PLAY_SCREEN_PREFIX,
+    OVERLAY_SCREEN_PREFIX,
+    OVERLAY_STYLE_ID,
+    CUSTOM_OVERLAY_ROOT_ID,
+    MAX_OVERLAY_SCREENS,
     DEFAULT_PLAY_LAYOUTS,
     DEFAULT_PLAY_RUNTIME_COPY,
     parsePlayEditorScreenId,
     makePlayEditorScreenId,
     screenUsesPlayRuntime,
+    parseOverlayEditorScreenId,
+    makeOverlayEditorScreenId,
+    screenUsesOverlayRuntime,
+    isSafeOverlayId,
     resolveEditorScreenId,
     listPlayScreenIds,
     listEditorScreenIds,
+    listScreenAssets,
+    listOverlays,
+    getOverlay,
+    addOverlay,
+    removeOverlay,
+    renameOverlay,
+    setOverlayBackdrop,
     getPlayScreenLabel,
     syncPlayScreens,
     defaultPlayScreen,
@@ -6957,6 +7602,7 @@ ${buildLayerEditorRules(cfg, sid)}
     IMAGE_LAYER_PREFIX,
     ENTITY_LAYER_PREFIX,
     UI_ENTITIES_HOST_ID,
+    uiEntitiesHostId,
     MAX_ENTITIES_PER_SCREEN,
     SYSTEM_BG_IMAGE_ID,
     SNAP_THRESHOLD,
@@ -7120,14 +7766,27 @@ ${buildLayerEditorRules(cfg, sid)}
     renameEntity,
     setEntityBehaviours,
     addEntityScriptBehaviour,
+    addEntityBuiltinBehaviour,
+    updateEntityBehaviourProps,
     removeEntityBehaviourAt,
     entityHasScriptBehaviour,
+    entityHasButtonBehaviour,
+    entityIsInteractive,
+    getEntityBuiltinBehaviour,
     isSafeBehaviourId,
     COMPONENT_TYPE_TRANSFORM,
+    COMPONENT_TYPE_SHAPE,
+    COMPONENT_TYPE_TEXT,
+    COMPONENT_TYPE_BUTTON,
+    SINGLETON_BEHAVIOUR_TYPES,
+    defaultBuiltinBehaviourProps,
     listEntityComponents,
     getEntityRect,
     setEntityRect,
     renderUiEntities,
+    buildOverlayStylesheet,
+    applyOverlayScreenToDocument,
+    ensureCustomOverlayRoot,
     VIDEO_LAYER_PREFIX,
     DEFAULT_VIDEO_LAYER_ID,
     MAX_VIDEO_LAYERS,

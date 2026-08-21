@@ -54,7 +54,7 @@ const WARM_HINTS = [
   },
   {
     ids: ["ui-entities"],
-    test: (_ctx, text) => /entities|自定义图层|behaviour|UI Behaviour|VNUiBehaviour/i.test(text),
+    test: (_ctx, text) => /entities|自定义图层|behaviour|EntityBehaviour|Behaviour/i.test(text),
   },
   {
     ids: ["ui-and-play"],

@@ -8,6 +8,7 @@
 
   let saveScreen = null;
   let settingsScreen = null;
+  let screenRuntime = null;
   let uiConfig = null;
   /** title 页 Behaviour 用的轻量变量袋（无剧本引擎时） */
   const titleVars = Object.create(null);
@@ -199,10 +200,9 @@
     }
     applyTitleLabels();
     updateContinueMenuState();
-    if (typeof VNUiBehaviour !== "undefined" && config) {
+    if (typeof ScreenRuntime !== "undefined" && config) {
       try {
-        await VNUiBehaviour.loadScriptsFromUi(config, "title");
-        VNUiBehaviour.mount(document, config, "title", {
+        const behaviourCtx = {
           getVar(name) {
             return titleVars[String(name ?? "").trim()];
           },
@@ -216,9 +216,23 @@
             if (!id) return;
             window.location.href = `play/${encodeURIComponent(id)}/index.html`;
           },
+          openScreen(overlayId) {
+            screenRuntime?.openScreen(overlayId);
+          },
+          closeScreen(overlayId) {
+            screenRuntime?.closeScreen(overlayId);
+          },
+          getOpenOverlayId() {
+            return screenRuntime?.getOpenOverlayId?.() ?? null;
+          },
+        };
+        screenRuntime = ScreenRuntime.create({
+          getUi: () => uiConfig,
+          getDoc: () => document,
+          mountOptions: behaviourCtx,
         });
       } catch (e) {
-        console.warn("[VNUiBehaviour] title mount failed:", e);
+        console.warn("[ScreenRuntime] init failed:", e);
       }
     }
     if (typeof VNUiAnimation !== "undefined") {

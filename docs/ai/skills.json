@@ -116,7 +116,7 @@
       "id": "ui-entities",
       "file": "ui-entities.md",
       "title": "自定义图层 entities",
-      "summary": "title.entities 与 UI Behaviour 契约",
+      "summary": "overlay-only entities、EntityBehaviour 类脚本、GameApi",
       "modes": ["ask", "agent", "plan"],
       "when": ["entities", "behaviour"],
       "alwaysApply": false,

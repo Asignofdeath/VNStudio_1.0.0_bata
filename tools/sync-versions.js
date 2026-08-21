@@ -13,7 +13,7 @@
  *
  * 集成：js/build-locales-bundle.js 打包完成后自动调用（bundle 内容变化时引用自动刷新）。
  * 边界：仅处理 HTML 静态引用（<script src> 与 <link rel="stylesheet">）；
- *      运行时由 JS 动态注入的引用（extension-runtime / ui-behaviour / screen-effect-preview）不在范围内。
+ *      运行时由 JS 动态注入的引用（extension-runtime / entity-behaviour / screen-effect-preview）不在范围内。
  */
 "use strict";
 

@@ -49,3 +49,11 @@ coverage/
 
 # === WorkBuddy 工作目录 ===
 .workbuddy/
+
+# === 用户游戏工程（各自可有独立 .git；勿并入 Studio 仓库）===
+# 仅跟踪模板与测试夹具
+GameProject/*
+!GameProject/_template/
+!GameProject/_template/**
+!GameProject/_ai_fs_test/
+!GameProject/_ai_fs_test/**
